@@ -1,0 +1,80 @@
+.adm { max-width: 1200px; margin: 0 auto; padding: 1.2rem 1.2rem 3rem; height: 100%; overflow: auto; }
+.adm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.adm-tabs { display: flex; gap: 0.3rem; }
+.adm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.8rem; margin-bottom: 1.2rem; }
+.adm-stat strong { display: block; font-size: 1.8rem; }
+.adm-section { margin-bottom: 1.6rem; }
+.adm-section h2 { margin-bottom: 0.5rem; font-size: 1.05rem; }
+.adm-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-m); }
+.adm .row-actions { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.adm-key { display: flex; gap: 0.5rem; max-width: 30rem; }
+
+/* Role-aware sidebar (Owner, Co-owner and Admin panels) */
+.adm.has-side { max-width: none; margin: 0; padding: 0; display: grid; grid-template-columns: 16rem minmax(0, 1fr); overflow: hidden; --panel: var(--accent); }
+.adm-side { display: flex; flex-direction: column; gap: 0.9rem; padding: 1rem 0.8rem; background: var(--bg-1); border-right: 1px solid var(--border); overflow-y: auto; min-height: 0; }
+.adm-panel { display: flex; align-items: center; gap: 0.7rem; padding: 0.2rem 0.3rem 0.8rem; border-bottom: 1px solid var(--border); }
+.adm-panel .dim { font-size: 0.75rem; line-height: 1.3; }
+.adm-tile { flex: none; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; border-radius: 0.8rem; color: #fff; box-shadow: 0 4px 14px color-mix(in srgb, var(--panel) 35%, transparent); }
+.adm-tile svg { width: 1.4rem; height: 1.4rem; }
+.adm-nav-list { display: flex; flex-direction: column; gap: 0.9rem; flex: 1; }
+.adm-group { display: flex; flex-direction: column; gap: 0.15rem; }
+.adm-group-label { padding: 0 0.6rem 0.2rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); }
+.adm-nav { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.5rem 0.65rem; border: 0; border-radius: var(--radius-s); background: none; color: var(--text-2); font: inherit; text-align: left; cursor: pointer; border-left: 3px solid transparent; }
+.adm-nav svg { width: 1.05rem; height: 1.05rem; flex: none; }
+.adm-nav:hover { background: var(--glass-hover); color: var(--text); }
+.adm-nav[aria-current="page"] { background: color-mix(in srgb, var(--panel) 16%, transparent); color: var(--text); border-left-color: var(--panel); }
+.adm-nav[aria-current="page"] svg { color: var(--panel); }
+.adm-side-foot { display: flex; gap: 0.9rem; flex-wrap: wrap; font-size: 0.82rem; padding: 0 0.4rem; }
+.adm-side-foot a { color: var(--text-2); }
+.adm-main { overflow: auto; padding: 1.2rem 1.5rem 3rem; min-width: 0; min-height: 0; }
+.adm-title { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 1rem; }
+.adm-title h1 { margin: 0; font-size: 1.4rem; }
+.adm-title .chip { border-color: var(--panel); color: var(--panel); }
+.adm-flag { display: flex; gap: 0.7rem; align-items: flex-start; }
+.adm-flag .dot { margin-top: 0.4rem; }
+html.embed .adm-os-link { display: none; }
+@media (max-width: 760px) {
+  .adm.has-side { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .adm-side { flex-direction: row; align-items: center; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--border); padding: 0.5rem; gap: 0.5rem; }
+  .adm-panel { border: 0; padding: 0; flex: none; } .adm-panel > div:last-child, .adm-group-label, .adm-side-foot { display: none; }
+  .adm-nav-list, .adm-group { flex-direction: row; gap: 0.25rem; flex: none; } .adm-nav { width: auto; white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; }
+  .adm-nav[aria-current="page"] { border-bottom-color: var(--panel); }
+}
+
+/* Admin abuse board */
+.fx-board .card { margin-bottom: 0.8rem; }
+.fx-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.8rem; }
+.fx-range { width: 100%; accent-color: var(--panel); }
+.fx-actions { gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.fx-active { display: flex; flex-direction: column; gap: 0.35rem; }
+.fx-run { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.7rem; background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-s); }
+.fx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0.5rem; }
+.fx-btn { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.7rem 0.8rem; color: var(--text); background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-m); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease); }
+.fx-btn span { color: var(--text-3); font-size: 0.76rem; line-height: 1.3; }
+.fx-btn:hover, .fx-btn:focus-visible { border-color: var(--panel); background: color-mix(in srgb, var(--panel) 12%, var(--bg-2)); outline: none; }
+
+/* Home messages, site switches, owner hub */
+.msg-preview { display: flex; align-items: flex-start; gap: 0.6rem; }
+.msg-preview[hidden] { display: none; }
+.msg-preview img { max-width: 14rem; max-height: 9rem; border-radius: var(--radius-s); }
+.msg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.7rem; }
+.msg-item { display: flex; flex-direction: column; gap: 0.45rem; min-width: 0; }
+.msg-item img { width: 100%; max-height: 11rem; object-fit: cover; border-radius: var(--radius-s); }
+.msg-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-meta { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; font-size: 0.8rem; }
+.adm-switch { display: flex; align-items: center; gap: 0.8rem; padding: 0.35rem 0; }
+.adm-switch + .adm-switch { border-top: 1px solid var(--border); }
+.adm-detail { max-width: 26rem; overflow-wrap: anywhere; }
+.adm-viewas { margin-bottom: 1rem; align-items: center; }
+.adm-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.6rem; }
+.adm-app { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; padding: 0.8rem; color: var(--text); background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-m); font: inherit; text-align: left; cursor: pointer; }
+.adm-app:hover, .adm-app:focus-visible { border-color: var(--panel); outline: none; }
+.adm-app .adm-tile { width: 2.2rem; height: 2.2rem; background: var(--bg-3); color: var(--panel); box-shadow: none; }
+.adm-app .adm-tile[style] { color: #fff; }
+.adm-app .dim { font-size: 0.76rem; }
+.um-tools { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.um-note { padding: 0.4rem 0.6rem; background: var(--bg-2); border-radius: var(--radius-s); overflow-wrap: anywhere; white-space: pre-wrap; }
+.um-link { width: 100%; font-family: var(--font-mono); font-size: 0.78rem; }
+.fx-btn .fx-note { color: var(--panel); font-size: 0.72rem; font-style: normal; font-weight: 650; }
+.fx-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.fx-btn:disabled:hover { border-color: var(--border); background: var(--bg-2); }

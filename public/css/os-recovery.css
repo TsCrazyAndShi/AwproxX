@@ -1,0 +1,11 @@
+/* AWprox OS: recovery mode. */
+.recovery { max-width: 1100px; min-height: 100%; margin: 0 auto; padding: 2rem 1.2rem 3rem; }
+.rec-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.6rem; }
+.rec-head h1 { font-size: 1.7rem; }
+.rec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 1.6rem; align-items: start; }
+.rec-col { display: grid; gap: 0.6rem; }
+.rec-col h2 { margin: 0.8rem 0 0.2rem; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.rec-card { display: flex; align-items: center; gap: 0.9rem; padding: 0.85rem 1rem; border-radius: 14px; background: var(--glass); border: 1px solid var(--border); }
+.rec-ico { display: grid; place-items: center; flex: none; width: 2.4rem; height: 2.4rem; border-radius: 10px; background: var(--bg-3); color: var(--accent-hover); }
+.recovery-log { max-height: 14rem; margin: 0; padding: 0.8rem 1rem; overflow: auto; border-radius: 12px; background: var(--bg-0); border: 1px solid var(--border); font-size: 0.76rem; color: var(--text-2); white-space: pre-wrap; }
+@media (max-width: 560px) { .rec-card { flex-wrap: wrap; } }

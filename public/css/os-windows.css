@@ -1,0 +1,45 @@
+/* AWprox OS: window chrome. */
+.wm-win { position: absolute; display: flex; flex-direction: column; min-width: 0; border-radius: 8px; background: var(--bg-1); border: 1px solid var(--border-strong); box-shadow: var(--shadow-m); opacity: 0; transform: scale(0.97); transition: opacity 160ms var(--ease), transform 160ms var(--ease), box-shadow 200ms; }
+.wm-win.shown { opacity: 1; transform: none; }
+.wm-win.closing { opacity: 0; transform: scale(0.96); pointer-events: none; }
+.wm-win.minimizing { opacity: 0; transform: translateY(46px) scale(0.9); pointer-events: none; }
+.wm-win.min { display: none; }
+.wm-win.active { box-shadow: var(--shadow-l); }
+.wm-win.maximized { border-radius: 0; border-left-width: 0; border-right-width: 0; transition: none; }
+.wm-win:focus { outline: none; }
+.wm-bar { display: flex; align-items: center; gap: 0.5rem; flex: none; height: 32px; padding: 0 0 0 0.75rem; border-radius: 7px 7px 0 0; background: var(--bg-2); user-select: none; touch-action: none; }
+.wm-win.maximized .wm-bar { border-radius: 0; }
+.wm-icon { display: grid; place-items: center; }
+.wm-icon .icon { width: 16px; height: 16px; color: var(--text-2); }
+.wm-win.active .wm-icon .icon { color: var(--accent-hover); }
+.wm-title { flex: 1; font-size: 0.75rem; color: var(--text-2); }
+.wm-win.active .wm-title { color: var(--text); }
+.wm-ctrls { display: flex; align-self: stretch; }
+.wm-btn { display: grid; place-items: center; width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text-2); }
+.wm-btn.close { border-top-right-radius: 7px; }
+.wm-win.maximized .wm-btn.close { border-radius: 0; }
+.wm-btn:hover { background: var(--glass-hover); color: var(--text); }
+.wm-btn.close:hover { background: #c42b1c; color: #fff; }
+.wm-btn .icon { width: 14px; height: 14px; stroke-width: 1.6; }
+.wm-body { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 0 0 7px 7px; background: var(--bg-1); }
+.wm-win.maximized .wm-body { border-radius: 0; }
+.wm-rs { position: absolute; z-index: 3; touch-action: none; }
+.wm-rs-n { top: -3px; left: 10px; right: 10px; height: 8px; cursor: ns-resize; }
+.wm-rs-s { bottom: -3px; left: 10px; right: 10px; height: 8px; cursor: ns-resize; }
+.wm-rs-e { right: -3px; top: 10px; bottom: 10px; width: 8px; cursor: ew-resize; }
+.wm-rs-w { left: -3px; top: 10px; bottom: 10px; width: 8px; cursor: ew-resize; }
+.wm-rs-ne { top: -3px; right: -3px; width: 14px; height: 14px; cursor: nesw-resize; }
+.wm-rs-sw { bottom: -3px; left: -3px; width: 14px; height: 14px; cursor: nesw-resize; }
+.wm-rs-nw { top: -3px; left: -3px; width: 14px; height: 14px; cursor: nwse-resize; }
+.wm-rs-se { bottom: -3px; right: -3px; width: 14px; height: 14px; cursor: nwse-resize; }
+.wm-win.maximized .wm-rs { display: none; }
+.wm-shield { position: absolute; inset: 0; z-index: 2147483000; background: transparent; }
+.wm-snap { position: absolute; z-index: 2147482999; border-radius: 8px; border: 2px solid var(--accent); background: var(--accent-soft); pointer-events: none; transition: left 120ms var(--ease), top 120ms var(--ease), width 120ms var(--ease), height 120ms var(--ease); }
+/* Phones: every app fills the screen between the status bar and the dock, one at a time. */
+@media (max-width: 700px) {
+  .wm-win, .wm-win.maximized { border-radius: 0; border-left-width: 0; border-right-width: 0; }
+  .wm-bar, .wm-body { border-radius: 0; }
+  .wm-bar { height: 44px; }
+  .wm-btn { width: 42px; height: 36px; }
+  .wm-btn.max, .wm-rs { display: none; }
+}

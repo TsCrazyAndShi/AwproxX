@@ -1,0 +1,25 @@
+/* The staff message card on the desktop, the new tab page and the home page. */
+.sm-card { --sm: #63e5cf; position: relative; width: 100%; max-width: 26rem; color: #e8f4f1; background: rgba(13, 22, 30, .86); border: 1px solid color-mix(in srgb, var(--sm) 50%, transparent); border-radius: 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .05); backdrop-filter: blur(14px); overflow: hidden; }
+.sm-card[hidden] { display: none; }
+.sm-card[data-role="owner"] { --sm: #fbbf24; }
+.sm-card[data-role="coowner"] { --sm: #c084fc; }
+.sm-card.float { position: absolute; top: 3.2rem; right: 1rem; width: min(21rem, calc(100vw - 2rem)); z-index: 6; }
+.sm-card.inline { margin: 1.4rem auto 0; }
+.sm-main { display: flex; flex-direction: column; gap: .5rem; width: 100%; padding: .8rem 2.2rem .7rem .9rem; color: inherit; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.sm-main:hover { background: color-mix(in srgb, var(--sm) 9%, transparent); }
+.sm-main:focus-visible { outline: 2px solid var(--sm); outline-offset: -3px; border-radius: 16px; }
+.sm-main.sm-in { animation: sm-in .26s ease-out; }
+@keyframes sm-in { from { opacity: 0; translate: 0 5px; } }
+@media (prefers-reduced-motion: reduce) { .sm-main.sm-in { animation: none; } }
+.sm-head { display: flex; align-items: center; gap: .45rem; min-width: 0; font-size: .8rem; }
+.sm-role { flex: none; padding: .08rem .5rem; color: #0b1118; background: var(--sm); border-radius: 999px; font-size: .68rem; font-weight: 800; letter-spacing: .02em; }
+.sm-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-time { flex: none; margin-left: auto; color: rgba(232, 244, 241, .55); font-size: .72rem; }
+.sm-text { font-size: .95rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sm-photo { display: block; width: 100%; max-height: 15rem; object-fit: cover; border-radius: 10px; background: rgba(255, 255, 255, .05); }
+.sm-next { display: inline-flex; align-items: center; gap: .3rem; color: color-mix(in srgb, var(--sm) 80%, #fff); font-size: .72rem; }
+.sm-next svg { width: .8rem; height: .8rem; }
+.sm-close { position: absolute; top: .45rem; right: .45rem; display: grid; place-items: center; width: 1.55rem; height: 1.55rem; padding: 0; color: rgba(232, 244, 241, .7); background: rgba(255, 255, 255, .08); border: 0; border-radius: 8px; cursor: pointer; }
+.sm-close:hover, .sm-close:focus-visible { color: #fff; background: rgba(255, 255, 255, .2); outline: none; }
+.sm-close svg { width: .85rem; height: .85rem; }
+@media (max-width: 640px) { .sm-card.float { top: auto; bottom: 5.4rem; right: .5rem; width: min(17rem, calc(100vw - 1rem)); } .sm-card.float .sm-photo { max-height: 8rem; } }

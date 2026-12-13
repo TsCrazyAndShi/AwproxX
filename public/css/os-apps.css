@@ -1,0 +1,64 @@
+/* AWprox OS: Notes, Calculator, About and Settings helpers. */
+.notes { display: grid; grid-template-columns: 15rem minmax(0, 1fr); height: 100%; background: var(--bg-1); }
+.notes-side { display: flex; flex-direction: column; min-height: 0; background: var(--bg-2); border-right: 1px solid var(--border); }
+.notes-list { flex: 1; min-height: 0; padding: 0 0.5rem 0.5rem; overflow: auto; }
+.notes-item { display: block; width: 100%; padding: 0.55rem 0.7rem; border: 0; border-radius: 9px; background: transparent; color: var(--text); text-align: left; }
+.notes-item:hover { background: var(--glass-hover); }
+.notes-item.on { background: var(--accent-soft); }
+.notes-item-title { font-size: 0.88rem; font-weight: 600; }
+.notes-item-sub { font-size: 0.74rem; }
+.notes-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.notes-toolbar { display: flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.8rem; border-bottom: 1px solid var(--border); }
+.notes-editor { position: relative; flex: 1; min-height: 0; }
+.notes-area, .notes-view { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 1.2rem 1.6rem; overflow: auto; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font: 0.95rem/1.7 var(--font); }
+.notes-view h1, .notes-view h2, .notes-view h3 { margin: 1.1em 0 0.4em; }
+.notes-view p, .notes-view ul, .notes-view ol, .notes-view pre, .notes-view blockquote { margin: 0.6em 0; }
+.notes-view blockquote { padding-left: 1rem; border-left: 3px solid var(--accent); color: var(--text-2); }
+.notes-view pre { padding: 0.8rem 1rem; overflow: auto; border-radius: 10px; background: var(--bg-3); }
+.notes-foot { padding: 0.3rem 0.9rem; border-top: 1px solid var(--border); font-size: 0.74rem; color: var(--text-3); }
+@media (max-width: 700px) { .notes { grid-template-columns: 1fr; } .notes-side { display: none; } }
+
+.calc { display: flex; flex-direction: column; gap: 0.5rem; height: 100%; padding: 0.7rem; background: var(--bg-1); }
+.calc-display { display: flex; flex-direction: column; justify-content: flex-end; gap: 0.1rem; min-height: 5.4rem; padding: 0.6rem 0.9rem; border-radius: 14px; background: var(--bg-0); border: 1px solid var(--border); text-align: right; outline: none; overflow: hidden; }
+.calc-expr { min-height: 1.2em; font-size: 0.9rem; color: var(--text-3); word-break: break-all; }
+.calc-result { font-size: 2.1rem; font-weight: 300; line-height: 1.1; word-break: break-all; }
+.calc-tools { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.calc-keys { display: flex; flex: 1; flex-direction: column; gap: 4px; min-height: 0; }
+.calc-grid, .calc-sci { display: grid; gap: 4px; }
+.calc-grid { flex: 1; grid-template-columns: repeat(4, 1fr); }
+.calc-sci { grid-template-columns: repeat(6, 1fr); }
+.calc-key { padding: 0.5rem 0; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-3); color: var(--text); font-size: 1.05rem; transition: background var(--dur), transform 80ms; }
+.calc-key:hover { background: var(--bg-4); }
+.calc-key:active { transform: scale(0.96); }
+.calc-key.fn { background: var(--bg-2); color: var(--text-2); }
+.calc-key.op { background: var(--accent-soft); color: var(--accent-hover); }
+.calc-key.eq { background: var(--accent); border-color: transparent; color: #fff; }
+.calc-key.mem { padding: 0.3rem 0; font-size: 0.76rem; color: var(--text-2); }
+.calc-key.mem.on { color: var(--accent-hover); }
+.calc-hist { max-height: 9rem; overflow: auto; border-radius: 10px; background: var(--bg-0); border: 1px solid var(--border); }
+.calc-h { display: flex; justify-content: space-between; gap: 1rem; width: 100%; padding: 0.4rem 0.7rem; border: 0; background: transparent; color: var(--text); font-size: 0.82rem; }
+.calc-h:hover { background: var(--glass-hover); }
+
+.about { height: 100%; padding: 1.4rem; overflow: auto; }
+.about-hero { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.2rem; }
+.about-kv { margin-bottom: 1.2rem; }
+.wp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.7rem; }
+.wp-tile { position: relative; aspect-ratio: 16 / 10; overflow: hidden; padding: 0; border: 2px solid transparent; border-radius: 12px; background: var(--bg-3) center / cover; }
+.wp-tile.on { border-color: var(--accent); }
+.wp-tile:hover { filter: brightness(1.12); }
+.wp-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 0.3rem 0.5rem; background: linear-gradient(transparent, rgba(0, 0, 0, 0.75)); color: #fff; font-size: 0.72rem; text-align: left; }
+.wp-check { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--accent); color: #fff; }
+.wp-check .icon { width: 0.9rem; height: 0.9rem; stroke-width: 2.8; }
+.app-list { display: grid; gap: 4px; }
+.app-list-row { display: flex; align-items: center; gap: 0.7rem; padding: 0.4rem 0.6rem; border-radius: 10px; background: var(--bg-3); border: 1px solid var(--border); }
+
+/* Calculator unit converter */
+.calc-conv { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.8rem; }
+.calc-conv-row { display: flex; gap: 0.5rem; }
+.calc-conv-row > * { flex: 1; min-width: 0; }
+.calc-conv-row .calc-key { flex: 0 0 3rem; }
+.calc-conv-out { margin-top: 0.4rem; padding: 0.8rem; background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-m); font-size: 1.5rem; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.calc-conv-out.err { font-size: 1rem; color: var(--err); }
+
+/* Pinned notes */
+.notes-item-title svg { width: 0.8rem; height: 0.8rem; margin-right: 0.3rem; vertical-align: -0.1rem; color: var(--accent); }

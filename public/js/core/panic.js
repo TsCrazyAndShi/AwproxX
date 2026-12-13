@@ -1,0 +1,132 @@
+/* Panic key: one keystroke that hides the screen, closes the tab, or leaves for a page you choose.
+ * It also swaps the real tab title and icon for neutral ones while hidden. Cosmetic and local: it is not a security feature. */
+import { prefs } from './prefs.js';
+import { cloakConfig, setCloakOverride } from './cloak.js';
+import { forgetView, isTop } from './views.js';
+
+export const PANIC_ACTIONS = [
+  { id: 'hide', label: 'Hide the screen', desc: 'Covers the page with a blank screen, silences media and swaps the tab title and icon. Press the key again to come back.' },
+  { id: 'close', label: 'Close the tab', desc: 'Closes this tab. Browsers only let a page close a tab that a page opened (such as the about:blank or blob: tab); otherwise the tab is blanked instead.' },
+  { id: 'leave', label: 'Go to another page', desc: 'Replaces this tab with the page you choose below.' },
+];
+export const DEFAULT_PANIC = Object.freeze({ on: false, combo: 'Alt+Shift+KeyX', action: 'hide', url: '', silence: true });
+export const panicRecording = { on: false }; // true while Settings is capturing a new shortcut
+
+const MODS = ['Ctrl', 'Alt', 'Shift', 'Meta'];
+const MOD_CODES = new Set(['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight', 'OSLeft', 'OSRight']);
+const BLANK_ICON = `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>')}`;
+
+const isFnKey = (code) => /^F([1-9]|1[0-2])$/.test(code);
+
+/** A shortcut must include Ctrl, Alt or Meta (or be an F key), so it can never fire while you are typing. */
+export function validCombo(combo) {
+  if (typeof combo !== 'string') return false;
+  const parts = combo.split('+');
+  const key = parts.pop();
+  if (!key || !/^[A-Za-z0-9]{1,12}$/.test(key) || parts.some((p) => !MODS.includes(p)) || new Set(parts).size !== parts.length) return false;
+  return isFnKey(key) || parts.some((p) => p !== 'Shift');
+}
+
+export function comboFromEvent(e) {
+  if (!e.code || MOD_CODES.has(e.code)) return null;
+  const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Meta'].filter(Boolean);
+  const combo = [...mods, e.code].join('+');
+  return validCombo(combo) ? combo : null;
+}
+
+export const comboLabel = (combo) => String(combo).split('+').map((p) => p.replace(/^Key/, '').replace(/^Digit/, '')).join('+');
+
+/** Only http(s) pages and about:blank may be used as the "go to" page. */
+export const validLeaveUrl = (v) => typeof v === 'string' && (v.trim() === 'about:blank' || /^https?:[/][/][^\s]+$/i.test(v.trim()));
+
+export function normalizePanic(raw) {
+  const c = raw && typeof raw === 'object' ? raw : {};
+  return {
+    on: Boolean(c.on),
+    combo: validCombo(c.combo) ? c.combo : DEFAULT_PANIC.combo,
+    action: PANIC_ACTIONS.some((a) => a.id === c.action) ? c.action : 'hide',
+    url: validLeaveUrl(c.url) ? c.url.trim() : '',
+    silence: c.silence !== false,
+  };
+}
+export const panicConfig = () => normalizePanic(prefs.get('panic.config'));
+
+// ------------------------------------------------------------------ hiding the screen
+let cover = null;
+let paused = [];
+
+function mediaIn(win, out, depth = 0) {
+  try {
+    out.push(...win.document.querySelectorAll('video, audio'));
+    if (depth < 4) for (const f of win.document.querySelectorAll('iframe')) if (f.contentWindow) mediaIn(f.contentWindow, out, depth + 1);
+  } catch { /* cross-origin frames cannot be reached */ }
+  return out;
+}
+
+export const isHidden = () => Boolean(cover);
+
+export function hideScreen({ silence = true } = {}) {
+  if (cover) return;
+  cover = document.createElement('div');
+  cover.id = 'awx-panic';
+  cover.setAttribute('aria-hidden', 'true');
+  cover.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#fff;cursor:default';
+  document.documentElement.appendChild(cover);
+  if (document.body) document.body.inert = true;
+  window.dispatchEvent(new CustomEvent('awx:panic', { detail: { hidden: true } })); // live events stop at once
+  if (silence) { paused = mediaIn(window, []).filter((m) => !m.paused); for (const m of paused) { try { m.pause(); } catch { /* ignore */ } } }
+  const c = cloakConfig();
+  setCloakOverride({ title: (c.on && c.title) || 'New Tab', href: (c.on && c.href) || BLANK_ICON });
+}
+
+export function showScreen() {
+  if (!cover) return;
+  cover.remove();
+  cover = null;
+  if (document.body) document.body.inert = false;
+  window.dispatchEvent(new CustomEvent('awx:panic', { detail: { hidden: false } }));
+  for (const m of paused) { try { m.play()?.catch(() => {}); } catch { /* ignore */ } }
+  paused = [];
+  setCloakOverride(null);
+}
+
+/** What the key does. Runs in the page in charge of the tab; frames hand over to it. */
+export function runPanic() {
+  const cfg = panicConfig();
+  if (!cfg.on) return;
+  if (cfg.action === 'hide') { if (isHidden()) showScreen(); else hideScreen({ silence: cfg.silence }); return; }
+  hideScreen({ silence: cfg.silence }); // blank the screen at once, whatever happens next
+  forgetView(); // an OS opened in place at the XDS address must not come back if this tab returns there
+  // Close or leave the tab itself: inside the about:blank or blob: tab cloak that is the page around this one.
+  const tab = isTop ? window.top : window;
+  if (cfg.action === 'close') {
+    tab.close();
+    setTimeout(() => { if (!tab.closed) tab.location.replace('about:blank'); }, 150);
+  } else tab.location.replace(cfg.url || 'about:blank');
+}
+
+/** Called from any frame: the page in charge of the tab does the work, so the whole OS goes blank, not one app. */
+export function triggerPanic() {
+  for (let w = window; w !== w.parent;) {
+    try { w = w.parent; if (typeof w.__awxPanic === 'function') { w.__awxPanic(); return; } } catch { break; /* cross-origin parent */ }
+  }
+  runPanic();
+}
+
+/** Keydown handler. Also attached to proxied page documents, which do not run our scripts. */
+export function panicKeyHandler(e) {
+  if (panicRecording.on || e.repeat) return;
+  const cfg = panicConfig();
+  if (!cfg.on || comboFromEvent(e) !== cfg.combo) return;
+  e.preventDefault();
+  e.stopPropagation();
+  triggerPanic();
+}
+
+let started = false;
+export function initPanic() {
+  if (started) return;
+  started = true;
+  if (isTop) window.__awxPanic = runPanic;
+  window.addEventListener('keydown', panicKeyHandler, true);
+}

@@ -1,0 +1,31 @@
+/* World & society questions for K-2 and Grades 3-5. [question, right, [wrongs], explanation] */
+export default {
+  k2: [
+    ['How many continents do most maps show?', 'Seven', ['Three', 'Five', 'Nine'], 'The seven continents are Africa, Antarctica, Asia, Australia, Europe, North America and South America.'],
+    ['Which is the biggest ocean?', 'The Pacific Ocean', ['The Atlantic Ocean', 'The Indian Ocean', 'The Arctic Ocean'], 'The Pacific is larger than all the land on Earth put together.'],
+    ['What do we call a place where many people live and work together?', 'A community', ['A desert', 'A volcano', 'An island'], 'Neighbors, schools and shops make up a community.'],
+    ['What is a map?', 'A picture that shows where places are', ['A kind of food', 'A tall building', 'A story about animals'], 'Maps help us find our way.'],
+    ['Which of these are community helpers?', 'Firefighters and nurses', ['Dragons and wizards', 'Robots from space', 'Cartoon animals'], 'Community helpers keep us safe and healthy.'],
+    ['In which direction does the Sun rise?', 'East', ['West', 'North', 'South'], 'The Sun rises in the east and sets in the west.'],
+    ['What is a globe?', 'A model of the Earth', ['A kind of ball game', 'A toy rocket', 'A type of clock'], 'A globe shows the shape of our planet and where places are.'],
+    ['Which of these is a country?', 'Canada', ['Africa', 'The Pacific', 'Europe'], 'Africa and Europe are continents. The Pacific is an ocean.'],
+    ['What is the name of the planet we live on?', 'Earth', ['Mars', 'Venus', 'Saturn'], 'Earth is the third planet from the Sun.'],
+    ['Why do communities have rules?', 'To keep people safe and treat everyone fairly', ['To make life boring', 'So nobody can have fun', 'Because rules are heavy'], 'Rules help people get along.'],
+    ['What is the cold place at the very top of the world called?', 'The North Pole', ['The Sahara', 'The Amazon', 'The Nile'], 'The North Pole is in the Arctic.'],
+    ['What do we call a large body of salt water?', 'An ocean', ['A pond', 'A puddle', 'A creek'], 'Oceans cover most of our planet.'],
+  ],
+  35: [
+    ['Which continent is the largest by land area?', 'Asia', ['Africa', 'North America', 'Europe'], 'Asia covers about 30% of Earth\'s land.'],
+    ['What is the longest river in Africa?', 'The Nile', ['The Amazon', 'The Mississippi', 'The Danube'], 'The Nile flows north through Egypt to the Mediterranean Sea.'],
+    ['Which line divides Earth into the Northern and Southern Hemispheres?', 'The equator', ['The prime meridian', 'The Tropic of Cancer', 'The International Date Line'], 'The equator is at 0 degrees latitude.'],
+    ['What do lines of latitude measure?', 'How far north or south a place is', ['How far east or west a place is', 'How tall a place is', 'How old a place is'], 'Latitude lines run east to west, but they measure north-south position.'],
+    ['Which mountain range runs along the western edge of South America?', 'The Andes', ['The Alps', 'The Himalayas', 'The Urals'], 'The Andes are the longest mountain range on land.'],
+    ['What is the capital city of France?', 'Paris', ['Lyon', 'Marseille', 'Rome'], 'Paris is on the Seine river.'],
+    ['Which ancient people built the pyramids at Giza?', 'The ancient Egyptians', ['The ancient Romans', 'The ancient Greeks', 'The Vikings'], 'The pyramids were tombs for Egyptian pharaohs.'],
+    ['Which ocean lies between Africa and Australia?', 'The Indian Ocean', ['The Atlantic Ocean', 'The Arctic Ocean', 'The Pacific Ocean'], 'The Indian Ocean touches Africa, Asia and Australia.'],
+    ['What is trade?', 'Buying, selling or swapping goods and services', ['Building a road', 'Writing a law', 'Growing a garden'], 'People and countries trade to get things they do not make themselves.'],
+    ['Which continent has the most countries?', 'Africa', ['Asia', 'Europe', 'South America'], 'Africa has 54 countries.'],
+    ['Which of these is a natural resource?', 'Water', ['A computer', 'A bicycle', 'A pencil'], 'Natural resources come from nature, such as water, soil and trees.'],
+    ['What is a desert?', 'A very dry area that gets little rain', ['A very deep ocean', 'A thick forest', 'A tall mountain'], 'Deserts can be hot, like the Sahara, or cold, like Antarctica.'],
+  ],
+};

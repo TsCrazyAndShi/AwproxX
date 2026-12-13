@@ -1,0 +1,37 @@
+/* AWprox OS: desktop icons, Terminal and Task Manager. */
+.os-windows { pointer-events: none; }
+.wm-win, .wm-shield { pointer-events: auto; }
+.os-icons { position: absolute; top: 34px; left: 0; right: 0; bottom: 96px; z-index: 5; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; gap: 0.3rem; padding: 0.8rem; outline: none; }
+.dicon { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; width: 5.6rem; padding: 0.5rem 0.3rem; border: 1px solid transparent; border-radius: 12px; background: transparent; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85); }
+.dicon:hover { background: rgba(255, 255, 255, 0.09); }
+.dicon.sel, .dicon:focus-visible { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); outline: none; }
+.dicon-label { max-width: 100%; font-size: 0.78rem; line-height: 1.2; text-align: center; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+.dicon-file { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--glass); border: 1px solid var(--border-strong); color: var(--accent-hover); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.dicon-file .icon { width: 26px; height: 26px; }
+.dicon-game { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+.dicon-site { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: rgba(255, 255, 255, 0.94); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+
+.term { height: 100%; padding: 0.7rem 0.9rem; overflow: auto; background: #070c12; color: #d9f3ee; font: 0.86rem/1.5 var(--font-mono); cursor: text; }
+.term-out { white-space: pre-wrap; overflow-wrap: anywhere; }
+.term-row.cmd { color: #fff; } .term-row.err { color: var(--err); } .term-row.dim { color: var(--text-3); }
+.term-line { display: flex; gap: 0.5rem; align-items: center; }
+.term-prompt { color: var(--accent); white-space: nowrap; }
+.term-input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
+
+.tm { height: 100%; padding: 1rem; overflow: auto; }
+.tm-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.6rem; }
+.tm-stat { display: flex; flex-direction: column; padding: 0.7rem 0.9rem; }
+.tm-stat strong { font-size: 1.25rem; }
+.tm-h { margin: 1.2rem 0 0.5rem; font-size: 1rem; }
+.tm-list { display: grid; gap: 0.4rem; }
+.tm-row { display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0.7rem; border-radius: 12px; background: var(--bg-3); border: 1px solid var(--border); }
+/* Phones: app icons sit in a four-column grid, like a phone home screen. */
+@media (max-width: 700px) {
+  .os-icons { flex-direction: row; align-content: flex-start; gap: 0.6rem 0; padding: 0.9rem 0.25rem; bottom: 80px; overflow-y: auto; }
+  .dicon { width: 25%; }
+}
+@media (max-width: 700px) { .tm-row { flex-wrap: wrap; } }
+@media (min-width: 701px) {
+  .os-icons { top: 0; bottom: 48px; }
+  .dicon { border-radius: 4px; }
+}

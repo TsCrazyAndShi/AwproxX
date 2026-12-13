@@ -1,0 +1,38 @@
+/* AWprox OS: boot screen and lock screen. */
+.boot { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; padding: 2rem 1rem; background: radial-gradient(900px 500px at 50% 35%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%), var(--bg-0); transition: opacity 0.3s; }
+.boot.out { opacity: 0; }
+.boot-logo { position: relative; display: grid; place-items: center; width: 132px; height: 132px; }
+.boot-ring { position: absolute; inset: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); opacity: 0.5; }
+.boot.animate .boot-ring { animation: boot-ring 2.4s ease-out infinite; }
+.boot-ring.r2 { animation-delay: 1.2s; }
+@keyframes boot-ring { from { transform: scale(0.7); opacity: 0.9; } to { transform: scale(1.5); opacity: 0; } }
+.boot-title { font-size: 1.6rem; font-weight: 300; letter-spacing: -0.03em; }
+.boot-title b { font-weight: 800; color: var(--accent-hover); }
+.boot-bar { width: min(22rem, 80vw); height: 3px; border-radius: 3px; background: var(--bg-4); overflow: hidden; }
+.boot-bar span { display: block; width: 0; height: 100%; background: var(--accent); box-shadow: 0 0 12px var(--accent); transition: width 0.25s var(--ease); }
+.boot-steps { display: grid; gap: 0.35rem; width: min(26rem, 90vw); margin: 0; padding: 0; list-style: none; font-size: 0.84rem; }
+.boot-steps li { display: flex; align-items: center; gap: 0.6rem; color: var(--text-2); }
+.boot-steps li .icon { width: 15px; height: 15px; }
+.boot-steps li.ok .icon { color: var(--ok); }
+.boot-steps li.warn .icon { color: var(--warn); }
+.boot-steps li.fail, .boot-steps li.fail .icon { color: var(--err); }
+.boot-detail { max-width: 55%; text-align: right; font-size: 0.76rem; }
+.boot-actions { max-width: 30rem; text-align: center; }
+.boot-msg { margin-bottom: 0.8rem; color: var(--text-2); }
+
+.lock { position: fixed; inset: 0; z-index: 9000; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: 3rem 1rem 1.5rem; overflow: hidden; color: #fff; transition: opacity 0.28s, transform 0.28s; }
+.lock.out { opacity: 0; transform: scale(1.03); }
+.lock-bg { position: absolute; inset: -4%; z-index: -1; background: #08080c center / cover; filter: blur(14px) brightness(0.55); }
+.lock-top { text-align: center; }
+.lock-time { font-size: clamp(3.5rem, 12vw, 7rem); font-weight: 200; letter-spacing: -0.04em; line-height: 1; }
+.lock-date { margin-top: 0.5rem; font-size: 1.1rem; color: rgba(255, 255, 255, 0.75); }
+.lock-card { align-self: center; display: flex; flex-direction: column; align-items: center; gap: 0.7rem; width: min(20rem, 100%); padding: 1.6rem 1.8rem; border-radius: 26px; background: rgba(10, 10, 14, 0.55); border: 1px solid var(--border-strong); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+.lock-name { font-size: 1.15rem; font-weight: 650; }
+.lock-form { display: flex; gap: 0.5rem; width: 100%; }
+.lock-pin { flex: 1; min-width: 0; height: 2.6rem; padding: 0 1rem; border: 1px solid var(--border-strong); border-radius: 12px; background: rgba(0, 0, 0, 0.4); color: #fff; text-align: center; letter-spacing: 0.3em; outline: none; }
+.lock-pin:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.lock-pin.shake { animation: shake 360ms; }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.lock-msg { min-height: 1.2rem; font-size: 0.84rem; color: #fca5a5; text-align: center; }
+.lock-account { display: grid; gap: 0.5rem; justify-items: center; width: 100%; text-align: left; }
+.lock-foot { font-size: 0.78rem; }

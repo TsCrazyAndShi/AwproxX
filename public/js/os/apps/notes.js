@@ -1,0 +1,136 @@
+/* Notes: Markdown notes stored as real files in the Notes folder, so they also show up in Files. */
+import { h, mount as mountEl, debounce, timeAgo } from '../../core/dom.js';
+import { icon } from '../../core/icons.js';
+import { toast, confirmDialog } from '../../core/ui.js';
+import { downloadBlob } from '../../core/dom.js';
+import { renderMarkdown } from '../../core/markdown.js';
+import { vfs } from '../vfs.js';
+
+const titleOf = (text) => (text.split('\n').find((l) => l.trim())?.replace(/^#+\s*/, '').trim() || 'Untitled note').slice(0, 60);
+
+export function mount(body, ctx) {
+  let folder = null;
+  let notes = [];
+  let current = null; // { id, text }
+  let query = '';
+  let preview = false;
+  let status = '';
+  let loaded = false;
+  const texts = new Map(); // note id -> { at, text } so search can look inside notes, not only at titles
+
+  const list = h('div', { class: 'notes-list' });
+  const search = h('input', { class: 'input', type: 'search', placeholder: 'Search notes', 'aria-label': 'Search notes', oninput: (e) => { query = e.target.value.toLowerCase(); paintList(); } });
+  const area = h('textarea', { class: 'notes-area', spellcheck: true, placeholder: 'Start writing. Markdown works: # heading, **bold**, - list, `code`.', 'aria-label': 'Note text' });
+  const view = h('div', { class: 'notes-view', hidden: true });
+  const stat = h('span', { class: 'dim' });
+  const bar = h('div', { class: 'notes-toolbar' });
+  const root = h('div', { class: 'notes' }, h('aside', { class: 'notes-side' }, h('div', { class: 'row', style: { padding: '0.7rem' } }, search, h('button', { class: 'btn btn-icon btn-primary', type: 'button', 'aria-label': 'New note', 'data-tip': 'New note', onclick: () => create() }, icon('plus'))), list),
+    h('section', { class: 'notes-main' }, bar, h('div', { class: 'notes-editor' }, area, view), h('div', { class: 'notes-foot' }, stat)));
+  body.append(root);
+
+  async function load() {
+    await vfs.init();
+    folder = vfs.dir('Notes');
+    refresh();
+    loaded = true;
+    if (ctx.args?.fileId) openNode(vfs.get(ctx.args.fileId));
+    else if (ctx.args?.create) await create();
+    else if (notes[0]) openNode(notes[0]);
+    else paintEditor();
+  }
+
+  function refresh() {
+    notes = vfs.list(folder.id).filter((n) => n.type === 'file' && /\.(md|txt)$/i.test(n.name)).sort((x, y) => Number(Boolean(y.pinned)) - Number(Boolean(x.pinned)) || y.modified - x.modified); // pinned notes stay on top
+    paintList();
+    const stale = notes.filter((n) => texts.get(n.id)?.at !== n.modified && (n.size || 0) <= 65536);
+    Promise.all(stale.map(async (n) => texts.set(n.id, { at: n.modified, text: (await vfs.readText(n.id).catch(() => '')).toLowerCase() }))).then(() => { if (query) paintList(); });
+  }
+
+  function paintList() {
+    const shown = notes.filter((n) => !query || n.name.toLowerCase().includes(query) || (texts.get(n.id)?.text || '').includes(query));
+    mountEl(list, shown.length ? shown.map((n) => h('button', { class: `notes-item ${current?.id === n.id ? 'on' : ''}`, type: 'button', onclick: () => openNode(n) }, h('div', { class: 'notes-item-title truncate' }, n.pinned ? icon('pin') : null, n.name.replace(/\.(md|txt)$/i, '')), h('div', { class: 'dim notes-item-sub' }, timeAgo(n.modified)))) : h('div', { class: 'dim', style: { padding: '1rem' } }, loaded ? (query ? 'No notes match.' : 'No notes yet. Press + to write one.') : 'Loading...'));
+  }
+
+  function paintBar() {
+    const wrap = (before, after = before, placeholder = 'text') => () => {
+      const s = area.selectionStart; const e = area.selectionEnd;
+      const sel = area.value.slice(s, e) || placeholder;
+      area.setRangeText(`${before}${sel}${after}`, s, e, 'select');
+      area.focus(); area.dispatchEvent(new Event('input'));
+    };
+    const linePrefix = (p) => () => {
+      const s = area.selectionStart;
+      const start = area.value.lastIndexOf('\n', s - 1) + 1;
+      area.setRangeText(p, start, start, 'end');
+      area.focus(); area.dispatchEvent(new Event('input'));
+    };
+    const btn = (label, name, fn) => h('button', { class: 'btn btn-icon btn-sm btn-ghost', type: 'button', 'aria-label': label, 'data-tip': label, disabled: !current, onclick: fn }, icon(name));
+    mountEl(bar,
+      btn('Bold', 'bold', wrap('**')), btn('Italic', 'italic', wrap('*')), btn('Heading', 'hash', linePrefix('# ')), btn('List', 'list', linePrefix('- ')), btn('Code', 'terminal', wrap('`')),
+      h('span', { class: 'grow' }),
+      h('div', { class: 'segmented' }, h('button', { type: 'button', 'aria-pressed': String(!preview), onclick: () => { preview = false; paintEditor(); } }, 'Write'), h('button', { type: 'button', 'aria-pressed': String(preview), onclick: () => { preview = true; paintEditor(); } }, 'Preview')),
+      btn(vfs.get(current?.id)?.pinned ? 'Unpin note' : 'Pin note', 'pin', async () => { if (current) { await vfs.setMeta(current.id, { pinned: !vfs.get(current.id)?.pinned }); paintBar(); } }),
+      btn('Duplicate note', 'copy', async () => { if (current) { const base = titleOf(area.value); const copy = await vfs.writeFile(folder.id, `${base} copy.md`, area.value, 'text/markdown'); refresh(); await openNode(copy); } }),
+      btn('Export as .md', 'download', () => current && downloadBlob(new Blob([area.value], { type: 'text/markdown' }), `${titleOf(area.value)}.md`)),
+      btn('Delete note', 'trash', async () => { if (current && await confirmDialog({ title: 'Delete this note?', body: titleOf(area.value), confirmText: 'Delete', danger: true })) { await vfs.remove(current.id); current = null; refresh(); if (notes[0]) openNode(notes[0]); else paintEditor(); } }));
+  }
+
+  function paintEditor() {
+    paintBar();
+    area.disabled = !current;
+    area.hidden = preview;
+    view.hidden = !preview;
+    if (preview) mountEl(view, renderMarkdown(area.value));
+    const words = area.value.trim() ? area.value.trim().split(/\s+/).length : 0;
+    stat.textContent = current ? `${words} word${words === 1 ? '' : 's'} · ${area.value.length} characters${status ? ` · ${status}` : ''}` : 'Select or create a note';
+    paintList();
+  }
+
+  async function openNode(n) {
+    if (!n) return paintEditor();
+    await save(true);
+    current = { id: n.id };
+    area.value = await vfs.readText(n.id);
+    status = 'Saved';
+    paintEditor();
+    ctx.setTitle(`Notes - ${titleOf(area.value)}`);
+    if (!preview) area.focus();
+  }
+
+  async function create() {
+    await vfs.init();
+    const node = await vfs.writeFile(folder.id, 'Untitled note.md', '# Untitled note\n\n', 'text/markdown');
+    refresh();
+    await openNode(node);
+    area.setSelectionRange(2, 15);
+  }
+
+  async function save(flush = false) {
+    if (!current || status === 'Saved') return;
+    const node = vfs.get(current.id);
+    if (!node) return;
+    try {
+      await vfs.update(current.id, area.value, 'text/markdown');
+      const want = `${titleOf(area.value).replace(/[\\/:*?"<>|]/g, '_')}.md`;
+      if (want.toLowerCase() !== node.name.toLowerCase() && !vfs.byName(folder.id, want)) await vfs.rename(current.id, want);
+      status = 'Saved';
+      refresh();
+      ctx.setTitle(`Notes - ${titleOf(area.value)}`);
+    } catch (err) {
+      status = 'Could not save';
+      toast('Could not save the note', { body: err.message, type: 'err' });
+    }
+    if (flush) paintEditor(); else stat.textContent = stat.textContent.replace(/ · (Saving\.\.\.|Could not save)$/, '') + (status ? ` · ${status}` : '');
+  }
+
+  const saveSoon = debounce(() => save(), 700);
+  area.addEventListener('input', () => { status = 'Saving...'; paintEditor(); saveSoon(); });
+  area.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveSoon.flush(); } if (e.key === 'Tab') { e.preventDefault(); area.setRangeText('  ', area.selectionStart, area.selectionEnd, 'end'); area.dispatchEvent(new Event('input')); } });
+  const off = vfs.on('change', () => { if (folder) refresh(); });
+  load().catch((err) => mountEl(body, h('div', { class: 'notice err', style: { margin: '1rem' } }, icon('alert'), h('div', {}, `Notes could not start: ${err.message}`))));
+  return {
+    destroy() { off(); saveSoon.cancel(); save(); },
+    onLaunchArgs(args) { if (args.fileId) openNode(vfs.get(args.fileId)); else if (args.create) create(); },
+    getState: () => ({ fileId: current?.id }),
+  };
+}

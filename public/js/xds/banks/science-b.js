@@ -1,0 +1,31 @@
+/* Science questions for Grades 6-8 and 9-12. [question, right, [wrongs], explanation] */
+export default {
+  68: [
+    ['What is the basic unit of life?', 'The cell', ['The atom', 'The organ', 'The tissue'], 'All living things are made of one or more cells.'],
+    ['Which organelle is often called the powerhouse of the cell?', 'The mitochondrion', ['The nucleus', 'The ribosome', 'The chloroplast'], 'Mitochondria release usable energy from food.'],
+    ['What is the chemical formula for water?', 'H₂O', ['CO₂', 'O₂', 'NaCl'], 'Each water molecule has two hydrogen atoms and one oxygen atom.'],
+    ['Which type of rock forms when magma or lava cools?', 'Igneous', ['Sedimentary', 'Metamorphic', 'Fossil'], 'Igneous rocks come from cooled molten rock.'],
+    ['Where are protons found in an atom?', 'In the nucleus', ['In the electron cloud', 'Outside the atom', 'Only in the outer shell'], 'Protons and neutrons are packed in the nucleus.'],
+    ['Which idea is Newton\'s first law of motion?', 'An object keeps its motion unless a force acts on it', ['Force equals mass times acceleration', 'Every action has an equal and opposite reaction', 'Energy cannot be created or destroyed'], 'It is also called the law of inertia.'],
+    ['Which gas makes up most of Earth\'s atmosphere?', 'Nitrogen', ['Oxygen', 'Carbon dioxide', 'Argon'], 'About 78% of the air is nitrogen.'],
+    ['What causes the seasons on Earth?', 'The tilt of Earth\'s axis', ['Earth moving closer to and farther from the Sun', 'The Moon\'s gravity', 'Clouds blocking the Sun'], 'The tilt changes how directly sunlight hits each part of Earth during the year.'],
+    ['In an animal cell, where is most of the DNA found?', 'In the nucleus', ['In the cell membrane', 'In the cytoplasm only', 'In the vacuole'], 'The nucleus stores the cell\'s genetic instructions.'],
+    ['What kind of energy does a moving object have?', 'Kinetic energy', ['Potential energy', 'Chemical energy', 'Nuclear energy'], 'Kinetic energy is the energy of motion.'],
+    ['Which of these is a chemical change?', 'Iron rusting', ['Ice melting', 'Paper being torn', 'Sugar dissolving in water'], 'Rusting makes a new substance, iron oxide.'],
+    ['What is the pH of a neutral solution such as pure water?', '7', ['0', '14', '1'], 'Below 7 is acidic and above 7 is basic.'],
+  ],
+  912: [
+    ['Which molecules made in the light reactions of photosynthesis carry energy to the Calvin cycle?', 'ATP and NADPH', ['Glucose and oxygen', 'DNA and RNA', 'Water and carbon dioxide'], 'The Calvin cycle uses ATP and NADPH to build sugar.'],
+    ['Which law says that for every action there is an equal and opposite reaction?', 'Newton\'s third law', ['Newton\'s first law', 'Ohm\'s law', 'Boyle\'s law'], 'Forces always come in pairs acting on different objects.'],
+    ['What is the SI unit of force?', 'The newton', ['The joule', 'The watt', 'The pascal'], 'One newton accelerates a 1 kg mass at 1 m/s².'],
+    ['What is lost by an atom when it is oxidized?', 'Electrons', ['Protons', 'Neutrons', 'Photons'], 'Oxidation is loss of electrons. Reduction is gain of electrons.'],
+    ['Which molecule carries the genetic message from DNA to the ribosome?', 'mRNA', ['tRNA', 'ATP', 'Lipase'], 'Messenger RNA is copied from DNA during transcription.'],
+    ['A car speeds up from 0 to 20 m/s in 5 s. What is its average acceleration?', '4 m/s²', ['100 m/s²', '0.25 m/s²', '15 m/s²'], 'a = Δv ÷ t = 20 ÷ 5 = 4 m/s².'],
+    ['Which bond involves atoms sharing pairs of electrons?', 'A covalent bond', ['An ionic bond', 'A metallic bond', 'A hydrogen bond'], 'Covalent bonds hold atoms together in molecules such as water.'],
+    ['Which is evidence for plate tectonics?', 'Matching fossils on continents that are now far apart', ['The tides', 'The seasons', 'Phases of the Moon'], 'Similar fossils and rock layers on separate continents suggest they were once joined.'],
+    ['What is the approximate speed of light in a vacuum?', '3.0 × 10⁸ m/s', ['3.0 × 10⁵ m/s', '3.0 × 10¹² m/s', '340 m/s'], 'About 300,000 kilometers every second.'],
+    ['What does the "10% rule" in ecology describe?', 'About 10% of the energy passes to the next trophic level', ['Ten percent of species go extinct each year', 'Ten percent of Earth is forest', 'Ten percent of cells are producers'], 'Most energy is used or lost as heat at each step of a food chain.'],
+    ['What does the second law of thermodynamics say about entropy in an isolated system?', 'It tends to increase', ['It always decreases', 'It stays exactly constant', 'It is always zero'], 'Disorder, or entropy, tends to increase over time in an isolated system.'],
+    ['Which enzyme unwinds the DNA double helix during replication?', 'Helicase', ['DNA ligase', 'Amylase', 'Lipase'], 'Helicase separates the two strands so they can be copied.'],
+  ],
+};

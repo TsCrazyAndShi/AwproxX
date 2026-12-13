@@ -1,0 +1,51 @@
+/* Messenger: layout, conversation list, messages and composer. */
+.msgr-host, .msgr { height: 100%; }
+.msgr { position: relative; display: grid; grid-template-columns: 19rem minmax(0, 1fr); background: var(--bg-1); }
+.msgr-side { display: flex; flex-direction: column; min-height: 0; background: var(--bg-2); border-right: 1px solid var(--border); }
+.msgr-head { display: flex; align-items: center; gap: 0.6rem; padding: 0.8rem 0.9rem; }
+.msgr-search { padding: 0 0.8rem 0.6rem; }
+.msgr-status { margin: 0 0.8rem 0.5rem; padding: 0.35rem 0.6rem; border-radius: 8px; background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); font-size: 0.8rem; }
+.conv-list { flex: 1; min-height: 0; padding: 0 0.5rem 0.6rem; overflow: auto; }
+.conv { position: relative; display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.55rem 0.6rem; border: 0; border-radius: 12px; background: transparent; color: var(--text); text-align: left; }
+.conv:hover { background: var(--glass-hover); } .conv.on { background: var(--accent-soft); }
+.conv-dot { position: absolute; left: 2.4rem; top: 2.5rem; }
+.conv-top, .conv-sub { display: flex; align-items: center; gap: 0.4rem; justify-content: space-between; }
+.conv-sub .icon { width: 0.9rem; height: 0.9rem; color: var(--text-3); } .conv-time { font-size: 0.72rem; flex: none; } .conv-sub span.dim { font-size: 0.82rem; }
+.unread { display: grid; place-items: center; min-width: 1.3rem; height: 1.3rem; padding: 0 0.35rem; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.7rem; font-weight: 700; }
+.thread { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.thread-empty { flex: 1; }
+.thread:not(.has-conv) .thread-head, .thread:not(.has-conv) .thread-body { display: none; }
+.thread-head { display: flex; align-items: center; gap: 0.4rem; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--border); background: var(--bg-2); }
+.thread-back { display: none; } .thread-sub { font-size: 0.78rem; }
+.thread-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.thread-scroll { flex: 1; min-height: 0; padding: 1rem; overflow: auto; }
+.day-sep { margin: 1rem 0 0.6rem; text-align: center; color: var(--text-3); font-size: 0.74rem; font-weight: 600; }
+.center-btn { display: block; margin: 0 auto 0.8rem; }
+.msg { display: flex; margin: 0.15rem 0; } .msg.mine { justify-content: flex-end; }
+.bubble { position: relative; max-width: min(34rem, 80%); padding: 0.45rem 0.75rem; border-radius: 16px 16px 16px 4px; background: var(--bg-3); border: 1px solid var(--border); }
+.msg.mine .bubble { border-radius: 16px 16px 4px 16px; background: color-mix(in srgb, var(--accent) 26%, var(--bg-3)); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.msg-name { color: var(--accent-hover); font-size: 0.76rem; font-weight: 700; }
+.msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-meta { margin-top: 0.1rem; color: var(--text-3); font-size: 0.68rem; text-align: right; }
+.msg-more { position: absolute; top: 2px; right: 2px; display: none; padding: 2px; border: 0; border-radius: 6px; background: var(--bg-4); color: var(--text-2); }
+.bubble:hover .msg-more, .msg-more:focus-visible { display: block; }
+.msg-img img { display: block; max-width: 100%; max-height: 16rem; border-radius: 10px; }
+.msg-file { display: flex; align-items: center; gap: 0.5rem; min-width: 12rem; color: var(--text); }
+.msg-voice { display: flex; align-items: center; gap: 0.5rem; } .msg-voice audio { max-width: 14rem; height: 2.2rem; }
+.typing-line { min-height: 1.2rem; padding: 0 1rem; color: var(--text-3); font-size: 0.78rem; }
+.composer { padding: 0.5rem 0.8rem 0.8rem; border-top: 1px solid var(--border); }
+.composer-status { min-height: 1rem; color: var(--text-3); font-size: 0.78rem; }
+.composer-row { display: flex; align-items: flex-end; gap: 0.4rem; }
+.composer-input { flex: 1; min-width: 0; max-height: 140px; padding: 0.55rem 0.8rem; border: 1px solid var(--border-strong); border-radius: 14px; background: color-mix(in srgb, var(--bg-0) 55%, transparent); color: var(--text); font: inherit; resize: none; outline: none; }
+.composer-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.person { display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.4rem 0.5rem; border: 0; border-radius: 10px; background: transparent; color: var(--text); text-align: left; }
+.person.pick:hover { background: var(--glass-hover); }
+.people-results { max-height: 16rem; overflow: auto; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.35rem; } .chips .chip { cursor: pointer; }
+.msgr-gate { height: 100%; }
+@media (max-width: 700px) {
+  .msgr { grid-template-columns: 1fr; }
+  .msgr .thread { position: absolute; inset: 0; display: none; background: var(--bg-1); }
+  .msgr.show-thread .thread { display: flex; } .thread-back { display: inline-flex; }
+}
+.msgr-gate { align-content: center; gap: 0.6rem; }

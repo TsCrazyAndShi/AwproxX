@@ -1,0 +1,31 @@
+/* World & society questions for Grades 6-8 and 9-12. [question, right, [wrongs], explanation] */
+export default {
+  68: [
+    ['Which empire built a huge network of roads and aqueducts around the Mediterranean?', 'The Roman Empire', ['The Mongol Empire', 'The Inca Empire', 'The Aztec Empire'], 'Roman roads helped move armies, trade and messages.'],
+    ['What was the Silk Road?', 'A network of trade routes linking Asia and Europe', ['A road made of silk', 'A river in China', 'A famous canal'], 'Goods, ideas and technology traveled along it for centuries.'],
+    ['Which document, sealed in 1215, limited the power of the English king?', 'Magna Carta', ['The Domesday Book', 'The Mayflower Compact', 'The Treaty of Paris'], 'Magna Carta helped establish that even a king must follow the law.'],
+    ['In which country did the Renaissance begin?', 'Italy', ['England', 'Spain', 'Germany'], 'The Renaissance began in Italian cities such as Florence.'],
+    ['Which continent is home to the Amazon rainforest?', 'South America', ['Africa', 'Asia', 'Australia'], 'The Amazon is the largest tropical rainforest on Earth.'],
+    ['What is democracy?', 'A system where people choose their leaders by voting', ['A system ruled by one king', 'A system with no laws', 'A system run by the army'], 'Democracy comes from Greek words meaning "rule by the people".'],
+    ['The Industrial Revolution began in which country?', 'Great Britain', ['France', 'Japan', 'Russia'], 'Factories, steam power and railways spread from Britain in the 1700s.'],
+    ['Which river was central to ancient Egyptian civilization?', 'The Nile', ['The Tigris', 'The Indus', 'The Yellow River'], 'Yearly floods made the land along the Nile fertile.'],
+    ['What does GDP measure?', 'The value of the goods and services a country produces', ['A country\'s population', 'A country\'s land area', 'The number of schools in a country'], 'GDP stands for gross domestic product.'],
+    ['Which of these is a primary source?', 'A diary written during the event', ['A textbook chapter', 'An encyclopedia article', 'A documentary made 50 years later'], 'Primary sources come from the time being studied.'],
+    ['What is the weather usually like near the equator?', 'Warm all year', ['Cold all year', 'Dry and snowy', 'Four equal seasons with snow'], 'Places near the equator get strong sunlight all year.'],
+    ['Which ancient city-state is known for developing an early form of democracy?', 'Athens', ['Sparta', 'Babylon', 'Carthage'], 'Citizens of Athens voted on laws in an assembly.'],
+  ],
+  912: [
+    ['Which event triggered the start of World War I in 1914?', 'The assassination of Archduke Franz Ferdinand', ['The sinking of the Titanic', 'The fall of the Berlin Wall', 'The invasion of Poland'], 'It set off a chain of alliances that pulled many countries into war.'],
+    ['In what year did World War II end?', '1945', ['1939', '1950', '1918'], 'The war ended in 1945, after fighting in Europe and then in Asia.'],
+    ['Which treaty formally ended World War I with Germany?', 'The Treaty of Versailles', ['The Treaty of Ghent', 'The Treaty of Tordesillas', 'The Treaty of Utrecht'], 'It was signed in 1919.'],
+    ['What is the term for rule by a small group of powerful people?', 'Oligarchy', ['Democracy', 'Monarchy', 'Republic'], 'Oligarchy comes from Greek words meaning "rule by few".'],
+    ['What did the Berlin Wall symbolize during the Cold War?', 'The division between East and West', ['A trade agreement', 'A peace treaty', 'A scientific project'], 'It stood from 1961 to 1989.'],
+    ['What was the main goal of the Marshall Plan?', 'To help rebuild Western European economies after World War II', ['To end the Korean War', 'To build the Panama Canal', 'To colonize Africa'], 'The United States sent aid to strengthen Europe\'s recovery.'],
+    ['Which economic term describes a general rise in prices over time?', 'Inflation', ['Recession', 'Deflation', 'Surplus'], 'With inflation, each unit of money buys less.'],
+    ['Which organization adopted the Universal Declaration of Human Rights in 1948?', 'The United Nations', ['NATO', 'The European Union', 'The League of Nations'], 'The declaration lists basic rights for every person.'],
+    ['Which revolution began in 1789 and overthrew the French monarchy?', 'The French Revolution', ['The Glorious Revolution', 'The Russian Revolution', 'The Industrial Revolution'], 'Its slogan was "Liberty, Equality, Fraternity".'],
+    ['What does "separation of powers" mean in government?', 'Dividing authority among branches such as legislative, executive and judicial', ['Separating states from a country', 'Keeping the army out of elections', 'Having exactly two political parties'], 'It helps prevent any one group from holding all the power.'],
+    ['What is globalization?', 'Growing connections among economies, cultures and people worldwide', ['A kind of map projection', 'A type of weather pattern', 'Trade only between neighbors'], 'Trade, travel and the internet have all increased these connections.'],
+    ['Which early civilization developed the writing system called cuneiform?', 'Mesopotamia (Sumer)', ['The Indus Valley', 'The Maya', 'Ancient Rome'], 'Cuneiform was pressed into clay tablets with a reed stylus.'],
+  ],
+};

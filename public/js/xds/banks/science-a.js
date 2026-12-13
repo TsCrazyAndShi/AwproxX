@@ -1,0 +1,31 @@
+/* Science questions for K-2 and Grades 3-5. [question, right, [wrongs], explanation] */
+export default {
+  k2: [
+    ['What do plants need to grow?', 'Sunlight, water and air', ['Only candy', 'Only darkness', 'Only noise'], 'Plants use light, water and air to make their own food.'],
+    ['Which animal is a mammal?', 'A dog', ['A frog', 'A goldfish', 'A snake'], 'Mammals have hair or fur and feed their babies milk.'],
+    ['What is the Sun?', 'A star', ['A planet', 'A moon', 'A cloud'], 'The Sun is a star. It gives us light and heat.'],
+    ['Which one is a solid?', 'A rock', ['Water', 'Air', 'Steam'], 'A solid keeps its own shape.'],
+    ['What do we call frozen water?', 'Ice', ['Steam', 'Fog', 'Rain'], 'Water freezes into ice when it gets very cold.'],
+    ['Which body part do you use to hear?', 'Ears', ['Eyes', 'Nose', 'Elbows'], 'Your ears collect sounds so you can hear.'],
+    ['Which of these is a living thing?', 'A tree', ['A rock', 'A toy car', 'A cup'], 'Living things grow, need food and water, and can make more of their kind.'],
+    ['Rain falls from which of these?', 'Clouds', ['The ground', 'The Moon', 'A rainbow'], 'Tiny drops of water gather in clouds and fall as rain.'],
+    ['Which season is the coldest?', 'Winter', ['Summer', 'Spring', 'Fall'], 'Winter is the coldest season of the year.'],
+    ['What do bees make?', 'Honey', ['Milk', 'Silk', 'Paper'], 'Bees collect nectar from flowers and turn it into honey.'],
+    ['Which part of a plant takes in water from the soil?', 'Roots', ['Leaves', 'Flowers', 'Seeds'], 'Roots soak up water and hold the plant in place.'],
+    ['What pulls things down toward the ground?', 'Gravity', ['Wind', 'Magnets', 'Light'], 'Gravity pulls everything toward the Earth.'],
+  ],
+  35: [
+    ['What is the process plants use to make food from sunlight?', 'Photosynthesis', ['Respiration', 'Evaporation', 'Digestion'], 'In photosynthesis, plants turn light, water and carbon dioxide into sugar and oxygen.'],
+    ['Which gas do people need to breathe in to live?', 'Oxygen', ['Carbon dioxide', 'Helium', 'Methane'], 'Our bodies use oxygen to release energy from food.'],
+    ['What is the closest star to Earth?', 'The Sun', ['Polaris', 'Sirius', 'The North Star'], 'The Sun is about 150 million kilometers away. Every other star is far, far farther.'],
+    ['In the water cycle, what is it called when water vapor cools and turns into droplets?', 'Condensation', ['Evaporation', 'Precipitation', 'Melting'], 'Condensation forms clouds.'],
+    ['Which of these is a force?', 'Friction', ['Temperature', 'Habitat', 'Fossil'], 'Friction is a force that slows things as they rub together.'],
+    ['What do we call animals that eat only plants?', 'Herbivores', ['Carnivores', 'Omnivores', 'Predators'], 'Herbi- means plant. Cows and rabbits are herbivores.'],
+    ['Which layer of the Earth do we live on?', 'The crust', ['The mantle', 'The outer core', 'The inner core'], 'The crust is the thin, solid outer layer.'],
+    ['Which planet is called the Red Planet?', 'Mars', ['Venus', 'Jupiter', 'Mercury'], 'Iron-rich dust on Mars gives it a reddish color.'],
+    ['What happens to the particles in a material when it is heated?', 'They move faster', ['They stop moving', 'They disappear', 'They turn into metal'], 'Heat is energy, and it makes particles move faster.'],
+    ['Which of these is a simple machine?', 'A lever', ['A battery', 'A microscope', 'A thermometer'], 'A lever, like a seesaw, helps us lift things with less effort.'],
+    ['What does a food chain show?', 'How energy moves from one living thing to another', ['How water moves through soil', 'The layers of the Earth', 'The phases of the Moon'], 'Energy passes from plants to the animals that eat them, and on to other animals.'],
+    ['How many planets are in our solar system?', 'Eight', ['Seven', 'Nine', 'Ten'], 'The eight planets are Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus and Neptune.'],
+  ],
+};

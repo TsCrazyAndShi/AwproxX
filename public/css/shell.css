@@ -1,0 +1,8 @@
+/* Full-viewport app shells (/awprox, /os, /cloud). */
+html, body { height: 100%; margin: 0; }
+body.shell { overflow: hidden; }
+#app { height: 100%; }
+.boot-fallback { height: 100%; display: grid; place-items: center; color: var(--text-3); font-size: 0.9rem; }
+.brand { display: inline-flex; align-items: center; gap: 0.55rem; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+.brand:hover { text-decoration: none; }
+.brand-text b { color: var(--accent-hover); font-weight: 800; }

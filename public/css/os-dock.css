@@ -1,0 +1,54 @@
+/* AWprox OS: taskbar (a floating dock on phones) and app tiles. */
+.os-dock-wrap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4500; display: flex; justify-content: center; padding: 0 0.5rem 0.55rem; pointer-events: none; transition: transform 260ms var(--ease), opacity 200ms; }
+.os-dock-wrap.autohide { transform: translateY(calc(100% + 12px)); opacity: 0; }
+.os-dock-wrap.autohide.reveal { transform: none; opacity: 1; }
+.os-dock-hot { position: absolute; left: 20%; right: 20%; bottom: 0; height: 8px; z-index: 4400; }
+.os-dock { pointer-events: auto; display: flex; align-items: flex-end; gap: 0.4rem; padding: 0.4rem 0.6rem; max-width: 100%; border-radius: 22px; background: color-mix(in srgb, var(--bg-1) 58%, transparent); border: 1px solid var(--border-strong); box-shadow: var(--shadow-l); -webkit-backdrop-filter: blur(var(--blur)) saturate(1.4); backdrop-filter: blur(var(--blur)) saturate(1.4); }
+.os-dock-item { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 14px; background: transparent; transition: transform 150ms var(--ease); }
+.os-dock-item:active { transform: scale(0.94); }
+.os-dock-item .app-tile { width: 100% !important; height: 100% !important; border-radius: 26% !important; }
+.os-dock-item .app-tile .icon { width: 52% !important; height: 52% !important; }
+.os-dock-item::after { content: attr(data-name); position: absolute; bottom: calc(100% + 12px); left: 50%; padding: 0.25rem 0.6rem; border-radius: 8px; background: rgba(0, 0, 0, 0.88); border: 1px solid var(--border-strong); color: #fff; font-size: 0.75rem; white-space: nowrap; opacity: 0; transform: translate(-50%, 4px); pointer-events: none; transition: opacity 120ms, transform 120ms; z-index: 2; }
+.os-dock-item:hover::after, .os-dock-item:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+.os-dock.no-labels .os-dock-item::after { display: none; }
+.os-dock-item.running::before { content: ""; position: absolute; bottom: -6px; left: 50%; width: 5px; height: 5px; border-radius: 50%; background: var(--text-2); transform: translateX(-50%); transition: width 160ms, background 160ms; }
+.os-dock-item.active::before { width: 16px; border-radius: 3px; background: var(--accent-hover); }
+.os-dock.no-ind .os-dock-item::before { display: none; }
+.os-dock-sep { align-self: stretch; width: 1px; margin: 6px 2px; background: var(--border-strong); }
+.os-badge { position: absolute; top: -4px; right: -4px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 0.68rem; font-weight: 700; box-shadow: 0 0 0 2px var(--bg-1); z-index: 3; }
+.app-tile { display: grid; place-items: center; flex: none; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(0, 0, 0, 0.35); }
+.app-tile .icon { stroke-width: 1.9; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25)); }
+.launcher-tile { background: linear-gradient(145deg, #3b3b4a, #17171f); }
+.app-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--bg-1); }
+.os-settings-scroll { height: 100%; overflow: auto; }
+/* Phones: bigger touch targets, and the dock scrolls sideways when it holds more apps than fit. */
+@media (max-width: 700px) {
+  .os-dock-wrap { padding: 0 0.35rem max(0.4rem, env(safe-area-inset-bottom)); }
+  .os-dock { justify-content: flex-start; gap: 0.35rem; padding: 0.4rem 0.45rem 0.6rem; border-radius: 18px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .os-dock::-webkit-scrollbar { display: none; }
+  .os-dock-item::after { display: none; }
+}
+/* Wider than a phone: a full-width taskbar. Start and the apps sit in the middle, the status icons and clock at the right end. */
+@media (min-width: 701px) {
+  .os-dock-wrap { height: 48px; padding: 0; align-items: center; pointer-events: auto; background: color-mix(in srgb, var(--bg-0) 80%, transparent); border-top: 1px solid var(--border); -webkit-backdrop-filter: blur(var(--blur)) saturate(1.6); backdrop-filter: blur(var(--blur)) saturate(1.6); }
+  .os-dock-wrap.autohide { transform: translateY(100%); }
+  .os-dock-hot { left: 0; right: 0; }
+  .os-dock { align-items: center; gap: 4px; max-width: calc(100% - 34rem); padding: 0; overflow-x: auto; scrollbar-width: none; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .os-dock-item { width: 40px; height: 40px; border-radius: 6px; transition: background 120ms; }
+  .os-dock-item:hover, .os-dock-item.active { background: var(--glass-hover); }
+  .os-dock-item:active { transform: none; }
+  .os-dock-item .app-tile { width: 26px !important; height: 26px !important; border-radius: 7px !important; box-shadow: none; transition: transform 120ms var(--ease); }
+  .os-dock-item:active .app-tile { transform: scale(0.85); }
+  .os-dock-item .app-tile .icon { width: 62% !important; height: 62% !important; }
+  .os-dock-item.running::before { bottom: 2px; width: 6px; height: 3px; border-radius: 2px; background: var(--text-3); }
+  .os-dock-item.active::before { width: 16px; background: var(--accent); }
+  .os-dock-item::after { bottom: calc(100% + 10px); border-radius: 6px; }
+  .os-dock-sep { display: none; }
+  .launcher-tile { background: none; }
+  .os-badge { top: 1px; right: 1px; min-width: 16px; height: 16px; font-size: 0.62rem; }
+}
+/* Narrow desktops and tablets: the apps start at the left edge, so they get all the room up to the tray. */
+@media (min-width: 701px) and (max-width: 1100px) {
+  .os-dock-wrap { justify-content: flex-start; padding-left: 6px; }
+  .os-dock { max-width: calc(100% - 17rem); }
+}

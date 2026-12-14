@@ -42,6 +42,26 @@ test('os: desktop, terminal and task manager', { skip: chrome ? false : 'no Chro
     await page.close();
   });
 
+  await t.test('apps show pictures on the desktop, the taskbar and in Start, and the taskbar Search button opens Start', async () => {
+    const page = await open('/os');
+    await page.click('.os-dock-search');
+    const res = await page.evaluate(async () => {
+      const imgs = [...document.querySelectorAll('.dicon .app-tile img, .os-dock-item .app-tile img, .os-l-app .app-tile img')];
+      await Promise.all(imgs.map((i) => i.decode().catch(() => {})));
+      return {
+        count: imgs.length,
+        broken: imgs.filter((i) => !i.naturalWidth).map((i) => i.getAttribute('src')),
+        symbols: document.querySelectorAll('.dicon .app-tile .icon, .os-dock-item:not(.os-dock-launcher) .app-tile .icon, .os-l-app .app-tile .icon').length,
+        start: window.__os.desktop.launcherOpen && document.activeElement?.classList.contains('os-l-search'),
+      };
+    });
+    assert.deepEqual(res.broken, []);
+    assert.ok(res.count >= 20, `${res.count} pictures`);
+    assert.equal(res.symbols, 0, 'no app shows the old symbol tile');
+    assert.equal(res.start, true, 'Search opens Start with the search box focused');
+    await page.close();
+  });
+
   await t.test('the terminal works on the file system and the desktop', async () => {
     const page = await open('/os');
     await page.evaluate(() => window.__os.desktop.launch('terminal'));
@@ -53,6 +73,7 @@ test('os: desktop, terminal and task manager', { skip: chrome ? false : 'no Chro
     await run('cat Desktop/hi.txt');
     assert.match(await text(), /hello world/);
     await page.waitForFunction(() => [...document.querySelectorAll('.dicon-label')].some((e) => e.textContent === 'hi.txt') && [...document.querySelectorAll('.dicon-label')].some((e) => e.textContent === 'Games'));
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('.dicon')].find((d) => d.textContent === 'hi.txt').querySelector('img')?.getAttribute('src')), '/img/apps/file.webp', 'files on the desktop show a page picture');
     await run('rm Desktop');
     assert.match(await text(), /protected/);
     await run('nonsense');

@@ -1,7 +1,6 @@
 /* Desktop icons: app shortcuts, games added from the Games hub, the site shortcuts (also on the browser's new tab page), and everything in the Desktop folder. Click to select, double-click or Enter to open.
  * On touch screens one tap opens, like a phone home screen. */
 import { h, mount } from '../core/dom.js';
-import { icon } from '../core/icons.js';
 import { prefs } from '../core/prefs.js';
 import { contextMenu, toast, confirmDialog, promptDialog } from '../core/ui.js';
 import { APP_BY_ID, appTile } from './apps.js';
@@ -45,7 +44,7 @@ export class DesktopIcons {
     const items = this.items();
     if (this.sel && !items.some((i) => i.key === this.sel)) this.sel = null;
     mount(this.el, items.map((it) => {
-      const tile = it.app ? appTile(it.app, 52) : it.game ? (it.game.icon ? h('img', { class: 'dicon-game', src: it.game.icon, alt: '', width: 52, height: 52, decoding: 'async', draggable: 'false' }) : appTile(APP_BY_ID.get('store'), 52)) : it.site ? h('span', { class: 'dicon-site' }, shortcutIcon(it.site, 38)) : h('span', { class: 'dicon-file' }, icon(it.node.type === 'dir' ? 'folder' : /^image\//.test(it.node.mime || '') ? 'image' : 'file'));
+      const tile = it.app ? appTile(it.app, 52) : it.game ? (it.game.icon ? h('img', { class: 'dicon-game', src: it.game.icon, alt: '', width: 52, height: 52, decoding: 'async', draggable: 'false' }) : appTile(APP_BY_ID.get('store'), 52)) : it.site ? h('span', { class: 'dicon-site' }, shortcutIcon(it.site, 38)) : appTile({ img: `/img/apps/${it.node.type === 'dir' ? 'files' : /^image\//.test(it.node.mime || '') ? 'picture' : 'file'}.webp` }, 52);
       const b = h('button', { class: `dicon ${this.sel === it.key ? 'sel' : ''}`, type: 'button', role: 'option', 'aria-selected': String(this.sel === it.key), 'data-key': it.key, title: it.label },
         tile, h('span', { class: 'dicon-label' }, it.label));
       let openedAt = 0;
@@ -99,7 +98,7 @@ export class DesktopIcons {
       it.node ? { label: 'Rename', icon: 'edit', onClick: () => this.rename(it) } : null,
       it.site ? { label: 'Rename', icon: 'edit', onClick: async () => { const n = await promptDialog({ title: 'Rename shortcut', value: it.site.name, okText: 'Save', validate: (v) => (v.trim() ? null : 'Enter a name') }); if (n) shortcuts.rename(it.site.url, n.trim()); } } : null,
       it.site ? { label: 'Remove', icon: 'trash', danger: true, onClick: () => shortcuts.remove(it.site.url) } : null,
-      it.game ? { label: 'Remove from apps', icon: 'trash', danger: true, onClick: () => lib.toggleApp(it.game) } : null,
+      it.game ? { label: 'Uninstall', icon: 'trash', danger: true, onClick: () => lib.toggleApp(it.game) } : null,
       it.site ? { label: 'Restore the built-in sites', icon: 'refresh', disabled: !shortcuts.edited(), onClick: () => shortcuts.restore() } : null,
       it.node ? { separator: true } : null,
       it.node ? { label: 'Delete', icon: 'trash', danger: true, onClick: () => this.remove(it) } : null,

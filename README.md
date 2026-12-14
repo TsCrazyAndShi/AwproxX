@@ -7,7 +7,7 @@ A web OS you run yourself: a desktop in the browser, a proxy browser with three 
 | App | What it is |
 | --- | --- |
 | `/` | **XDS Global**, a Pre-K to Grade 12 practice site. Typing the entry phrase into its "First name" box opens AWprox OS in the same page (the address stays `/`). |
-| AWprox OS | The desktop, laid out like Windows: a taskbar (Start and the apps in the middle, the status icons and clock at the right), a Start menu, windows with Windows-style title bars, and desktop icons (apps, site shortcuts and games you add). Phones keep a phone layout (a bar at the top and a dock). The artwork is original: no Microsoft logos or wallpapers. Apps: Files, Browser, Terminal, Task Manager, Notes, Calculator, Cloud Gaming, Messenger, Settings. It has no address at all (`/os` just leads to `/`). First run is an 8-step wizard; there is a lock screen and a recovery mode (hold Shift while it starts, or offered after two failed starts). |
+| AWprox OS | The desktop, laid out like Windows: a taskbar (Start, Search and the apps in the middle, the status icons and clock at the right), a Start menu, windows with Windows-style title bars, and desktop icons (apps, site shortcuts and games you add). Phones keep a phone layout (a bar at the top and a dock). App, file and folder icons are Fluent Emoji 3D pictures (MIT licence, see `public/img/apps/LICENSE.txt`); the rest of the artwork is original, with no Microsoft logos or wallpapers. Apps: Files, Browser, Terminal, Task Manager, Notes, Calculator, Cloud Gaming, Messenger, Settings. It has no address at all (`/os` just leads to `/`). First run is an 8-step wizard; there is a lock screen and a recovery mode (hold Shift while it starts, or offered after two failed starts). |
 | AWprox home (`/home`) | A short boot animation, then an explainer (what a proxy is, how AWprox works, browser proxying vs cloud gaming, privacy and safety, setup, limits, FAQ) with buttons to every mode. Opened from the OS menu. |
 | AWprox browser (`/awprox`) | The proxy browser. In the OS it is the **Browser** app. The first time its engine starts in a window, a boot screen shows the logo, a gliding bar and the real step the engine is on (Settings, Startup, Boot animation turns it off; Animations off, Low power and Epilepsy mode keep it still). If no server is connected it shows a Connect a server panel. It accepts `?url=` and `?engine=` (`scramjet`, `ultraviolet` or `rammerhead`). |
 | Cloud Gaming (`/cloud`) | 532 Android games from now.gg with covers, genres, search and favorites. **Play** opens the game on a screen inside the hub, through the proxy, with fullscreen. Any other now.gg game can be added by its link. In the OS it is the **Games** app. |
@@ -86,7 +86,7 @@ The Cloud Gaming hub (`/cloud`, or the **Games** app in AWprox OS) lists 532 And
 - **Only the game:** the screen hides now.gg's own page around the game (its header, ad columns and lists of other games), so the game fills it. now.gg's sign-in and other dialogs still show, and **Open in a browser tab** shows the whole page. If now.gg changes its page so the game cannot be found, the whole page shows instead (`public/js/games/player.js`).
 - **Roblox:** now.gg no longer hosts the Roblox app itself (its page sends you to now.gg's front page), but it runs many single Roblox games (Brookhaven, Blox Fruits, Welcome to Bloxburg and others). They keep their own genre and are also listed under the **Roblox** genre; searching "roblox" finds them.
 - **Add a game:** paste the link of any other now.gg game (now.gg has more than this list).
-- **Add to apps:** a game's page has **Add to apps**. The game then gets its own icon on the AWprox OS desktop, and double-clicking it opens the Games window straight into play. To take it off, right-click the icon and pick **Remove from apps**, or press **In your apps** on the game's page. The list follows your account like favorites.
+- **Install:** a game's page has **Install**. The game then shows under **Installed** in the hub, in Start and on the AWprox OS desktop, and opening it starts the Games window straight into play. Nothing is downloaded: the game still runs on now.gg's servers. To remove it, press **Uninstall** on the game's page or right-click its desktop icon and pick **Uninstall**. The list follows your account like favorites.
 - **Settings > Games > Proxy engine for games:** Scramjet (the default) or Ultraviolet. In testing, Ultraviolet stopped responding after Play on now.gg.
 - While a game screen is open, ad blocking (below) is paused, because now.gg refuses to start a game when its ads are blocked ("Ad blocker detected").
 
@@ -275,7 +275,7 @@ Sign in with a real account and your data is stored under that **account on the 
 | Notes | Text notes in the Notes folder (small ones, up to 64 KB each). Edits, new notes, deletions and pinning all carry over. Other files do not sync. |
 | Bookmarks | Browser bookmarks. |
 | AI chats | Your saved AI conversations (newest first, up to about 500 KB). |
-| Game library | Favorites, library, recently played and games added to the apps. |
+| Game library | Favorites, library, recently played and installed games. |
 | Calculator | History and memory. |
 | Tab cloak and panic key | Your cloak title and icon, and your panic key choices. |
 

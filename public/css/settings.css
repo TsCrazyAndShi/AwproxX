@@ -9,6 +9,9 @@
 .set-nav-item:hover { background: var(--glass-hover); color: var(--text); }
 .set-nav-item.active { background: var(--accent-soft); color: var(--text); }
 .set-nav-item.active .icon { color: var(--accent-hover); }
+/* Windows-style accent pill beside the selected page (a vertical menu only). */
+.set-nav-item { position: relative; }
+.set-nav-item.active::before { content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: 2px; background: var(--accent); }
 .set-body { display: flex; flex-direction: column; gap: 2rem; min-width: 0; }
 .set-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 0.8rem; }
 .set-head h2 { font-size: 1.3rem; }
@@ -40,6 +43,7 @@
   .set-side { position: static; }
   .set-nav { flex-direction: row; overflow-x: auto; padding-bottom: 0.3rem; scrollbar-width: none; }
   .set-nav-item { white-space: nowrap; }
+  .set-nav-item.active::before { display: none; }
   .set-row { flex-direction: column; align-items: stretch; gap: 0.7rem; }
   .set-side { position: static; min-width: 0; } /* or the scrolling section list stretches the whole page */
   .set-info { flex: 0 0 auto; } /* stacked rows: the 18rem basis would become empty height */

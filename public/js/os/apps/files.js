@@ -4,6 +4,7 @@ import { icon } from '../../core/icons.js';
 import { toast, modal, confirmDialog, promptDialog, contextMenu } from '../../core/ui.js';
 import { vfs, ROOT } from '../vfs.js';
 
+const folderPic = (size) => h('img', { class: 'fm-pic', src: '/img/apps/files.webp', alt: '', width: size, height: size, draggable: 'false' });
 const iconFor = (n) => (n.type === 'dir' ? 'folder' : /^image\//.test(n.mime) ? 'image' : /^audio\//.test(n.mime) ? 'music' : /^video\//.test(n.mime) ? 'video' : /pdf/.test(n.mime) ? 'pdf' : /^text\/|json|markdown/.test(n.mime) ? 'file-text' : 'file');
 const kindOf = (n) => (n.type === 'dir' ? 'Folder' : n.mime?.split('/')[1]?.split(';')[0]?.toUpperCase() || 'File');
 const PLACES = [['Documents', 'file-text'], ['Pictures', 'image'], ['Music', 'music'], ['Videos', 'video'], ['Downloads', 'download'], ['Notes', 'note']];
@@ -122,7 +123,7 @@ export function mount(body, ctx) {
     } else {
       const rows = list.map((n, i) => {
         const el = view === 'list'
-          ? h('div', { class: 'fm-row', 'data-id': n.id, draggable: 'true' }, h('span', { class: 'fm-ico' }, icon(iconFor(n))), h('span', { class: 'fm-name truncate' }, n.name), h('span', { class: 'fm-col dim' }, timeAgo(n.modified)), h('span', { class: 'fm-col dim' }, n.type === 'dir' ? `${vfs.list(n.id).length} items` : formatBytes(n.size)), h('span', { class: 'fm-col dim' }, kindOf(n)))
+          ? h('div', { class: 'fm-row', 'data-id': n.id, draggable: 'true' }, h('span', { class: 'fm-ico' }, n.type === 'dir' ? folderPic(20) : icon(iconFor(n))), h('span', { class: 'fm-name truncate' }, n.name), h('span', { class: 'fm-col dim' }, timeAgo(n.modified)), h('span', { class: 'fm-col dim' }, n.type === 'dir' ? `${vfs.list(n.id).length} items` : formatBytes(n.size)), h('span', { class: 'fm-col dim' }, kindOf(n)))
           : h('div', { class: 'fm-tile', 'data-id': n.id, draggable: 'true' }, h('span', { class: 'fm-thumb' }, thumb(n)), h('span', { class: 'fm-name truncate' }, n.name));
         el.classList.toggle('sel', selected.has(n.id));
         el.addEventListener('click', (e) => select(n, i, e, list));
@@ -143,7 +144,7 @@ export function mount(body, ctx) {
       vfs.readBlob(n.id).then((b) => { img.src = URL.createObjectURL(b); img.onload = () => URL.revokeObjectURL(img.src); }).catch(() => {});
       return img;
     }
-    return icon(iconFor(n));
+    return n.type === 'dir' ? folderPic(48) : icon(iconFor(n));
   }
 
   function select(n, i, e, list) {

@@ -261,7 +261,8 @@ export class Desktop extends Emitter {
     const extra = [...running].filter((id) => !pinned.includes(id));
     const items = [...pinned, ...(extra.length ? ['|', ...extra] : [])];
     const launcherBtn = h('button', { class: 'os-dock-item os-dock-launcher', type: 'button', 'aria-label': 'Start', 'data-name': 'Start', onclick: () => this.toggleLauncher() }, h('span', { class: 'app-tile launcher-tile' }, logoEl(24)));
-    mount(this.dock, launcherBtn, h('span', { class: 'os-dock-sep' }), items.map((id) => {
+    const searchBtn = h('button', { class: 'os-dock-item os-dock-search', type: 'button', 'aria-label': 'Search', 'data-name': 'Search', onclick: () => this.openLauncher() }, icon('search'));
+    mount(this.dock, launcherBtn, searchBtn, h('span', { class: 'os-dock-sep' }), items.map((id) => {
       if (id === '|') return h('span', { class: 'os-dock-sep' });
       const app = APP_BY_ID.get(id);
       const wins = this.wm.byApp(id);
@@ -321,8 +322,8 @@ export class Desktop extends Emitter {
     let results = [];
 
     const startApp = (app) => { this.closeLauncher(); this.launch(app.id, app.args); };
-    // Games added from the Games hub are listed with the apps, as on the desktop; they open in the Games app.
-    const allApps = [...APPS, ...lib.apps.map((g) => ({ ...APP_BY_ID.get('store'), name: g.name, keywords: 'game', args: { game: g.id, play: true }, img: g.icon }))];
+    // Games installed from the Games hub are listed with the apps, as on the desktop; they open in the Games app.
+    const allApps = [...APPS, ...lib.apps.map((g) => ({ ...APP_BY_ID.get('store'), name: g.name, keywords: 'game', args: { game: g.id, play: true }, img: g.icon || APP_BY_ID.get('store').img }))];
     const rowTile = (a) => (a.img ? h('img', { class: 'os-l-img', src: a.img, alt: '', width: 30, height: 30, decoding: 'async' }) : appTile(a, 30));
     const tile = (app, i) => h('button', { class: `os-l-app ${i === sel ? 'sel' : ''}`, type: 'button', onclick: () => startApp(app) }, appTile(app, 52), h('span', { class: 'truncate' }, app.name));
 
@@ -400,6 +401,7 @@ export class Desktop extends Emitter {
       appId: id,
       title: app.name,
       icon: app.icon,
+      img: app.img,
       size: app.size,
       minSize: app.minSize,
       x: args.x,

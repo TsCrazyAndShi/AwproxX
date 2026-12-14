@@ -32,7 +32,7 @@ export class WindowManager extends Emitter {
 
   // ----------------------------------------------------------------- lifecycle
   /**
-   * @param {{appId:string, title:string, icon:string, size?:[number,number], minSize?:[number,number], x?:number, y?:number, maximized?:boolean, resizable?:boolean, mount:(body:HTMLElement, ctx:object)=>object|void}} spec
+   * @param {{appId:string, title:string, icon:string, img?:string, size?:[number,number], minSize?:[number,number], x?:number, y?:number, maximized?:boolean, resizable?:boolean, mount:(body:HTMLElement, ctx:object)=>object|void}} spec
    */
   open(spec) {
     const b = this.getBounds();
@@ -45,6 +45,7 @@ export class WindowManager extends Emitter {
       appId: spec.appId,
       title: spec.title,
       icon: spec.icon,
+      img: spec.img,
       resizable: spec.resizable !== false,
       minW: spec.minSize?.[0] || 360,
       minH: spec.minSize?.[1] || 240,
@@ -90,7 +91,7 @@ export class WindowManager extends Emitter {
 
   build(win) {
     const title = h('span', { class: 'wm-title truncate' }, win.title);
-    const ico = h('span', { class: 'wm-icon' }, icon(win.icon));
+    const ico = h('span', { class: 'wm-icon' }, win.img ? h('img', { src: win.img, alt: '', width: 16, height: 16, draggable: 'false' }) : icon(win.icon));
     const btn = (cls, name, label, fn) => h('button', { class: `wm-btn ${cls}`, type: 'button', 'aria-label': label, 'data-tip': label, 'data-tip-pos': 'bottom', onclick: (e) => { e.stopPropagation(); fn(); }, onpointerdown: (e) => e.stopPropagation() }, icon(name));
     const max = btn('max', 'maximize', 'Maximize', () => this.maximize(win.id));
     const bar = h('div', { class: 'wm-bar' }, ico, title, h('div', { class: 'wm-ctrls' }, btn('min', 'minus', 'Minimize', () => this.minimize(win.id)), win.resizable ? max : null, btn('close', 'x', 'Close', () => this.close(win.id))));

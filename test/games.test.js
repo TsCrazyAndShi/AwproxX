@@ -88,12 +88,15 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     await page.close();
   });
 
-  await t.test('a game added to the apps shows on the AWprox OS desktop and opens straight into play', async () => {
+  await t.test('an installed game is listed under Installed, shows on the AWprox OS desktop and opens straight into play', async () => {
     const hub = await open(`#/game/${GAME_ID}`);
     await hub.waitForSelector('.gd-actions');
-    await hub.evaluate(() => [...document.querySelectorAll('.gd-actions button')].find((b) => /Add to apps/.test(b.textContent)).click());
-    await hub.waitForFunction(() => /In your apps/.test(document.querySelector('.gd-actions').textContent), { timeout: 5000 });
+    const button = (label) => [...document.querySelectorAll('.gd-actions button')].find((b) => b.textContent.trim() === label);
+    await hub.evaluate(`(${button})('Install').click()`);
+    await hub.waitForFunction(`Boolean((${button})('Uninstall'))`, { timeout: 5000 });
     assert.deepEqual((await hub.evaluate(() => JSON.parse(localStorage.getItem('awx.cloud.apps')))).map((a) => a.name), ['Retro Bowl']);
+    await hub.evaluate(() => { location.hash = '#/installed'; });
+    await hub.waitForFunction(() => [...document.querySelectorAll('.hub-content .gcard-title')].map((e) => e.textContent).join() === 'Retro Bowl', { timeout: 5000 });
     await hub.close();
     const page = await browser.newPage();
     page.on('pageerror', (e) => problems.push(`os pageerror: ${e.message}`));

@@ -36,6 +36,8 @@ const STAFF_APP = {
 };
 
 const ABUSE_APP = { id: 'abuse', name: 'Admin Abuse', icon: 'zap', color: ['#fb7185', '#9f1239'], size: [1080, 720], minSize: [520, 400], load: () => import('./apps/abuse.js'), keywords: 'admin abuse effects disto chaos events confetti shake staff' };
+// Every built-in app has a picture (Fluent 3D, see public/img/apps/LICENSE.txt).
+for (const a of [...APPS, STAFF_APP, ABUSE_APP]) a.img = `/img/apps/${a.id}.webp`;
 
 /** Adds or removes the staff apps to match the signed-in role. Returns true when the app list changed. */
 export function syncStaffApp() {
@@ -49,8 +51,9 @@ export function syncStaffApp() {
 auth.on('change', syncStaffApp);
 syncStaffApp();
 
-/** Rounded gradient tile with the app's icon. */
+/** The app's picture, or (for an app without one) a rounded gradient tile with its icon. */
 export function appTile(app, size = 48) {
+  if (app.img) return h('span', { class: 'app-tile pic', style: { width: `${size}px`, height: `${size}px` } }, h('img', { src: app.img, alt: '', decoding: 'async', draggable: 'false' }));
   const el = h('span', { class: 'app-tile', style: { width: `${size}px`, height: `${size}px`, background: `linear-gradient(145deg, ${app.color[0]}, ${app.color[1]})`, borderRadius: `${Math.round(size * 0.26)}px` } }, icon(app.icon));
   el.firstChild.style.width = el.firstChild.style.height = `${Math.round(size * 0.52)}px`;
   return el;

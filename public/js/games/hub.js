@@ -1,6 +1,6 @@
 /* Cloud Gaming hub: now.gg games (Android games that stream from now.gg's servers, and now.gg's web games). Play opens
  * the game on a screen inside the hub, through the AWprox proxy, with a fullscreen button. Routes: #/home #/all
- * #/genre/<g> #/search/<q> #/favorites #/recent #/mine #/game/<id> (details) and #/play/<id> (the game screen). */
+ * #/genre/<g> #/search/<q> #/installed #/favorites #/recent #/mine #/game/<id> (details) and #/play/<id> (the game screen). */
 import { h, mount, debounce, timeAgo } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { logoEl } from '../core/brand.js';
@@ -19,6 +19,7 @@ const kind = (g) => (g.web ? 'Web game' : 'Android');
 const NAV = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'all', label: 'All games', icon: 'grid' },
+  { id: 'installed', label: 'Installed', icon: 'download' },
   { id: 'favorites', label: 'Favorites', icon: 'heart' },
   { id: 'recent', label: 'Recently played', icon: 'clock' },
   { id: 'mine', label: 'Add a game', icon: 'plus' },
@@ -41,7 +42,7 @@ export class GameHub {
   }
 
   async init() {
-    lib.on('change', () => { this.renderSide(); if (['favorites', 'recent', 'home'].includes(this.view)) this.render(); this.paintDetail(); });
+    lib.on('change', () => { this.renderSide(); if (['installed', 'favorites', 'recent', 'home'].includes(this.view)) this.render(); this.paintDetail(); });
     catalog.on('change', () => { this.renderSide(); if (this.view !== 'play') this.render(); });
     window.addEventListener('hashchange', () => this.route(true));
     for (const id of ['proxy.blockAds', 'proxy.assetCache']) prefs.on(`change:${id}`, () => runtime.syncAssetCache());
@@ -76,7 +77,7 @@ export class GameHub {
   }
 
   renderSide() {
-    const counts = { favorites: lib.favorites.size, mine: catalog.custom.length };
+    const counts = { installed: lib.apps.length, favorites: lib.favorites.size, mine: catalog.custom.length };
     mount(this.nav, NAV.map((n) => h('a', { class: `hub-nav-item ${this.view === n.id ? 'active' : ''}`, href: `#/${n.id}`, 'aria-current': this.view === n.id ? 'page' : null }, icon(n.icon), h('span', {}, n.label), counts[n.id] ? h('span', { class: 'hub-badge' }, String(counts[n.id])) : null)));
     mount(this.genres, catalog.genreList().map((g) => h('a', { class: `hub-genre ${this.view === 'genre' && this.arg === g.name ? 'active' : ''}`, href: `#/genre/${encodeURIComponent(g.name)}` }, g.name, h('span', { class: 'dim' }, String(g.count)))));
   }
@@ -121,6 +122,7 @@ export class GameHub {
       case 'all': body = this.gridView('All games', catalog.query({ sort: this.sort }), 'all'); break;
       case 'genre': body = this.gridView(this.arg, catalog.query({ genre: this.arg, sort: this.sort }), `genre:${this.arg}`); break;
       case 'search': body = this.gridView(`Results for "${this.arg}"`, catalog.query({ search: this.arg }), `search:${this.arg}`, 'Nothing matches that search. You can add any now.gg game by its link under Add a game.'); break;
+      case 'installed': body = this.installedView(); break;
       case 'favorites': body = this.favoritesView(); break;
       case 'recent': body = this.recentView(); break;
       case 'mine': body = this.mineView(); break;
@@ -195,6 +197,12 @@ export class GameHub {
       games.length > shown ? h('div', { class: 'row', style: { justifyContent: 'center' } }, h('button', { class: 'btn', type: 'button', onclick: () => { this.pages[key] = shown + PAGE; this.render(); } }, `Show ${Math.min(PAGE, games.length - shown)} more`)) : null);
   }
 
+  installedView() {
+    const games = lib.apps.map((a) => catalog.get(a.id)).filter(Boolean);
+    if (!games.length) return this.empty('download', 'No games installed', 'Install a game from its page to put it in Start and on the AWprox OS desktop.', h('a', { class: 'btn btn-primary', href: '#/all' }, 'Browse games'));
+    return this.gridView('Installed', games, 'installed');
+  }
+
   favoritesView() {
     const games = [...lib.favorites].map((id) => catalog.get(id)).filter(Boolean);
     if (!games.length) return this.empty('heart', 'No favorites yet', 'Press the heart on any game to keep it here.', h('a', { class: 'btn btn-primary', href: '#/all' }, 'Browse games'));
@@ -255,7 +263,7 @@ export class GameHub {
       h('div', { class: 'gd-actions' },
         h('a', { class: 'btn btn-primary btn-lg', href: `#/play/${g.id}` }, icon('play'), 'Play'),
         h('button', { class: `btn btn-lg ${fav ? 'faved' : ''}`, type: 'button', 'aria-pressed': String(fav), onclick: () => lib.toggleFavorite(g.id) }, icon('heart', { filled: fav }), fav ? 'Favorited' : 'Favorite'),
-        h('button', { class: 'btn btn-lg', type: 'button', 'aria-pressed': String(app), title: 'Puts the game on the AWprox OS desktop, where it opens straight into play', onclick: () => lib.toggleApp(g) }, icon(app ? 'check' : 'plus'), app ? 'In your apps' : 'Add to apps'),
+        h('button', { class: 'btn btn-lg', type: 'button', title: app ? 'Takes the game out of Start and off the desktop' : 'Puts the game in Start and on the AWprox OS desktop, where it opens straight into play', onclick: () => { const on = lib.toggleApp(g); toast(`${g.name} ${on ? 'installed' : 'uninstalled'}`, { type: 'ok', timeout: 2200, body: on ? 'Find it in Start and on the desktop.' : '' }); } }, icon(app ? 'trash' : 'download'), app ? 'Uninstall' : 'Install'),
         h('button', { class: 'btn btn-lg', type: 'button', onclick: () => openInBrowser(g) }, icon('external'), 'Open in a browser tab'),
         g.custom ? h('button', { class: 'btn btn-lg btn-ghost', type: 'button', onclick: () => { catalog.removeCustom(g.id); this.closeDetail(true); } }, icon('trash'), 'Remove') : null),
       h('p', { class: 'gd-help dim' }, 'Play opens the game on a screen here, through the AWprox proxy, with a fullscreen button. The game itself runs on now.gg’s servers. ', h('a', { href: g.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open on now.gg directly'), ' skips the proxy.'));

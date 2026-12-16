@@ -10,9 +10,9 @@ export function mount(body, ctx) {
   // The hub asks the desktop to open a game in the Browser; only messages from our own frame and origin are accepted.
   const onMessage = (e) => {
     if (e.origin !== location.origin || e.source !== frame.contentWindow || e.data?.type !== 'awx:open-url') return;
-    const { url, engine } = e.data;
+    const { url } = e.data;
     if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return;
-    ctx.os.desktop.launch('browser', { url, engine: ['scramjet', 'ultraviolet', 'rammerhead'].includes(engine) ? engine : '' });
+    ctx.os.desktop.launch('browser', { url });
   };
   window.addEventListener('message', onMessage);
   return {

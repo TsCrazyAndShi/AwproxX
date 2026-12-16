@@ -1,13 +1,15 @@
 'use strict';
 /**
- * AWprox's own proxy engine ("awprox"). An address is /ax/<base64url of the site's origin>/<path>?<query>, so a page's
- * relative links resolve correctly with nothing rewritten. This server fetches the page, drops the headers that would stop
- * it working inside AWprox (CSP, X-Frame-Options and the like), keeps the site's cookies on AWprox under AWprox names
+ * AWprox's proxy engine. An address is /ax/<base64url of the site's origin>/<path>?<query>, so a page's relative links
+ * resolve correctly with nothing rewritten. This server fetches the page, drops the headers that would stop it working
+ * inside AWprox (CSP, X-Frame-Options and the like), keeps the site's cookies on AWprox under AWprox names
  * (public/ax/cookies.js; AWprox's own cookies are never sent on), and puts /ax/cookies.js and /ax/rt.js first in every HTML page. In the
  * browser, /ax/sw.js sends every other request a page makes through here, and rt.js keeps links, forms, history, frames,
  * workers and WebSockets inside the engine. Page scripts are not rewritten, which keeps pages fast; the cost is that a site
  * that reads its own address (location.pathname, location.host) sees the AWprox address.
- * Destinations pass the same guard as Rammerhead (server/net-guard.js): no private, local or blocked addresses.
+ * /axt/ is the same engine through Tor (server/tor.js), for signed-in accounts only: Tor looks every name up, and nothing
+ * on those addresses ever goes out directly. Its cookies live under /axt/, apart from the direct ones.
+ * Destinations pass a guard (server/net-guard.js): no private, local or blocked addresses.
  */
 const http = require('node:http');
 const https = require('node:https');
@@ -19,8 +21,8 @@ const { createGuard } = require('./net-guard');
 const { clientIp } = require('./client-ip');
 const { AwxCookies } = require('../public/ax/cookies.js'); // the same file every proxied page runs
 
-const ADDRESS = /^\/ax\/([A-Za-z0-9_-]+)(\/[^?]*)?(\?.*)?$/;
-const SOCKET = /^\/ax\/ws\/([A-Za-z0-9_-]+)(?:\/([A-Za-z0-9_-]+))?$/;
+const ADDRESS = /^\/(axt?)\/([A-Za-z0-9_-]+)(\/[^?]*)?(\?.*)?$/;
+const SOCKET = /^\/(axt?)\/ws\/([A-Za-z0-9_-]+)(?:\/([A-Za-z0-9_-]+))?$/;
 const MAX_BUSY = 256; // requests one visitor may have in flight; a heavy page makes 100-200 at once
 const TAG = '<script src="/ax/cookies.js"></script><script src="/ax/rt.js"></script>';
 
@@ -33,18 +35,32 @@ function originOf(segment) {
     return /^https?:$/.test(u.protocol) && u.origin === text ? text : null;
   } catch { return null; }
 }
-/** The engine address of a real http(s) URL; any other address is returned unchanged. */
-function proxied(url) {
+/** The engine address (under `root`, "ax" or "axt") of a real http(s) URL; any other address is returned unchanged. */
+function proxied(url, root) {
   const u = new URL(url);
-  return /^https?:$/.test(u.protocol) ? `/ax/${enc(u.origin)}${u.pathname}${u.search}${u.hash}` : u.href;
+  return /^https?:$/.test(u.protocol) ? `/${root}/${enc(u.origin)}${u.pathname}${u.search}${u.hash}` : u.href;
 }
 /** The real URL behind an engine address on this server (a full URL, as in a Referer header), or null. */
 function realOf(href) {
   try {
     const m = ADDRESS.exec(new URL(href).pathname + new URL(href).search);
-    const origin = m && originOf(m[1]);
-    return origin ? new URL((m[2] || '/') + (m[3] || ''), origin) : null;
+    const origin = m && originOf(m[2]);
+    return origin ? new URL((m[3] || '/') + (m[4] || ''), origin) : null;
   } catch { return null; }
+}
+
+/** Keep-alive agents whose connections go through Tor: no lookup here, the name goes to Tor (server/tor.js). */
+function torAgents(tor) {
+  const via = (Agent, secure) => {
+    const agent = new Agent({ keepAlive: true });
+    agent.createConnection = (o, done) => {
+      tor.connect(o.host, Number(o.port)).then((socket) => done(null, secure
+        ? tls.connect({ socket, host: o.host, servername: net.isIP(o.host) ? undefined : o.servername || o.host, ALPNProtocols: ['http/1.1'] })
+        : socket), done);
+    };
+    return agent;
+  };
+  return { 'http:': via(http.Agent, false), 'https:': via(https.Agent, true) };
 }
 
 // Never sent to a website: hop-by-hop headers, the visitor's address (added by Cloudflare or another proxy in front) and
@@ -92,66 +108,101 @@ function fail(res, status, message) {
   res.end(`<!doctype html><meta charset="utf-8"><title>AWprox</title><p style="font:15px system-ui;margin:2rem">${text}</p>`);
 }
 
-function createAwxEngine({ config, log = console, limitConnections = () => true }) {
+/**
+ * `tor`: server/tor.js (its connect() is null when Tor is off). `signedIn(req)`: whether the request comes from a signed-in
+ * account (not a guest), which Tor requires.
+ */
+function createAwxEngine({ config, log = console, tor = null, signedIn = async () => false }) {
   const pc = config.proxy;
   const enabled = Boolean(pc.enabled);
   const guard = createGuard({ allowPrivate: pc.allowPrivate, allowLoopback: pc.allowLoopback, allowDirectIp: pc.allowDirectIp, blockedPorts: pc.blockedPorts, blockedHostnames: pc.blockedHostnames, dnsTtlSeconds: pc.dnsTtlSeconds });
-  const agents = { 'http:': new http.Agent({ keepAlive: true, lookup: guard.lookup }), 'https:': new https.Agent({ keepAlive: true, lookup: guard.lookup }) };
+  const agents = {
+    ax: { 'http:': new http.Agent({ keepAlive: true, lookup: guard.lookup }), 'https:': new https.Agent({ keepAlive: true, lookup: guard.lookup }) },
+    axt: tor?.connect ? torAgents(tor) : null,
+  };
   const busy = new Map();
+  const sockets = new Map();
   const portOf = (u) => Number(u.port) || (/^(https|wss):$/.test(u.protocol) ? 443 : 80);
+  const ipOf = (req) => clientIp(req.socket.remoteAddress, req.headers['x-forwarded-for'], config.trustProxy);
+
+  /** Why a Tor address may not be used for this request ([status, text]), or null. */
+  async function torRefusal(req) {
+    if (!agents.axt) return [503, 'Tor is not set up on this server.'];
+    return (await signedIn(req).catch(() => false)) ? null : [403, 'Sign in to use Tor.'];
+  }
+
+  /** At most PROXY_CONNECTIONS_PER_IP open WebSockets per visitor. */
+  function limitConnections(req, socket) {
+    const ip = ipOf(req);
+    const n = sockets.get(ip) || 0;
+    if (n >= pc.connectionsPerIp) return false;
+    sockets.set(ip, n + 1);
+    socket.once('close', () => { const left = (sockets.get(ip) || 1) - 1; if (left > 0) sockets.set(ip, left); else sockets.delete(ip); });
+    return true;
+  }
 
   const shouldRoute = (req) => enabled && (ADDRESS.test(req.url || '') || SOCKET.test(req.url || ''));
 
   function handleRequest(req, res) {
     const m = enabled && ADDRESS.exec(req.url || '');
     if (!m) return false;
-    const origin = originOf(m[1]);
+    const [, root, segment, path, query = ''] = m;
+    const origin = originOf(segment);
     if (!origin) { fail(res, 400, 'That is not a web address the AWprox engine can open.'); return true; }
-    if (m[2] === undefined) { res.writeHead(301, { location: `/ax/${m[1]}/${m[3] || ''}` }); res.end(); return true; }
-    const target = new URL(m[2] + (m[3] || ''), origin);
+    if (path === undefined) { res.writeHead(301, { location: `/${root}/${segment}/${query}` }); res.end(); return true; }
+    const target = new URL(path + query, origin);
     const why = guard.refusal(target.hostname, portOf(target));
     if (why) { fail(res, 403, `Refused: ${why}.`); return true; }
 
-    const ip = clientIp(req.socket.remoteAddress, req.headers['x-forwarded-for'], config.trustProxy);
+    const ip = ipOf(req);
     if ((busy.get(ip) || 0) >= MAX_BUSY) { fail(res, 429, 'Too many pages are loading at once. Try again in a moment.'); return true; }
     busy.set(ip, (busy.get(ip) || 0) + 1);
     res.once('close', () => { const left = (busy.get(ip) || 1) - 1; if (left > 0) busy.set(ip, left); else busy.delete(ip); });
 
-    const headers = {};
-    for (const [k, v] of Object.entries(req.headers)) if (!dropOut(k)) headers[k] = v;
-    headers.host = target.host;
-    headers['accept-encoding'] = 'gzip, deflate, br';
-    const jar = AwxCookies.visible(req.headers.cookie, target.hostname);
-    if (jar) headers.cookie = jar;
-    const from = req.headers.referer && realOf(req.headers.referer); // the real page that asked
-    if (from) headers.referer = from.href;
-    if (req.headers.origin) headers.origin = from ? from.origin : origin;
+    if (root === 'ax') send();
+    else torRefusal(req).then((no) => (no ? fail(res, ...no) : send()));
+    return true;
 
-    // One options object, not (url, options): tor-request's agent-base patches https.request and mistakes the second
-    // argument of that form for a callback, which threw inside the request handler.
-    let out;
-    try {
-      out = (target.protocol === 'https:' ? https : http).request({ protocol: target.protocol, hostname: target.hostname.replace(/^\[|\]$/g, ''), port: target.port || undefined, path: target.pathname + target.search, method: req.method, headers, agent: agents[target.protocol] });
-    } catch (err) {
-      fail(res, 502, `${target.host} could not be reached (${err.code || err.message}).`);
-      return true;
+    function send() {
+      const headers = {};
+      for (const [k, v] of Object.entries(req.headers)) if (!dropOut(k)) headers[k] = v;
+      headers.host = target.host;
+      headers['accept-encoding'] = 'gzip, deflate, br';
+      const jar = AwxCookies.visible(req.headers.cookie, target.hostname);
+      if (jar) headers.cookie = jar;
+      const from = req.headers.referer && realOf(req.headers.referer); // the real page that asked
+      if (from) headers.referer = from.href;
+      if (req.headers.origin) headers.origin = from ? from.origin : origin;
+
+      // One options object, not (url, options): tor-request's agent-base patches https.request and mistakes the second
+      // argument of that form for a callback, which threw inside the request handler.
+      let out;
+      try {
+        out = (target.protocol === 'https:' ? https : http).request({ protocol: target.protocol, hostname: target.hostname.replace(/^\[|\]$/g, ''), port: target.port || undefined, path: target.pathname + target.search, method: req.method, headers, agent: agents[root][target.protocol] });
+      } catch (err) {
+        fail(res, 502, `${target.host} could not be reached (${err.code || err.message}).`);
+        return;
+      }
+      out.setTimeout(30000, () => out.destroy(Object.assign(new Error('the website did not answer in 30 seconds'), { code: 'ETIMEDOUT' })));
+      out.on('error', (err) => {
+        if (err.code === 'EAWXBLOCKED') fail(res, 403, `Refused: ${err.message}.`);
+        else if (err.code === 'ETIMEDOUT') fail(res, 504, `${target.host}: ${err.message}.`);
+        else fail(res, 502, `${target.host} could not be reached${root === 'axt' ? ' through Tor' : ''} (${err.code || err.message}).`);
+      });
+      out.on('response', (up) => {
+        out.setTimeout(0); // headers are here; a slow stream (video, long polling) is not an error
+        try { answer(up); } catch (err) { up.destroy(); fail(res, 502, `${target.host} sent an answer AWprox could not pass on (${err.code || err.message}).`); }
+      });
+      res.once('close', () => { if (!res.writableFinished) out.destroy(); }); // the visitor went away: stop fetching
+      req.pipe(out);
     }
-    out.setTimeout(30000, () => out.destroy(Object.assign(new Error('the website did not answer in 30 seconds'), { code: 'ETIMEDOUT' })));
-    out.on('error', (err) => {
-      if (err.code === 'EAWXBLOCKED') fail(res, 403, `Refused: ${err.message}.`);
-      else if (err.code === 'ETIMEDOUT') fail(res, 504, `${target.host}: ${err.message}.`);
-      else fail(res, 502, `${target.host} could not be reached (${err.code || err.message}).`);
-    });
-    out.on('response', (up) => {
-      out.setTimeout(0); // headers are here; a slow stream (video, long polling) is not an error
-      try { answer(up); } catch (err) { up.destroy(); fail(res, 502, `${target.host} sent an answer AWprox could not pass on (${err.code || err.message}).`); }
-    });
+
     // A throw here would otherwise end the whole server, so the response handler above catches it.
     function answer(up) {
       const back = {};
       for (const [k, v] of Object.entries(up.headers)) if (!DROP_IN.has(k)) back[k] = v;
-      if (up.headers.location) { try { back.location = proxied(new URL(up.headers.location, target)); } catch { /* a broken Location is left out */ } }
-      const base = `/ax/${m[1]}/`;
+      if (up.headers.location) { try { back.location = proxied(new URL(up.headers.location, target), root); } catch { /* a broken Location is left out */ } }
+      const base = `/${root}/${segment}/`;
       let all = String(req.headers.cookie || ''); // grows with each kept cookie, for the shared size budget of domain cookies
       const cookies = AwxCookies.stale(all, base);
       for (const line of up.headers['set-cookie'] || []) {
@@ -171,38 +222,55 @@ function createAwxEngine({ config, log = console, limitConnections = () => true 
       res.writeHead(up.statusCode, back);
       pipeline(...[up, coding && DECODERS[coding](), injector(), res].filter(Boolean), () => {});
     }
-    res.once('close', () => { if (!res.writableFinished) out.destroy(); }); // the visitor went away: stop fetching
-    req.pipe(out);
-    return true;
   }
 
-  /** WebSockets: /ax/ws/<base64url of the ws(s) URL>/<base64url of the page's origin>, relayed byte for byte. */
+  /** WebSockets: /ax/ws/<base64url of the ws(s) URL>/<base64url of the page's origin> (or /axt/ws/ through Tor), relayed byte for byte. */
   function handleUpgrade(req, socket, head) {
     const m = enabled && SOCKET.exec(req.url || '');
     if (!m) return false;
+    const [, root, wanted, pageOrigin] = m;
     const deny = (status) => { socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); return true; };
     let target;
-    try { target = new URL(Buffer.from(m[1], 'base64url').toString()); } catch { return deny('400 Bad Request'); }
+    try { target = new URL(Buffer.from(wanted, 'base64url').toString()); } catch { return deny('400 Bad Request'); }
     if (!/^wss?:$/.test(target.protocol)) return deny('400 Bad Request');
     const host = target.hostname.replace(/^\[|\]$/g, '');
-    if (guard.refusal(host, portOf(target))) return deny('403 Forbidden');
-    if (!limitConnections(req, socket)) return deny('429 Too Many Requests');
-    const lines = [`GET ${target.pathname}${target.search} HTTP/1.1`, `Host: ${target.host}`, 'Connection: Upgrade', 'Upgrade: websocket', `Origin: ${(m[2] && originOf(m[2])) || target.origin.replace(/^ws/, 'http')}`];
+    const port = portOf(target);
+    if (guard.refusal(host, port)) return deny('403 Forbidden');
+    const lines = [`GET ${target.pathname}${target.search} HTTP/1.1`, `Host: ${target.host}`, 'Connection: Upgrade', 'Upgrade: websocket', `Origin: ${(pageOrigin && originOf(pageOrigin)) || target.origin.replace(/^ws/, 'http')}`];
     for (const name of ['sec-websocket-key', 'sec-websocket-version', 'sec-websocket-protocol', 'sec-websocket-extensions', 'user-agent', 'accept-language']) if (req.headers[name]) lines.push(`${name}: ${req.headers[name]}`);
-    const options = { host, port: portOf(target), lookup: guard.lookup };
     const secure = target.protocol === 'wss:';
-    const up = secure ? tls.connect({ ...options, servername: net.isIP(host) ? undefined : host }) : net.connect(options);
-    const close = () => { up.destroy(); socket.destroy(); };
-    up.once(secure ? 'secureConnect' : 'connect', () => {
-      up.write(`${lines.join('\r\n')}\r\n\r\n`);
-      if (head?.length) up.write(head);
-      up.pipe(socket);
-      socket.pipe(up);
+    const servername = net.isIP(host) ? undefined : host;
+
+    /** Sends the upgrade on once `up` is connected (`connected`: it already is), then relays both ways. */
+    const relay = (up, connected = false) => {
+      const close = () => { up.destroy(); socket.destroy(); };
+      const start = () => {
+        up.write(`${lines.join('\r\n')}\r\n\r\n`);
+        if (head?.length) up.write(head);
+        up.pipe(socket);
+        socket.pipe(up);
+      };
+      if (connected) start(); else up.once(secure ? 'secureConnect' : 'connect', start);
+      up.on('error', (err) => { log.debug?.('[awx] websocket', err.message); close(); });
+      socket.on('error', close);
+      up.on('close', close);
+      socket.on('close', close);
+    };
+    if (root === 'ax') {
+      if (!limitConnections(req, socket)) return deny('429 Too Many Requests');
+      const options = { host, port, lookup: guard.lookup };
+      relay(secure ? tls.connect({ ...options, servername }) : net.connect(options));
+      return true;
+    }
+    torRefusal(req).then(async (no) => {
+      if (no) return deny(`${no[0]} ${no[0] === 403 ? 'Forbidden' : 'Service Unavailable'}`);
+      if (!limitConnections(req, socket)) return deny('429 Too Many Requests');
+      socket.on('error', () => {});
+      let raw;
+      try { raw = await tor.connect(host, port); } catch (err) { log.debug?.('[awx] websocket through Tor', err.message); return socket.destroy(); }
+      if (socket.destroyed) return raw.destroy();
+      return secure ? relay(tls.connect({ socket: raw, servername })) : relay(raw, true);
     });
-    up.on('error', (err) => { log.debug?.('[awx] websocket', err.message); close(); });
-    socket.on('error', close);
-    up.on('close', close);
-    socket.on('close', close);
     return true;
   }
 

@@ -11,7 +11,6 @@ import { resolveInput, displayUrl, hostOf, searchEngine, searchUrl, fallbackFavi
 import { bookmarks, history, downloads, sessionStore } from './library.js';
 import { siteIcon, captureIcon, cachedIcon, siteIconEvents } from './site-icons.js';
 import { createConnectPanel, statusInfo } from './connect-panel.js';
-import { engineChoice, usableEngine, setEngineOverride, ENGINE_NAMES } from './engine.js';
 import { INTERNAL_RENDERERS, INTERNAL_TITLES } from './browser-pages.js';
 import { panicKeyHandler } from '../core/panic.js';
 import { go, viewUrl, setViewUrl } from '../core/views.js';
@@ -38,14 +37,13 @@ export class ProxyBrowser {
 
   // ================================================================= lifecycle
   async init() {
-    if (prefs.get('performance.preload')) runtime.warm(engineChoice()); // starts at once, while the server info is still loading
+    if (prefs.get('performance.preload')) runtime.warm(); // starts at once, while the server info is still loading
     await profiles.loadInfo();
     this.restoreSession();
     this.bindRuntime();
     this.bindPrefs();
     this.bindKeys();
-    this.poller = setInterval(() => { this.keepCachePaused(); if (!document.hidden) this.poll(); }, 350);
-    if (prefs.get('performance.preload')) runtime.preload(engineChoice());
+    this.poller = setInterval(() => { if (!document.hidden) this.poll(); }, 350);
     if (prefs.get('proxy.autoConnect')) this.autoConnect();
     else this.updateView();
     this.renderStatus();
@@ -63,18 +61,10 @@ export class ProxyBrowser {
   get active() { return this.tabs.find((t) => t.id === this.activeId) || null; }
   get ready() { return runtime.status === 'ready' || runtime.status === 'degraded'; }
 
-  /** Switches the engine for this tab only (used by game links). */
-  useEngine(engine) {
-    if (!engine || engine === engineChoice()) return;
-    setEngineOverride(engine);
-    const profile = profiles.active();
-    if (profile?.available && runtime.status !== 'idle') runtime.start({ engine, profile }).catch(() => {});
-  }
-
   autoConnect() {
     const profile = profiles.active();
     if (!profile?.available) { this.updateView(); return; }
-    runtime.start({ engine: engineChoice(), profile }).catch(() => { /* surfaced through status */ });
+    runtime.start({ profile }).catch(() => { /* surfaced through status */ });
   }
 
   // ================================================================= DOM
@@ -116,7 +106,7 @@ export class ProxyBrowser {
   }
 
   // ================================================================= tabs
-  /** `tor`: a Tor tab (Scramjet only). It is always incognito too, so nothing from it is kept. */
+  /** `tor`: a Tor tab, whatever the other tabs use. It is always incognito too, so nothing from it is kept. */
   newTab({ url = '', activate = true, incognito = prefs.get('privacy.incognitoDefault'), internal = 'newtab', tor = false } = {}) {
     if (this.tabs.length >= MAX_TABS) { toast('Too many tabs', { body: `Close a tab before opening another (limit ${MAX_TABS}).`, type: 'warn' }); return null; }
     const tab = { id: uid('t_'), url: url || '', title: '', icon: '', liveIcon: '', iconSource: '', loading: false, incognito: incognito || tor, tor, blockedReason: '', internal: url ? null : internal, iframe: null, frame: null, needsLoad: Boolean(url), pendingUrl: '', remote: false, lastPolledUrl: '' };
@@ -250,7 +240,6 @@ export class ProxyBrowser {
     }
     tab.pendingUrl = '';
     tab.loading = true;
-    if (tab.incognito) runtime.pauseAssetCache(); // nothing from this tab goes into the speed cache
     if (tab.tor) { this.loadTor(tab, url); return; }
     const frame = this.ensureFrame(tab);
     tab.oldDoc = frame.document(); // until the new page replaces it, this one says nothing about loading
@@ -264,7 +253,7 @@ export class ProxyBrowser {
     this.saveSession();
   }
 
-  /** A Tor tab's page goes through its own Tor controller, or does not load at all (it says why instead). */
+  /** A Tor tab's page goes through Tor, or does not load at all (it says why instead). */
   async loadTor(tab, url) {
     tab.blockedReason = '';
     this.renderTabs();
@@ -377,13 +366,6 @@ export class ProxyBrowser {
     this.newTab({ url: real, activate: true, incognito: tab.incognito, tor: tab.tor }); // a Tor tab's links stay on Tor
   }
 
-  /** While an incognito tab exists, keep the speed cache from storing anything new. */
-  keepCachePaused() {
-    if (!this.tabs.some((t) => t.incognito) || Date.now() - (this._pausedAt || 0) < 7000) return;
-    this._pausedAt = Date.now();
-    runtime.pauseAssetCache();
-  }
-
   poll(force = false) {
     const tab = this.active;
     if (!tab || tab.internal || !tab.frame) return;
@@ -469,7 +451,7 @@ export class ProxyBrowser {
       this.bootStep = h('div', { class: 'pb-boot-step' });
       this.bootEl = h('div', { class: 'pb-boot awl-fade', role: 'status', 'aria-live': 'polite' },
         h('div', { class: 'pb-boot-logo' }, h('span', { class: 'awl-ripple' }), h('span', { class: 'awl-ripple r2' }), h('span', { class: 'awl-pop' }, logoEl(60))),
-        h('div', { class: 'pb-boot-title' }, 'Starting ', h('b', {}, ENGINE_NAMES[usableEngine(engineChoice(), profiles.active())] || 'the proxy')),
+        h('div', { class: 'pb-boot-title' }, 'Starting ', h('b', {}, profiles.active()?.tor ? 'AWprox through Tor' : 'AWprox')),
         h('div', { class: 'pb-boot-bar' }, h('span', { class: 'awl-bootbar' })),
         this.bootStep);
       this.setBootStep(runtime.logs.at(-1)?.message || 'Starting');
@@ -538,7 +520,7 @@ export class ProxyBrowser {
   renderStatus() {
     const info = statusInfo();
     this.statusPill.className = `pb-status ${info.tone}`;
-    mount(this.statusPill, h('span', { class: `dot ${info.tone}` }), h('span', { class: 'pb-status-text' }, runtime.status === 'ready' ? [runtime.profile?.tor ? 'Tor' : '', ENGINE_NAMES[runtime.engine] || runtime.engine, runtime.latencyMs != null ? `${runtime.latencyMs} ms` : ''].filter(Boolean).join(' · ') : info.short));
+    mount(this.statusPill, h('span', { class: `dot ${info.tone}` }), h('span', { class: 'pb-status-text' }, runtime.status === 'ready' ? [runtime.mode === 'tor' ? 'Tor' : '', 'AWprox', runtime.latencyMs != null ? `${runtime.latencyMs} ms` : ''].filter(Boolean).join(' · ') : info.short));
     this.statusPill.title = `${info.label}${runtime.profile ? ` - ${runtime.profile.name}` : ''}. Click for connection details.`;
   }
 
@@ -663,15 +645,15 @@ export class ProxyBrowser {
       runtime.on('status', () => { this.renderStatus(); this.updateView(); }),
       runtime.on('latency', () => this.renderStatus()),
       runtime.on('log', (message) => { if (this.bootEl) this.setBootStep(message); }),
-      runtime.on('started', ({ engineChanged }) => {
+      runtime.on('started', ({ modeChanged }) => {
         this.renderStatus();
-        if (engineChanged) {
+        if (modeChanged) {
           for (const t of this.tabs) { t.frame?.destroy(); t.iframe?.remove(); t.frame = null; t.iframe = null; if (t.url && !t.internal) t.needsLoad = true; }
         }
         this.showingConnect = false;
         const tab = this.active;
         for (const t of this.tabs) if (t.pendingUrl && t === tab) this.loadUrl(t, t.pendingUrl);
-        if (engineChanged && tab && tab.url && !tab.internal && !tab.pendingUrl) this.loadUrl(tab, tab.url);
+        if (modeChanged && tab && tab.url && !tab.internal && !tab.pendingUrl) this.loadUrl(tab, tab.url);
         this.updateView();
       }),
       runtime.on('reconnected', () => toast('Reconnected to the proxy server', { type: 'ok', timeout: 2500 })),
@@ -682,19 +664,10 @@ export class ProxyBrowser {
   }
 
   bindPrefs() {
-    const restart = debounce(() => {
-      const profile = profiles.active();
-      if (!profile?.available || runtime.status === 'idle') return;
-      runtime.start({ engine: engineChoice(), profile }).catch(() => {});
-    }, 300);
     this.offs.push(
-      prefs.on('change:browser.engine', restart),
-      prefs.on('change:proxy.transport', restart),
-      prefs.on('change:proxy.connection', restart),
-      prefs.on('change:proxy.assetCache', () => runtime.syncAssetCache()),
-      prefs.on('change:proxy.blockAds', () => runtime.syncAssetCache()),
-      // The runtime follows the chosen server by itself (runtime.js). Turning Tor on also unloads every open page at once:
-      // none may keep going out the old way, and Rammerhead pages never pass through Tor at all.
+      prefs.on('change:proxy.blockAds', () => runtime.syncBlocking()),
+      // The runtime follows the chosen connection by itself (runtime.js). Turning Tor on also unloads every open page at
+      // once: none may keep going out directly while Tor starts.
       prefs.on('change:proxy.profile', (id) => { if (id === TOR_ID) this.unloadPages(); }),
       prefs.on('change:proxy.latencyInterval', () => runtime.rescheduleLatency()),
       prefs.on('change:browser.showBookmarksBar', () => this.renderBookmarksBar()),

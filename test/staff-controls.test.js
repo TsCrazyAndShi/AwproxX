@@ -8,8 +8,10 @@ const { createSite } = require('../server/site');
 const { FRAMED } = require('./helpers');
 
 const cookieOf = (c) => [...c.jar].map(([k, v]) => `${k}=${v}`).join('; ');
+const b64 = (u) => Buffer.from(u).toString('base64url');
+// A WebSocket through the AWprox engine to this machine: the engine itself refuses it (403), so 403 means "reached the engine".
 const wsStatus = (base, cookie) => new Promise((resolve) => {
-  const ws = new WebSocket(`${base.replace('http', 'ws')}/wisp/`, { headers: cookie ? { cookie } : {} });
+  const ws = new WebSocket(`${base.replace('http', 'ws')}/ax/ws/${b64('ws://127.0.0.1:9/')}`, { headers: cookie ? { cookie } : {} });
   ws.on('open', () => { ws.close(); resolve(101); });
   ws.on('unexpected-response', (_q, res) => resolve(res.statusCode));
   ws.on('error', () => {});
@@ -65,10 +67,10 @@ test('site controls', async (t) => {
     assert.equal((await app(anon, '/admin')).status, 200, 'and the staff console');
     assert.equal((await os(people.adam.c)).status, 200, 'staff keep working');
     assert.equal(await wsStatus(srv.base, cookieOf(people.moe.c)), 503, 'the proxy stops for members');
-    assert.equal(await wsStatus(srv.base, cookieOf(people.adam.c)), 101, 'but not for staff');
-    assert.equal((await anon.get('/bare/')).status, 503);
+    assert.equal(await wsStatus(srv.base, cookieOf(people.adam.c)), 403, 'but not for staff');
+    assert.equal((await anon.get(`/ax/${b64('https://example.com')}/`)).status, 503);
     await site({ maintenance: false });
     assert.equal((await os(anon)).status, 200);
-    assert.equal(await wsStatus(srv.base, ''), 101);
+    assert.equal(await wsStatus(srv.base, ''), 403);
   });
 });

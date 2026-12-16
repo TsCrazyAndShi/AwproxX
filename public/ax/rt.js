@@ -1,31 +1,34 @@
 /* AWprox engine, inside every proxied page (put first in <head> by server/awx-engine.js). Keeps the page inside the engine:
- * links, forms, window.open, history, frames, workers and WebSockets get engine addresses (/ax/<origin>/...), document.cookie
- * shows only this site's cookies, and messages from other engine pages report their real origin. The page's own scripts
- * are not rewritten, so location still shows the AWprox address. */
+ * links, forms, window.open, history, frames, workers and WebSockets get engine addresses (/ax/<origin>/..., or /axt/...
+ * on a page through Tor, which keeps everything it opens on Tor), document.cookie shows only this site's cookies, and
+ * messages from other engine pages report their real origin. The page's own scripts are not rewritten, so location
+ * still shows the AWprox address. */
 (() => {
   if (window.__awxEngine) return;
   window.__awxEngine = true;
   const enc = (s) => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const dec = (s) => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
-  const ADDRESS = /^\/ax\/([A-Za-z0-9_-]+)(\/[^?]*)?/;
+  const ADDRESS = /^\/(axt?)\/([A-Za-z0-9_-]+)(\/[^?]*)?/;
   const here = ADDRESS.exec(location.pathname);
   if (!here) return;
-  const origin = dec(here[1]);
-  const base = `/ax/${here[1]}/`;
-  const engine = (u) => u.origin === location.origin && u.pathname.startsWith('/ax/');
+  const root = `/${here[1]}/`; // "/ax/", or "/axt/" through Tor
+  const origin = dec(here[2]);
+  const base = `${root}${here[2]}/`;
+  /** An address of this page's own kind (an address of the other kind is moved over to this one). */
+  const engine = (u) => u.origin === location.origin && u.pathname.startsWith(root);
 
   /** The real URL for any URL the page uses (an engine address is decoded; a site-root one on AWprox belongs to this site). */
   function real(href) {
     const u = new URL(String(href), document.baseURI);
     if (u.origin !== location.origin) return u;
     const m = ADDRESS.exec(u.pathname);
-    return m ? new URL((m[2] || '/') + u.search + u.hash, dec(m[1])) : new URL(u.pathname + u.search + u.hash, origin);
+    return m ? new URL((m[3] || '/') + u.search + u.hash, dec(m[2])) : new URL(u.pathname + u.search + u.hash, origin);
   }
   /** The engine address for a URL; blob:, data:, javascript: and other non-web addresses are left alone. */
   function to(href) {
     let u;
     try { u = real(href); } catch { return href; }
-    return /^https?:$/.test(u.protocol) ? `/ax/${enc(u.origin)}${u.pathname}${u.search}${u.hash}` : href;
+    return /^https?:$/.test(u.protocol) ? `${root}${enc(u.origin)}${u.pathname}${u.search}${u.hash}` : href;
   }
 
   // History: the address stays under /ax/<origin>/, so reloads, the address bar and the service worker stay right.
@@ -43,7 +46,7 @@
     if (!a || /^\s*(#|javascript:|mailto:|tel:|blob:|data:)/i.test(a.getAttribute('href'))) return;
     a.setAttribute('href', to(a.href));
     let inAwprox = false; // AWprox itself is the parent, so "leave the frame" would mean "leave AWprox"
-    try { inAwprox = !engine(new URL(parent.location.href)); } catch { /* parent on another site */ }
+    try { inAwprox = !ADDRESS.test(parent.location.pathname); } catch { /* parent on another site */ }
     if (inAwprox && /^_(top|parent)$/i.test(a.target)) a.target = '_self';
   };
   addEventListener('click', link, true);
@@ -91,13 +94,13 @@
   }
   if (window.ServiceWorkerContainer) ServiceWorkerContainer.prototype.register = () => Promise.reject(new DOMException('Sites cannot add service workers inside the AWprox engine.', 'SecurityError'));
 
-  // WebSockets go through /ax/ws/<the real ws(s) URL>/<this page's origin> on the server.
+  // WebSockets go through /ax/ws/<the real ws(s) URL>/<this page's origin> (/axt/ws/... through Tor) on the server.
   window.WebSocket = new Proxy(window.WebSocket, {
     construct(T, [url, protocols]) {
       let u = new URL(String(url), document.baseURI);
       if (u.host === location.host) u = real(location.origin + u.pathname + u.search); // relative or site-root: this site's
       const full = `${/^(https|wss):$/.test(u.protocol) ? 'wss' : 'ws'}://${u.host}${u.pathname}${u.search}`;
-      return new T(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ax/ws/${enc(full)}/${enc(origin)}`, protocols);
+      return new T(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${root}ws/${enc(full)}/${enc(origin)}`, protocols);
     },
   });
 

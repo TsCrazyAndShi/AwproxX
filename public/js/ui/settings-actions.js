@@ -1,5 +1,5 @@
 /* Shared handlers for 'action' settings. Importing this module registers them. */
-import { h, copyText, downloadBlob, formatBytes } from '../core/dom.js';
+import { h, copyText, downloadBlob } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { prefs } from '../core/prefs.js';
 import { get } from '../core/api.js';
@@ -21,15 +21,6 @@ registerSettingAction('proxy-diagnostics', async () => {
   );
   const report = ['AWprox X diagnostics', ...data.items.map((i) => `${i.ok === true ? '[ok]' : i.ok === false ? '[FAIL]' : '[info]'} ${i.label}: ${i.detail}`)].join('\n');
   modal(body, { title: 'Proxy diagnostics', width: 'min(44rem, 100%)', actions: [{ label: 'Copy report', onClick: () => { copyText(report).then(() => toast('Report copied', { type: 'ok' })); return false; } }, { label: 'Close', primary: true }] });
-});
-
-registerSettingAction('clear-asset-cache', async () => {
-  const info = await runtime.assetCacheInfo();
-  if (!info.entries) { toast('The speed cache is already empty', { type: 'ok', timeout: 2000 }); return; }
-  if (await confirmDialog({ title: 'Clear the speed cache?', body: `${info.entries} files, ${formatBytes(info.bytes)}. Sites will load more slowly the next time you visit them.`, confirmText: 'Clear', danger: true })) {
-    await runtime.clearAssetCache();
-    toast('Speed cache cleared', { type: 'ok' });
-  }
 });
 
 registerSettingAction('clear-history', async () => {

@@ -17,9 +17,7 @@ async function startTestServer(env = {}, overrides = {}) {
       SQLITE_PATH: path.join(dir, 'test.db'),
       SCRYPT_N: '1024',
       RATE_LIMIT_SCALE: '1000',
-      PROXY_PRECOMPRESS: 'false',
       STATIC_PRECOMPRESS: 'false', // test/static-speed.test.js turns it on
-      RAMMERHEAD_ENABLED: 'false', // test/rammerhead.test.js turns it on
       ASSET_VERSIONS: 'false', // tests import modules by their plain address; test/assets.test.js turns versions on
       ...env,
     },

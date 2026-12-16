@@ -5,7 +5,7 @@
  * Responsibilities:
  *  - security headers, CORS, parsers, compression
  *  - page routes: every app is public/index.html filled in with its view (server/views.js), deep links included
- *  - proxy backend (Wisp / Bare) wiring on the raw HTTP server
+ *  - the AWprox proxy engine (and its Tor addresses) on the raw HTTP server
  *  - feature modules (db, auth, chat, admin) registered through ctx
  */
 const fs = require('node:fs');
@@ -21,8 +21,6 @@ const { Server: SocketServer } = require('socket.io');
 const { loadConfig } = require('./config');
 const { createLogger } = require('./util/log');
 const { HttpError } = require('./util/validate');
-const { createProxyBackend } = require('./proxy');
-const { createRammerheadBackend } = require('./rammerhead');
 const { createAwxEngine } = require('./awx-engine');
 const { createTorBackend } = require('./tor');
 const { createPreloader } = require('./preload');
@@ -43,7 +41,6 @@ function buildCsp() {
       'img-src': ["'self'", 'data:', 'blob:', 'https:'],
       'media-src': ["'self'", 'blob:', 'mediastream:', 'data:'],
       'font-src': ["'self'", 'data:'],
-      // Operators and users may point the browser at their own Wisp/Bare/signaling hosts.
       'connect-src': ["'self'", 'ws:', 'wss:', 'https:', 'http:', 'blob:', 'data:'],
       'worker-src': ["'self'", 'blob:'],
       'frame-src': ["'self'", 'https:', 'blob:'],
@@ -82,21 +79,21 @@ async function createApp(overrides = {}) {
   app.set('trust proxy', compileTrust(config.trustProxy));
   const addresses = createAddressCheck({ setting: config.trustProxy, log });
 
-  const proxy = await createProxyBackend(config, log);
-  const rammerhead = createRammerheadBackend(config, log);
   const tor = await createTorBackend(config, log);
-  const awx = createAwxEngine({ config, log, limitConnections: (req, socket) => proxy.limitConnections?.(req, socket) ?? true });
+  const signedInUser = async (req) => (await ctx.auth?.fromCookieHeader(req.headers.cookie).catch(() => null))?.user;
+  // Tor is for signed-in accounts only, checked by the engine on every Tor request (not only by hiding the switch).
+  const awx = createAwxEngine({ config, log, tor, signedIn: async (req) => { const u = await signedInUser(req); return Boolean(u && !u.is_guest); } });
 
-  // The raw server dispatches Bare, Rammerhead and AWprox engine requests before Express touches (and consumes) the body.
-  const route = (req, res) => { if (!rammerhead.handleRequest(req, res) && !awx.handleRequest(req, res) && !proxy.handleRequest(req, res)) app(req, res); };
+  // The raw server dispatches AWprox engine requests before Express touches (and consumes) the body.
+  const route = (req, res) => { if (!awx.handleRequest(req, res)) app(req, res); };
   const requestListener = (req, res) => {
-    if (ctx.site?.effective('maintenance') && ((req.url || '').startsWith(config.proxy.barePath) || rammerhead.shouldRoute(req) || awx.shouldRoute(req))) {
+    if (ctx.site?.effective('maintenance') && awx.shouldRoute(req)) {
       staffRequest(req).then((ok) => { if (!ok) { res.writeHead(503, { 'Content-Type': 'text/plain' }); res.end('Down for maintenance'); } else route(req, res); });
       return;
     }
     route(req, res);
   };
-  const staffRequest = async (req) => isStaff((await ctx.auth?.fromCookieHeader(req.headers.cookie).catch(() => null))?.user?.role);
+  const staffRequest = async (req) => isStaff((await signedInUser(req))?.role);
   const server = config.tls
     ? https.createServer({ cert: fs.readFileSync(config.tls.cert), key: fs.readFileSync(config.tls.key) }, requestListener)
     : http.createServer(requestListener);
@@ -112,12 +109,12 @@ async function createApp(overrides = {}) {
     serveClient: false,
     pingInterval: 10_000,
     pingTimeout: 15_000,
-    // We route our own upgrades (Wisp/Bare) and destroy unknown ones below.
+    // We route our own upgrades (the engine's WebSockets) and destroy unknown ones below.
     destroyUpgrade: false,
   });
 
   const assets = createAssets({ config, log });
-  const ctx = { config, log, app, server, io, proxy, rammerhead, tor, corsOptions, overrides, assets, addresses, ready: [], onClose: [] };
+  const ctx = { config, log, app, server, io, tor, corsOptions, overrides, assets, addresses, ready: [], onClose: [] };
 
   // ---- global middleware ------------------------------------------------------
   app.use((req, _res, next) => { addresses.inspect(req.socket.remoteAddress, req.headers); next(); });
@@ -137,17 +134,9 @@ async function createApp(overrides = {}) {
   // (a .json file too), and an AI message may carry a screen picture (server/ai.js); everything else stays small.
   app.use('/api', (req, res, next) => (req.path.startsWith('/sync') || req.path === '/chat/uploads' || req.path === '/ai/chat' ? next() : smallJson(req, res, next)));
 
-  // Vendor bundles that need eval-capable workers get a scoped, relaxed CSP.
-  app.use(['/baremux', '/uv', '/sw.js'], (_req, res, next) => {
-    res.setHeader(
-      'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src * data: blob:; worker-src 'self' blob:",
-    );
-    next();
-  });
-
-  // ---- proxy assets (before static so /uv/uv.config.js can be overridden by /public/uv) ----
   assets.mount(app);
+  // The engine's worker for Tor pages: the same file as /ax/sw.js, served under /axt/ so it can take that scope.
+  app.get('/axt/sw.js', (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(config.publicDir, 'ax', 'sw.js')));
   // index.html is the template the page routes fill in; on its own it is an empty page. However its name is spelled
   // (/%69ndex.html, /./index.html, INDEX.HTML, or Windows' index.html. and index.html::$DATA), it leads to "/".
   app.use((req, res, next) => {
@@ -156,7 +145,6 @@ async function createApp(overrides = {}) {
     return /(?:^|\/)index\.html[. ]*(?:::\$data)?\/?$/i.test(p) ? res.redirect(301, '/') : next();
   });
   app.use(express.static(config.publicDir, staticOptions(config)));
-  proxy.mountStatic(app);
   // Browser bundle of the Socket.IO client (chat and calls).
   app.use('/vendor/socket.io', express.static(path.join(config.root, 'node_modules', 'socket.io-client', 'dist'), { index: false, maxAge: config.isProd ? '1h' : 0 }));
 
@@ -171,7 +159,7 @@ async function createApp(overrides = {}) {
     res.set('Cache-Control', 'no-store').json({ ok: true, time: Date.now() });
   });
   app.get('/api/proxy/info', (_req, res) => {
-    res.set('Cache-Control', 'no-store').json({ ...proxy.info(), rammerhead: rammerhead.info(), awprox: awx.info(), tor: tor.info() });
+    res.set('Cache-Control', 'no-store').json({ enabled: config.proxy.enabled, awprox: awx.info(), tor: tor.info() });
   });
 
   // ---- page routes ---------------------------------------------------------------
@@ -242,22 +230,12 @@ async function createApp(overrides = {}) {
 
   // ---- websocket upgrades ---------------------------------------------------------
   server.on('upgrade', async (req, socket, head) => {
-    if (ctx.site?.effective('maintenance') && ((req.url || '').startsWith(config.proxy.wispPath) || tor.handles(req) || rammerhead.shouldRoute(req) || awx.shouldRoute(req)) && !(await staffRequest(req))) {
+    if (ctx.site?.effective('maintenance') && awx.shouldRoute(req) && !(await staffRequest(req))) {
       socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       socket.destroy();
       return;
     }
-    if (tor.handles(req)) {
-      // Tor is for signed-in accounts only, checked here on the connection itself (not only by hiding the switch).
-      const hit = await ctx.auth.fromCookieHeader(req.headers.cookie).catch(() => null);
-      const refuse = !hit?.user || hit.user.is_guest ? '403 Forbidden' : !proxy.limitConnections(req, socket) ? '429 Too Many Requests' : '';
-      if (refuse) { socket.write(`HTTP/1.1 ${refuse}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); socket.destroy(); return; }
-      tor.handleUpgrade(req, socket, head);
-      return;
-    }
-    if (rammerhead.handleUpgrade(req, socket, head)) return;
     if (awx.handleUpgrade(req, socket, head)) return;
-    if (proxy.handleUpgrade(req, socket, head)) return;
     if ((req.url || '').startsWith('/socket.io/')) return; // engine.io owns this one
     socket.destroy();
   });
@@ -284,9 +262,7 @@ async function createApp(overrides = {}) {
         log.warn('[shutdown]', err.message);
       }
     }
-    proxy.close();
     tor.close();
-    await rammerhead.close(); // lets it save its sessions first
     server.closeAllConnections?.();
     await new Promise((resolve) => server.close(() => resolve()));
   }
@@ -301,7 +277,7 @@ function staticOptions(config) {
     etag: true,
     maxAge: config.isProd ? '10m' : 0,
     setHeaders(res, file) {
-      if (/^sw(-cache|-block)?[.]js$/.test(path.basename(file))) res.setHeader('Cache-Control', 'no-cache');
+      if (/^sw(-block)?[.]js$/.test(path.basename(file))) res.setHeader('Cache-Control', 'no-cache');
       // Game icons are named after their content (scripts/build-catalog.js), so a name never points at a different picture.
       else if (/^\d+c?-[0-9a-f]{10}[.](?:webp|png|jpg)$/.test(path.basename(file)) && path.basename(path.dirname(file)) === 'games') res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       else if (config.isProd && /[.](?:js|mjs|css|svg|woff2?|webp|png)$/.test(file)) res.setHeader('Cache-Control', 'public, max-age=600, stale-while-revalidate=86400');

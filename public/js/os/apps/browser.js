@@ -7,7 +7,6 @@ import { downloads } from '../../proxy/library.js';
 export function mount(body, ctx) {
   const params = new URLSearchParams({ embed: '1' });
   if (ctx.args?.url) params.set('url', ctx.args.url);
-  if (ctx.args?.engine) params.set('engine', ctx.args.engine);
   const frame = h('iframe', { class: 'app-frame', src: `/awprox?${params}`, title: 'AWprox browser', allow: 'fullscreen; clipboard-read; clipboard-write; autoplay; microphone; camera; geolocation', loading: 'eager' });
   const fail = h('div', { class: 'notice err', hidden: true, style: { margin: '1rem' } }, icon('alert'), h('div', {}, 'The browser did not load. Check that the AWprox X server is running.'));
   body.append(frame, fail);
@@ -30,7 +29,6 @@ export function mount(body, ctx) {
       const apply = () => {
         const b = (() => { try { return frame.contentWindow?.__awproxBrowser; } catch { return null; } })();
         if (!b) { if (++tries < 30) setTimeout(apply, 300); return; }
-        if (args.engine) b.useEngine(args.engine);
         if (args.url) b.navigate(args.url, { newTab: true });
         if (args.diagnostics) b.navigate('awprox://diagnostics', { newTab: true });
       };

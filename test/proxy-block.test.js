@@ -36,10 +36,10 @@ test('blocking in a real browser', { skip: chrome ? false : 'no Chrome found', t
   const page = await browser.newPage();
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
-  await gotoApp(page, srv.base, `/awprox?url=${encodeURIComponent(`http://127.0.0.1:${target.port}/?v=1`)}&engine=scramjet`, { waitUntil: 'domcontentloaded' });
+  await gotoApp(page, srv.base, `/awprox?url=${encodeURIComponent(`http://127.0.0.1:${target.port}/?v=1`)}`, { waitUntil: 'domcontentloaded' });
   for (let i = 0; i < 400 && !target.beacons.length; i++) await sleep(50);
   assert.ok(target.beacons.length, 'the page loaded through the proxy');
-  const frame = page.frames().find((f) => f.url().includes('/~/sj/'));
+  const frame = page.frames().find((f) => f.url().includes('/ax/'));
   // "blocked": answered by the worker with a network error. "proxied": went on to the proxy server, which refused it.
   const probe = () => frame.evaluate(async () => { try { const r = await fetch('https://securepubads.g.doubleclick.net/tag/js/gpt.js'); return `proxied ${r.status}`; } catch { return 'blocked'; } });
   const until = async (want) => { let got = ''; for (let i = 0; i < 40; i++) { got = await probe(); if (got.startsWith(want)) return got; await sleep(150); } return got; };
@@ -58,7 +58,7 @@ test('blocking in a real browser', { skip: chrome ? false : 'no Chrome found', t
 
   await t.test('Settings can turn it off, and on again', async () => {
     await page.evaluate(async () => (await import('/js/core/prefs.js')).prefs.set('proxy.blockAds', false));
-    assert.match(await until('proxied'), /^proxied 5\d\d$/);
+    assert.match(await until('proxied'), /^proxied 403$/);
     await page.evaluate(async () => (await import('/js/core/prefs.js')).prefs.set('proxy.blockAds', true));
     assert.equal(await until('blocked'), 'blocked');
   });

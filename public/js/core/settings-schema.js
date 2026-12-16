@@ -7,9 +7,8 @@ export const CATEGORIES = [
   { id: 'appearance', label: 'Appearance', icon: 'palette', desc: 'Theme, accent colour, text size and effects' },
   { id: 'wallpaper', label: 'Wallpaper', icon: 'wallpaper', desc: 'Desktop background and dimming' },
   { id: 'dock', label: 'Taskbar', icon: 'grid', desc: 'Behaviour and pinned apps' },
-  { id: 'browser', label: 'Browser', icon: 'globe', desc: 'Engine, search, tabs and history' },
-  { id: 'proxy', label: 'Proxy', icon: 'shield', desc: 'Server profiles, transport and diagnostics' },
-  { id: 'games', label: 'Games', icon: 'gamepad', desc: 'now.gg games and the proxy engine they use' },
+  { id: 'browser', label: 'Browser', icon: 'globe', desc: 'Search, tabs and history' },
+  { id: 'proxy', label: 'Proxy', icon: 'shield', desc: 'Connection, Tor, ad blocking and diagnostics' },
   { id: 'account', label: 'Account', icon: 'user', desc: 'Sign in, profile and sync' },
   { id: 'chat', label: 'Chat', icon: 'message', desc: 'Messenger notifications and privacy' },
   { id: 'events', label: 'Live events', icon: 'sparkles', desc: 'Epilepsy mode, admin events, sound and staff messages' },
@@ -92,9 +91,6 @@ export const SETTINGS = [
   c('dock.pinned', 'dock', 'Pinned apps', 'Choose which apps live in the taskbar and their order.', 'dock-pinned', DEFAULT_PINNED),
 
   // ---- browser
-  s('browser.engine', 'browser', 'Proxy engine', 'Rammerhead (the default) rewrites pages on the AWprox server: it keeps logins well and works without a service worker. Scramjet and Ultraviolet rewrite pages in your browser. AWprox is this site\'s own engine: it does not rewrite page scripts, so pages start quickly, but sites that read their own address (many single-page apps) can show the wrong page there.', 'rammerhead', [
-    { value: 'rammerhead', label: 'Rammerhead' }, { value: 'scramjet', label: 'Scramjet' }, { value: 'ultraviolet', label: 'Ultraviolet' }, { value: 'awprox', label: 'AWprox (made here)' },
-  ], { keywords: 'scramjet ultraviolet uv rammerhead rh hammerhead awprox own engine rewriting' }),
   s('browser.searchEngine', 'browser', 'Search engine', 'Used when you type words instead of a web address.', 'duckduckgo', SEARCH_ENGINES.map((e) => ({ value: e.id, label: e.label }))),
   x('browser.customSearch', 'browser', 'Custom search URL', 'Use %s where the search words go, for example https://example.com/?q=%s', '', { placeholder: 'https://example.com/search?q=%s' }),
   x('browser.homepage', 'browser', 'Home page', 'Leave empty for the AWprox start page.', '', { placeholder: 'https://example.com' }),
@@ -125,16 +121,8 @@ export const SETTINGS = [
   c('panic.config', 'cloak', 'Panic key', 'One keystroke that hides the screen, closes the tab, or leaves for another page.', 'panic-key', { on: false, combo: 'Alt+Shift+KeyX', action: 'hide', url: '', silence: true }, { device: true, keywords: 'panic key hotkey shortcut hide boss close tab quick' }),
 
   // ---- proxy
-  c('proxy.profile', 'proxy', 'Server profile', 'Choose which Wisp or Bare server carries your browsing traffic.', 'proxy-profiles', 'builtin', { device: true, keywords: 'wisp bare server connect' }),
+  c('proxy.profile', 'proxy', 'Connection', 'Browse straight from this server, or through Tor (signed-in accounts only).', 'proxy-profiles', 'builtin', { device: true, keywords: 'server connect tor onion' }),
   t('proxy.blockAds', 'proxy', 'Block ads and trackers', 'Stops proxied pages from loading known ad and tracking addresses, so pages load with far fewer requests. A site that needs one of them may show a gap or ask you to turn this off. It pauses while a game screen is open, because now.gg will not start a game when its ads are blocked.', true, { keywords: 'ad block adblock trackers fast speed privacy' }),
-  t('proxy.assetCache', 'proxy', 'Speed cache', 'Keeps the scripts, styles, images and fonts that sites allow to be cached, so pages you come back to load much faster. Pages, logins and private files are never kept. Stored only on this device.', true, { device: true, keywords: 'fast speed cache performance' }),
-  a('proxy.clearCache', 'proxy', 'Clear the speed cache', 'Deletes the files the speed cache is keeping on this device.', 'clear-asset-cache', { keywords: 'cache delete free space' }),
-  s('proxy.connection', 'proxy', 'Connection', 'Direct gives Scramjet its own connection (fastest for one tab). BareMux shares one connection across every tab and window and between both engines, so extra tabs open faster. Ultraviolet always uses BareMux.', 'direct', [
-    { value: 'direct', label: 'Direct' }, { value: 'baremux', label: 'BareMux (shared)' },
-  ], { keywords: 'bare mux baremux shared worker connection multiplex tabs' }),
-  s('proxy.transport', 'proxy', 'Transport', 'Epoxy and libcurl both encrypt traffic end to end over Wisp. Bare profiles ignore this.', 'epoxy', [
-    { value: 'epoxy', label: 'Epoxy (Wisp)' }, { value: 'libcurl', label: 'libcurl (Wisp)' },
-  ], { keywords: 'epoxy libcurl wisp' }),
   t('proxy.autoConnect', 'proxy', 'Connect automatically', 'Start the proxy when the browser opens.', true),
   t('proxy.autoReconnect', 'proxy', 'Reconnect automatically', 'Try to reconnect when the server stops responding.', true),
   x('proxy.testUrl', 'proxy', 'Connection test URL', 'Fetched through the proxy when you run a connection test.', 'https://example.com/', { placeholder: 'https://example.com/' }),
@@ -142,10 +130,7 @@ export const SETTINGS = [
     { value: '0', label: 'Off' }, { value: '15', label: 'Every 15 seconds' }, { value: '30', label: 'Every 30 seconds' }, { value: '60', label: 'Every minute' },
   ]),
   x('proxy.remoteUrl', 'proxy', 'Remote browser URL', 'Optional cloud browser (for example a Neko or Kasm instance). Use {url} for the page address.', '', { requires: 'Requires an external remote-browser service', placeholder: 'https://browser.example.com/?url={url}', device: true, keywords: 'remote cloud browsing isolation' }),
-  a('proxy.diagnostics', 'proxy', 'Run diagnostics', 'Checks the service worker, transport and server.', 'proxy-diagnostics'),
-
-  // ---- games
-  s('games.proxyEngine', 'games', 'Proxy engine for games', 'Which engine opens now.gg games. In testing, now.gg games streamed through Rammerhead and Scramjet; Ultraviolet stopped responding after Play.', 'rammerhead', [{ value: 'rammerhead', label: 'Rammerhead (recommended)' }, { value: 'scramjet', label: 'Scramjet' }, { value: 'ultraviolet', label: 'Ultraviolet' }], { keywords: 'now.gg android cloud games engine' }),
+  a('proxy.diagnostics', 'proxy', 'Run diagnostics', 'Checks the service worker and the server.', 'proxy-diagnostics'),
 
 
   // ---- account
@@ -180,7 +165,7 @@ export const SETTINGS = [
   // ---- performance
   t('performance.lowPower', 'performance', 'Low power mode', 'Turns off blur, animations and animated wallpapers.', false, { keywords: 'battery slow lag fast' }),
   t('performance.fps', 'performance', 'Show frame rate counter', 'Small overlay with the current frames per second.', false, { device: true }),
-  t('performance.preload', 'performance', 'Preload proxy engine', 'Download the proxy engine in the background so browsing starts faster.', true),
+  t('performance.preload', 'performance', 'Start the proxy early', 'Start the proxy\'s service worker in the background so browsing starts faster.', true),
 
   // ---- startup
   t('startup.boot', 'startup', 'Boot animation', 'Short AWprox logo animation when the desktop, the home page or the proxy browser starts.', true),

@@ -6,7 +6,7 @@
  *   node cloud-server.js
  *
  * Serves the XDS Global landing page (/), the proxy (/awprox), the WebOS (/os), the game hub (/games),
- * the Wisp/Bare proxy backends, accounts, chat and calls, and the admin console (/admin).
+ * the AWprox proxy engine (/ax/, and /axt/ through Tor), accounts, chat and calls, and the admin console (/admin).
  * Configure with .env (see .env.example).
  */
 require('dotenv').config();

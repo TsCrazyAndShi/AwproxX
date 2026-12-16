@@ -14,7 +14,7 @@ export const serverViews = {
       section('Features', h('div', { class: 'card stack-sm' },
         row('Sign-ups', f.signups, f.signups ? 'Anyone can create an account.' : 'Turned off: only existing accounts can sign in.', true),
         row('Guest sessions', f.guests, f.guests ? 'People can try the site without an account.' : 'Turned off.', true),
-        row('Proxy', f.proxy, f.proxy ? 'Scramjet, Ultraviolet, Rammerhead, Wisp and Bare are served.' : 'Turned off.'),
+        row('Proxy', f.proxy, f.proxy ? 'The AWprox engine is served.' : 'Turned off.'),
         row('Visitor addresses', s.addresses.ok, s.addresses.ok ? 'Each visitor counts as themselves for sign-in, AI and connection limits.' : `Visits come through a proxy that TRUST_PROXY does not match, so everyone shares one address and one set of limits. Set ${s.addresses.fix} in .env and restart.`, true),
         row('HTTPS', f.https, f.https ? 'The public address uses HTTPS.' : 'Not detected. Service workers and the proxy need HTTPS (or localhost).', true),
         row('Email', f.email, f.email ? 'Password reset emails are sent.' : 'Not configured. Reset links are written to the server log.', true),

@@ -3,6 +3,7 @@
  * Every proxied site shares AWprox's own address, so a site's cookie is kept under an AWprox name:
  *   axc<g>_<name>, Path=/ax/<origin>/<path>   one site only (the browser sends it to that site's addresses);
  *   axd<g>.<base64url domain>.<name>, Path=/ax/   a domain and its subdomains (sent with every engine request, sorted here).
+ * Pages through Tor live under /axt/ instead of /ax/, so their cookies are never sent to direct pages, nor the other way.
  * <g> is the visitor's cookie generation (cookie awx_axg, changed by "Clear proxy data"): a new one drops all older cookies.
  * Proxied sites share one origin, so they can read each other's storage anyway: this sorts cookies, it does not guard them. */
 (function (out) {
@@ -17,6 +18,7 @@
   const within = (host, domain) => host === domain || host.endsWith(`.${domain}`);
   const list = (all) => String(all || '').split(/;\s*/).filter(Boolean);
   const names = (all) => { const g = GEN.exec(all || '')?.[1] || ''; return { host: `axc${g}_`, domain: `axd${g}.` }; };
+  const rootOf = (base) => base.slice(0, base.indexOf('/', 1) + 1); // "/ax/" or "/axt/"
 
   /** The cookies a site would see, out of everything AWprox keeps (a Cookie header or the page's own document.cookie). */
   function visible(all, hostname) {
@@ -44,7 +46,7 @@
       const key = name.slice(0, name.indexOf('=') + 1);
       const held = list(all).filter((c) => c.startsWith(n.domain));
       if (held.some((c) => c.startsWith(key)) || held.reduce((size, c) => size + c.length + 2, name.length) <= BUDGET) {
-        return [name, 'Path=/ax/', ...kept, 'SameSite=Lax'].join('; ');
+        return [name, `Path=${rootOf(base)}`, ...kept, 'SameSite=Lax'].join('; ');
       }
     }
     const path = attrs.find((x) => /^path=\//i.test(x))?.slice(6) || '';
@@ -58,7 +60,7 @@
   function stale(all, base) {
     const n = names(all);
     return list(all).filter((c) => OURS.test(c) && !c.startsWith(n.host) && !c.startsWith(n.domain))
-      .map((c) => `${c.slice(0, c.indexOf('='))}=; Path=${c[2] === 'd' ? '/ax/' : base}; Max-Age=0`);
+      .map((c) => `${c.slice(0, c.indexOf('='))}=; Path=${c[2] === 'd' ? rootOf(base) : base}; Max-Age=0`);
   }
 
   out.AwxCookies = { visible, keep, stale };

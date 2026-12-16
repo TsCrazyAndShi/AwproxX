@@ -26,7 +26,7 @@ export function mount_(body, ctx) {
       ['Profile', auth.user ? `${auth.user.displayName} (${auth.user.isGuest ? 'guest' : `@${auth.user.username}`})` : `${profile.data.displayName || 'Local user'} (local)`],
       ['AWprox OS', `${OS_VERSION}`],
       ['Server', server ? 'Online' : 'Not reachable'],
-      ['Proxy', runtime.status === 'ready' ? `Connected via ${runtime.engine}${runtime.latencyMs != null ? ` (${runtime.latencyMs} ms)` : ''}` : runtime.status === 'idle' ? 'Not connected' : runtime.status],
+      ['Proxy', runtime.status === 'ready' ? `Connected via ${runtime.label}${runtime.latencyMs != null ? ` (${runtime.latencyMs} ms)` : ''}` : runtime.status === 'idle' ? 'Not connected' : runtime.status],
       ['Accounts', auth.offline ? 'Unavailable' : auth.features.signups ? 'Sign-ups open' : 'Sign-ups closed'],
       ['Files', `${vs.files} file(s), ${formatBytes(vs.bytes)}${vfs.persistent ? '' : ' (not persistent: browser storage is blocked)'}`],
       ['Browser storage', est ? `${formatBytes(est.usage || 0)} of ${formatBytes(est.quota || 0)}` : 'Unknown'],
@@ -42,7 +42,7 @@ export function mount_(body, ctx) {
         h('button', { class: 'btn', type: 'button', onclick: async () => { const n = await promptDialog({ title: 'Rename this device', value: profile.data.deviceName, validate: (v) => (/^[A-Za-z0-9-]{1,15}$/.test(v.trim()) ? null : 'Use 1-15 letters, numbers or dashes.') }); if (n) { profile.patch({ deviceName: n.trim() }); toast('Device renamed', { type: 'ok' }); paint(); } } }, icon('edit'), 'Rename device'),
         h('button', { class: 'btn', type: 'button', onclick: async () => { if (await confirmDialog({ title: 'Restart setup?', body: 'The setup wizard runs again. Your files, notes and bookmarks are kept.', confirmText: 'Restart setup' })) ctx.os.restartSetup(); } }, icon('refresh'), 'Restart setup'),
         h('button', { class: 'btn btn-danger', type: 'button', onclick: () => ctx.os.recovery() }, icon('shield'), 'Recovery mode')),
-      h('p', { class: 'hint' }, 'AWprox X uses open-source proxy components: Scramjet, Ultraviolet, Rammerhead, Epoxy, libcurl.js, Wisp and Bare. Proxies do not guarantee anonymity.'));
+      h('p', { class: 'hint' }, 'The AWprox proxy engine is built into AWprox X. Proxies do not guarantee anonymity.'));
   }
   paint();
   return { destroy() {} };

@@ -18,8 +18,8 @@ export function proxyDiagram() {
 }
 
 export function stackDiagram() {
-  const cols = [['Your browser', 'service worker'], ['Engine', 'Scramjet or Ultraviolet (Rammerhead works on the server)'], ['Transport', 'Epoxy, libcurl or Bare'], ['Server', 'Wisp or Bare'], ['Website', 'the real page']];
+  const cols = [['Your browser', 'service worker'], ['Engine', 'AWprox, on this server'], ['Route', 'direct or through Tor'], ['Server', 'fetches the page'], ['Website', 'the real page']];
   const parts = [];
   cols.forEach(([a, b], i) => { const x = 8 + i * 188; parts.push(...box(x, 33, 160, a, b, i === 3)); if (i < cols.length - 1) parts.push(...arrow(x + 164, x + 186, 75, '')); });
-  return h('svg', { class: 'diagram', viewBox: '0 0 950 150', role: 'img', 'aria-label': 'A page request goes from the browser, through the engine and a transport, to a Wisp or Bare server, then to the website.' }, parts);
+  return h('svg', { class: 'diagram', viewBox: '0 0 950 150', role: 'img', 'aria-label': 'A page request goes from the browser to the AWprox engine on this server, straight or through Tor, then to the website.' }, parts);
 }

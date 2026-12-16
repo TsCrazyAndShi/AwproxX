@@ -1,17 +1,13 @@
-/* The game screen: a now.gg game opened through the AWprox proxy (Rammerhead unless Settings say otherwise) inside the hub, with a
+/* The game screen: a now.gg game opened through the AWprox proxy inside the hub, with a
  * toolbar, reload and fullscreen. Status is only what really happened: "Streaming" appears once now.gg's video is
  * actually playing inside the page, never before. */
 import { h, mount } from '../core/dom.js';
 import { icon } from '../core/icons.js';
-import { prefs } from '../core/prefs.js';
 import { panicKeyHandler } from '../core/panic.js';
 import { runtime, FRAME_ALLOW, FRAME_SANDBOX } from '../proxy/runtime.js';
 import { profiles } from '../proxy/profiles.js';
-import { ENGINES, usableEngine } from '../proxy/engine.js';
 import { gameArt } from './art.js';
 import { go } from '../core/views.js';
-
-export const gameEngine = () => { const e = prefs.get('games.proxyEngine'); return usableEngine(ENGINES.includes(e) ? e : 'rammerhead'); };
 
 let preparing = null;
 /** Gets the proxy connected for games without showing anything. Safe to call many times (hover, opening a game). */
@@ -24,19 +20,17 @@ async function connect() {
   if (!profiles.info) await profiles.loadInfo();
   const profile = profiles.active();
   if (!profile?.available) throw new Error(profile?.unavailableReason || 'No proxy server is available.');
-  const engine = gameEngine();
   const live = runtime.status === 'ready' || runtime.status === 'degraded';
-  if (!(live && runtime.engine === engine && runtime.profile?.id === profile.id)) await runtime.start({ engine, profile });
+  if (!(live && runtime.profile?.id === profile.id)) await runtime.start({ profile });
 }
 
 /** Opens a game in a normal proxy tab (a Browser window inside AWprox OS). */
 export function openInBrowser(game) {
-  const engine = gameEngine();
   if (document.documentElement.classList.contains('embed') && window.parent !== window) {
-    window.parent.postMessage({ type: 'awx:open-url', url: game.url, engine }, location.origin);
+    window.parent.postMessage({ type: 'awx:open-url', url: game.url }, location.origin);
     return;
   }
-  go(`/awprox?${new URLSearchParams({ url: game.url, engine })}`); // the browser opens inside the XDS Global page
+  go(`/awprox?${new URLSearchParams({ url: game.url })}`); // the browser opens inside the XDS Global page
 }
 
 /** Finds a playing <video> in the proxied page or the frames inside it (they are same-origin through the proxy). */
@@ -179,9 +173,11 @@ export class GameScreen {
   loadProblem() {
     let status = 0;
     let text = '';
+    let own = false;
     try { status = this.iframe.contentWindow.performance.getEntriesByType('navigation')[0]?.responseStatus || 0; } catch { /* not readable */ }
-    try { text = (this.frame?.document()?.body?.innerText || '').trim(); } catch { /* not readable */ }
-    if (/^Internal Service Worker Error/i.test(text)) return { title: 'now.gg could not be reached through the proxy', detail: `The proxy server could not open now.gg. ${text.replace(/^Internal Service Worker Error:\s*/i, '').slice(0, 140)}` };
+    try { const doc = this.frame?.document(); text = (doc?.body?.innerText || '').trim(); own = doc?.title === 'AWprox'; } catch { /* not readable */ }
+    // The engine's own error pages are titled "AWprox" (server/awx-engine.js fail()).
+    if (status >= 400 && own) return { title: 'now.gg could not be reached through the proxy', detail: `The proxy server could not open now.gg. ${text.slice(0, 140)}` };
     if (status >= 400) return { title: `now.gg answered with an error (HTTP ${status})`, detail: 'now.gg may be busy or refusing this connection. Try again in a moment, or open the game on now.gg directly.' };
     return null;
   }

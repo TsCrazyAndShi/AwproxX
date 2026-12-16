@@ -9,7 +9,7 @@ import { staffMessageCard } from '../ui/staff-messages.js';
 export function page() {
   const modeCards = h('div', { class: 'hm-grid hm-grid-3' }, MODES.map(([label, href, ic, text]) => h('a', { class: 'card hm-mode', ...modeLink(href) }, h('span', { class: 'hm-mode-ic' }, icon(ic)), h('strong', {}, label), h('span', { class: 'muted' }, text), h('span', { class: 'hm-go' }, 'Open ', icon('arrow-right')))));
   const table = h('div', { class: 'hm-table-wrap' }, h('table', { class: 'table hm-table' }, h('thead', {}, h('tr', {}, C.COMPARE.head.map((x) => h('th', {}, x)))), h('tbody', {}, C.COMPARE.rows.map(([a, ...rest]) => h('tr', {}, h('th', { scope: 'row' }, a), rest.map((x) => h('td', {}, x)))))));
-  const req = h('div', { class: 'notice hm-req' }, icon('info'), h('div', {}, h('strong', {}, 'Service requirements. '), 'Node.js 22.23.5 or newer; HTTPS or localhost; hosting that supports WebSockets; a reachable Wisp or Bare server. Messenger needs an account on this server. Some now.gg games ask you to sign in to now.gg. Calls across strict networks need a TURN relay.'));
+  const req = h('div', { class: 'notice hm-req' }, icon('info'), h('div', {}, h('strong', {}, 'Service requirements. '), 'Node.js 22.23.5 or newer; HTTPS or localhost; hosting that supports WebSockets. Messenger needs an account on this server. Some now.gg games ask you to sign in to now.gg. Calls across strict networks need a TURN relay.'));
   return h('div', { class: 'hm' }, nav(),
     h('main', { id: 'main' },
       h('section', { class: 'hm-hero' }, h('div', { class: 'hm-wrap' },

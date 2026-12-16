@@ -1,5 +1,5 @@
 'use strict';
-/* Server side of the proxy speed work: module preloading, cache headers and DNS settings. */
+/* Server side of the speed work: module preloading, pre-compressed files and DNS settings. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -35,28 +35,19 @@ test('pages ship with preload hints for their module graph', async (t) => {
   const c = client(srv.base);
   const html = (await c.get('/awprox', { headers: FRAMED })).text; // as an AWprox OS window loads it
   const hints = [...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]);
-  for (const need of ['/js/proxy/app.js', '/js/proxy/runtime.js', '/js/proxy/baremux-transport.js', '/js/core/panic.js']) assert.ok(hints.includes(need), `hint for ${need}`);
+  for (const need of ['/js/proxy/app.js', '/js/proxy/runtime.js', '/js/proxy/awx.js', '/js/core/panic.js']) assert.ok(hints.includes(need), `hint for ${need}`);
   assert.ok(hints.length > 25);
   for (const h of hints) assert.equal((await c.get(h)).status, 200, `${h} exists`);
   assert.ok(!(await c.get('/')).text.includes('/js/proxy/runtime.js'), 'other pages only preload their own modules');
 });
 
-test('engine files are cached with stale-while-revalidate and the DNS defaults favour IPv4', async (t) => {
-  const srv = await startTestServer();
-  t.after(() => srv.stop());
-  const c = client(srv.base);
-  const r = await c.get('/uv/uv.bundle.js');
-  assert.equal(r.status, 200);
-  assert.match(r.headers.get('cache-control'), /max-age=3600, stale-while-revalidate=86400/);
-  assert.ok(!/must-revalidate/.test(r.headers.get('cache-control')));
-  const p = loadConfig({}).proxy;
-  assert.deepEqual([p.dnsOrder, p.dnsTtlSeconds], ['ipv4first', 300]);
-  assert.equal(loadConfig({ PROXY_DNS_ORDER: 'verbatim', PROXY_DNS_TTL: '60' }).proxy.dnsOrder, 'verbatim');
-  assert.equal(loadConfig({ PROXY_DNS_ORDER: 'nonsense' }).proxy.dnsOrder, 'ipv4first', 'a bad value falls back');
+test('DNS answers are kept for 5 minutes by default, and the thread pool is raised for lookups', () => {
+  assert.equal(loadConfig({}).proxy.dnsTtlSeconds, 300);
+  assert.equal(loadConfig({ PROXY_DNS_TTL: '60' }).proxy.dnsTtlSeconds, 60);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'cloud-server.js'), 'utf8'), /UV_THREADPOOL_SIZE/);
 });
 
-test('engine files are served pre-compressed, once, and correctly', async (t) => {
+test('static files are served pre-compressed, once, and correctly', async (t) => {
   const http = require('node:http');
   const zlib = require('node:zlib');
   const express = require('express');

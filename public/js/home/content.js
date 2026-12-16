@@ -6,10 +6,10 @@ export const CARDS_WHAT = [
 ];
 
 export const CARDS_HOW = [
-  ['A service worker in your browser', 'AWprox installs a service worker that rewrites the pages you open, so their requests go through the proxy instead of straight to the site.'],
-  ['Three engines', 'Scramjet is the newer, faster engine. Ultraviolet is the older, widely compatible one. Rammerhead rewrites pages on the AWprox server instead, so it works without a service worker. If a site misbehaves in one, try another in Settings.'],
-  ['Transports and servers', 'Requests travel over Wisp or Bare to a server. Use the built-in server of this deployment or add your own, then run a connection test and see the latency.'],
-  ['Profiles and diagnostics', 'Save several servers as profiles, switch between them, and use the diagnostics page to see exactly which step fails when something does not load.'],
+  ['A service worker in your browser', 'AWprox installs a service worker that sends the requests of the pages you open to the AWprox server instead of straight to the site.'],
+  ['Its own engine', 'The AWprox engine fetches pages on this server and does not rewrite page scripts, so pages start quickly. Sites that read their own address (many single-page apps) can show the wrong page.'],
+  ['Direct or through Tor', 'Pages go out straight from this server, or, for signed-in accounts, through Tor on this server. Run a connection test to see the latency.'],
+  ['Diagnostics', 'The diagnostics page shows exactly which step fails when something does not load.'],
 ];
 
 export const COMPARE = {
@@ -17,8 +17,8 @@ export const COMPARE = {
   rows: [
     ['What it is', 'Loading ordinary websites through a proxy server.', 'Playing Android games that stream from now.gg, on a screen inside AWprox, through that same proxy.'],
     ['Where the work happens', 'The website runs normally; the proxy relays it.', 'The game runs on now.gg\'s servers and is streamed to you as video. AWprox does not host or stream games.'],
-    ['What you need', 'A reachable Wisp or Bare server and a modern browser.', 'All of that, plus a fast, stable connection. Some games ask you to sign in to now.gg.'],
-    ['Where it can fail', 'Sites that block proxies or use features that cannot be rewritten.', 'now.gg may be busy or ask you to wait, and streaming relies on features proxies do not always support. Scramjet works best; you can also open the game on now.gg directly.'],
+    ['What you need', 'This server and a modern browser.', 'All of that, plus a fast, stable connection. Some games ask you to sign in to now.gg.'],
+    ['Where it can fail', 'Sites that block proxies or use features that cannot be rewritten.', 'now.gg games do not stream through the AWprox engine yet. Open the game on now.gg directly to play it.'],
   ],
 };
 
@@ -39,10 +39,9 @@ export const SAFETY = [
 
 export const SETUP = [
   ['Run the server', 'Install Node.js 22.23.5 or newer, then run npm install and npm start. Serve it over HTTPS (or use localhost), because service workers, the camera and the microphone need a secure page.'],
-  ['Open AWprox', 'Go to /awprox. The proxy opens right away. If no server is connected you will see a clear Connect a server panel, never a fake connected state.'],
-  ['Connect a server', 'Connect the built-in server, or add the address of your own Wisp or Bare server as a profile.'],
-  ['Choose an engine', 'Pick Scramjet, Ultraviolet or Rammerhead in Settings > Browser. You can change it at any time.'],
-  ['Run a connection test', 'The test checks the service worker, the transport and the server, and shows the latency, so you know it is working before you browse.'],
+  ['Open AWprox', 'Go to /awprox. The proxy opens right away. If it is not connected you will see a clear Connect the proxy panel, never a fake connected state.'],
+  ['Connect', 'Connect straight from this server, or through Tor if you are signed in.'],
+  ['Run a connection test', 'The test checks the service worker and the server and makes a real request, so you know it is working before you browse.'],
   ['Explore the rest', 'Open AWprox OS for a full desktop with Files, Notes, Messenger and more, or Cloud Gaming for Android games from now.gg.'],
 ];
 
@@ -58,10 +57,10 @@ export const LIMITS = [
 export const FAQ = [
   ['Is AWprox X a VPN?', 'No. A VPN protects all of your device\'s traffic. AWprox only handles pages opened inside its own browser.'],
   ['Does it make me anonymous?', 'No. It changes the address websites see, but the server operator, the sites you sign in to and your own behaviour can still identify you.'],
-  ['Why does a site not load?', 'It may block proxies, need a feature the engine cannot rewrite, or the server may be down. Try the other engine, run Diagnostics, or switch servers.'],
+  ['Why does a site not load?', 'It may block proxies, read its own address in a way the engine cannot handle, or the server may be down. Run Diagnostics, or try it through Tor.'],
   ['Do I need an account?', 'Not for the proxy. Accounts unlock Messenger and settings sync. You can also continue as a guest.'],
   ['What is the difference between /awprox, /os and /cloud?', '/awprox is the proxy browser on its own. /os is the full desktop, which includes the browser as an app. /cloud is the Cloud Gaming hub with Android games from now.gg.'],
-  ['Does the AI use the proxy?', 'No. AWprox AI sends your message to the AWprox server, which asks OpenRouter for a reply from a free model. That path does not go through Scramjet or Ultraviolet, so the proxy does not hide it from the server owner or from OpenRouter. Free models may keep what you send, so keep private details out of it. To use another AI website through the proxy, open it in the Browser.'],
+  ['Does the AI use the proxy?', 'No. AWprox AI sends your message to the AWprox server, which asks OpenRouter for a reply from a free model. That path does not go through the proxy engine, so the proxy does not hide it from the server owner or from OpenRouter. Free models may keep what you send, so keep private details out of it. To use another AI website through the proxy, open it in the Browser.'],
   ['Can it run games itself?', 'No. The Cloud Gaming hub opens Android games that run on now.gg\'s servers. AWprox does not host or stream games, and it only says a game is streaming once the video is really playing.'],
   ['Where is my data stored?', 'Settings, bookmarks, history and files stay in your browser on this device. Account data and chat live on the server.'],
   ['What do I need to run my own?', 'Node.js 22.23.5 or newer, a place to host it with WebSocket support, and HTTPS. Optional extras are a TURN server for calls and a PostgreSQL database.'],

@@ -52,8 +52,8 @@ export function emptyState(onPick) {
     h('div', { class: 'ai-starters' }, ...STARTERS.map((s) => h('button', { class: 'btn', type: 'button', onclick: () => onPick(s) }, s))),
     h('details', { class: 'ai-note' }, h('summary', {}, 'AI, privacy and the proxy'),
       h('ul', {},
-        h('li', {}, 'Your messages go from this page to the AWprox server, which sends them to OpenRouter and the company running the model. They do not go through the Scramjet or Ultraviolet proxy, so the proxy does not hide them from the server or from OpenRouter.'),
+        h('li', {}, 'Your messages go from this page to the AWprox server, which sends them to OpenRouter and the company running the model. They do not go through the proxy, so the proxy does not hide them from the server or from OpenRouter.'),
         h('li', {}, 'Free models may keep or learn from what you send. Do not type passwords, personal details or anything private.'),
         h('li', {}, 'Chats are saved only in this browser. AI answers can be wrong, so check anything important.'),
-        h('li', {}, 'To use another AI website through the proxy, open it in the Browser and pick an engine there.'))));
+        h('li', {}, 'To use another AI website through the proxy, open it in the Browser.'))));
 }

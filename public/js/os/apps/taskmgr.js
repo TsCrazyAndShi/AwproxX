@@ -30,7 +30,7 @@ export function mount(body, ctx) {
         stat('Page memory', heap ? formatBytes(heap) : 'n/a', heap ? 'JavaScript heap' : 'Not reported by this browser'),
         stat('Storage', sys.storage ? formatBytes(sys.storage.usage || 0) : 'n/a', sys.storage ? `of ${formatBytes(sys.storage.quota || 0)} allowed` : ''),
         stat('Files', String(vfs.stats().files), formatBytes(vfs.stats().bytes)),
-        stat('Proxy', runtime.status === 'ready' ? `${runtime.engine}` : runtime.status, runtime.latencyMs != null ? `${runtime.latencyMs} ms` : ''),
+        stat('Proxy', runtime.status === 'ready' ? runtime.label : runtime.status, runtime.latencyMs != null ? `${runtime.latencyMs} ms` : ''),
         stat('Server', sys.server != null ? `${sys.server} ms` : 'unreachable', `Up ${formatDuration(performance.now() / 1000)}`)),
       h('h2', { class: 'tm-h' }, 'Running apps'),
       all.length ? h('div', { class: 'tm-list' }, all.map((w) => {

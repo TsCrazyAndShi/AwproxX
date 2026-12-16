@@ -126,7 +126,7 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     await page.close();
   });
 
-  await t.test('details offer Play, Favorite and a browser tab with the Scramjet engine', async () => {
+  await t.test('details offer Play, Favorite and a browser tab', async () => {
     const page = await open(`#/game/${GAME_ID}`);
     await page.waitForSelector('.gd-actions');
     const actions = await text(page, '.gd-actions');
@@ -136,11 +136,10 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     await page.evaluate(() => [...document.querySelectorAll('.gd-actions button')].find((b) => /browser tab/.test(b.textContent)).click());
     await page.waitForFunction((u) => document.documentElement.dataset.view === 'awprox' && window.__awproxBrowser?.tabs.some((x) => x.url === u), { timeout: 20000 }, GAME_URL);
     assert.equal(await page.evaluate(() => location.pathname), '/');
-    // The game opened once; the browser stays on the Scramjet engine for it, and a reload does not open the game again.
+    // The game opened once: a reload does not open it again.
     const url = new URL(await page.evaluate(() => sessionStorage.getItem('awx.view')), srv.base);
     assert.equal(url.pathname, '/awprox');
     assert.equal(url.searchParams.get('url'), null, 'the one-time address was dropped once used');
-    assert.equal(url.searchParams.get('engine'), 'scramjet');
     await page.close();
   });
 
@@ -149,10 +148,11 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     await page.evaluate((id) => { location.hash = `#/play/${id}`; }, GAME_ID);
     await page.waitForSelector('.gs .gs-stage');
     await page.waitForSelector('.gs-frame', { timeout: 30000 });
-    // The frame shows the game through Scramjet: a same-origin proxied address that carries the now.gg address.
-    await page.waitForFunction(() => { const f = document.querySelector('.gs-frame'); try { return f.contentWindow.location.pathname.startsWith('/~/sj/'); } catch { return false; } }, { timeout: 30000 });
+    // The frame shows the game through the AWprox engine: /ax/<now.gg's origin in base64url>/<the game's path>.
+    await page.waitForFunction(() => { const f = document.querySelector('.gs-frame'); try { return f.contentWindow.location.pathname.startsWith('/ax/'); } catch { return false; } }, { timeout: 30000 });
     const framePath = await page.evaluate(() => document.querySelector('.gs-frame').contentWindow.location.pathname);
-    assert.ok(decodeURIComponent(framePath).includes(GAME_URL), framePath);
+    const [, seg, rest] = framePath.match(/^\/ax\/([A-Za-z0-9_-]+)(\/.*)$/);
+    assert.equal(Buffer.from(seg, 'base64url').toString() + rest, GAME_URL);
     assert.match(await text(page, '.gs-bar'), /Retro Bowl/);
     // now.gg is unreachable from this test server, and the screen says so instead of claiming the game loaded.
     await page.waitForFunction(() => { const v = document.querySelector('.gs-veil'); return !v.hidden && /could not be reached/.test(v.textContent); }, { timeout: 20000 });
@@ -171,12 +171,6 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     await page.waitForFunction(() => !document.querySelector('.gs'));
     assert.equal(await page.evaluate(() => document.querySelectorAll('iframe').length), 0, 'the game frame is gone');
     assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('awx.cloud.recent')))[0].id, GAME_ID);
-    await page.close();
-  });
-
-  await t.test('the engine setting can pick Ultraviolet for games', async () => {
-    const page = await open(`#/play/${GAME_ID}`, { 'games.proxyEngine': 'ultraviolet' });
-    await page.waitForFunction(() => { const f = document.querySelector('.gs-frame'); try { return f.contentWindow.location.pathname.startsWith('/service/'); } catch { return false; } }, { timeout: 30000 });
     await page.close();
   });
 
@@ -204,15 +198,6 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     await page.close();
   });
 
-  await t.test('an engine from a link applies to that tab only', async () => {
-    const page = await browser.newPage();
-    await gotoApp(page, srv.base, `/awprox?engine=ultraviolet`, { waitUntil: 'networkidle2' });
-    await page.waitForFunction(() => sessionStorage.getItem('awx.engineOverride') === 'ultraviolet', { timeout: 15000 });
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('awx.prefs.v1') || '{}')['browser.engine']);
-    assert.notEqual(saved, 'ultraviolet', 'the saved setting is untouched');
-    await page.close();
-  });
-
   await t.test('inside AWprox OS the game plays in the Games window, and a browser tab opens a Browser window', async () => {
     const page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 800 });
@@ -220,7 +205,6 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     await page.evaluateOnNewDocument(() => {
       localStorage.setItem('awx.os.profile', JSON.stringify({ deviceName: 'T', displayName: 'T', avatarColor: 10, mode: 'guest', setupDone: true, setupStep: 0, setupDraft: {}, pin: null, fails: 0, lockedUntil: 0, createdAt: Date.now() }));
       localStorage.setItem('awx.os.welcomed', 'true');
-      localStorage.setItem('awx.prefs.v1', JSON.stringify({ 'games.proxyEngine': 'scramjet' })); // an earlier step chose Ultraviolet
     });
     await gotoApp(page, srv.base, '/os', { waitUntil: 'networkidle2' });
     await page.waitForSelector('.os-dock');
@@ -237,7 +221,6 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     const src = await page.evaluate(() => document.querySelector('iframe[title="AWprox browser"]').getAttribute('src'));
     const q = new URL(src, 'http://x').searchParams;
     assert.equal(q.get('url'), GAME_URL);
-    assert.equal(q.get('engine'), 'scramjet');
     await page.close();
   });
 

@@ -198,10 +198,6 @@ div.pb-link { cursor: default; }
 .cp-tor .cp-icon { color: var(--pb-violet, #a78bfa); background: rgba(139, 92, 246, 0.16); }
 .cp-tor.active { border-color: rgba(167, 139, 250, 0.55); }
 
-/* Connection choice (Direct or BareMux) on each server card */
-.cp-conn { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
-.cp-conn .select { width: auto; min-width: 12rem; max-width: 100%; padding-block: 0.3rem; font-size: 0.85rem; }
-
 @media (max-width: 640px) {
   .cp-grid { grid-template-columns: 1fr; }
   .pb-status-text { display: none; }

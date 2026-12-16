@@ -5,7 +5,7 @@ import { logoEl } from '../core/brand.js';
 import { prefs } from '../core/prefs.js';
 import { auth } from '../core/auth.js';
 import { toast, toggle, selectInput } from '../core/ui.js';
-import { ACCENTS, LOCALES, SETTINGS_BY_ID } from '../core/settings-schema.js';
+import { ACCENTS, LOCALES } from '../core/settings-schema.js';
 import { locale } from '../core/theme.js';
 import { openAuthDialog, avatarEl } from '../ui/account.js';
 import { createConnectPanel } from '../proxy/connect-panel.js';
@@ -152,7 +152,7 @@ export function runWizard(root) {
         },
       },
       {
-        id: 'proxy', title: 'Connect the proxy', sub: 'The browser needs a proxy server. Test the built-in one or add your own. Nothing is pretended: the test makes a real request.', optional: true,
+        id: 'proxy', title: 'Connect the proxy', sub: 'The browser uses the AWprox engine on this server. Nothing is pretended: the test makes a real request.', optional: true,
         render() {
           const wrap = h('div', { class: 'wiz-stack' });
           profiles.loadInfo().then(() => {
@@ -160,8 +160,7 @@ export function runWizard(root) {
             const panel = createConnectPanel({ compact: true });
             cleanups.push(panel.destroy);
             mount(wrap,
-              row('Proxy engine', SETTINGS_BY_ID.get('browser.engine').desc, selectInput({ options: SETTINGS_BY_ID.get('browser.engine').options, value: prefs.get('browser.engine'), label: 'Proxy engine', onChange: (v) => prefs.set('browser.engine', v) })),
-              b.available ? h('div', { class: 'notice ok' }, icon('server'), h('div', {}, 'This server has a built-in Wisp/Bare proxy ready. Press Test, then Connect.')) : h('div', { class: 'notice warn' }, icon('alert'), h('div', {}, b.unavailableReason || 'No built-in proxy is available. Add a Wisp or Bare server below.')),
+              b.available ? h('div', { class: 'notice ok' }, icon('server'), h('div', {}, 'The AWprox engine is ready on this server. Press Test, then Connect.')) : h('div', { class: 'notice warn' }, icon('alert'), h('div', {}, b.unavailableReason || 'The proxy is turned off on this server.')),
               panel.el,
               h('p', { class: 'hint' }, 'A proxy does not make you anonymous: the server operator can see which sites you visit.'));
           });
@@ -177,7 +176,7 @@ export function runWizard(root) {
           const pin2 = h('input', { class: 'input', type: 'password', inputmode: 'numeric', maxlength: 12, placeholder: 'Repeat PIN', 'aria-label': 'Repeat PIN', autocomplete: 'off' });
           pin1.addEventListener('input', () => { draft.pin1 = pin1.value; }); pin2.addEventListener('input', () => { draft.pin2 = pin2.value; });
           const paint = () => {
-            const summary = [['Device', profile.data.deviceName, 1], ['Name', draft.displayName || profile.data.displayName || 'Guest', 2], ['Account', auth.user && !auth.user.isGuest ? `@${auth.user.username}` : 'Guest on this device', 2], ['Theme', `${prefs.get('appearance.theme')} / ${prefs.get('appearance.accent')}`, 3], ['Wallpaper', prefs.get('wallpaper.id'), 4], ['Taskbar', `${prefs.get('dock.pinned').length} apps${prefs.get('dock.autohide') ? ', auto-hide' : ''}`, 5], ['Proxy', `${prefs.get('browser.engine')} via ${profiles.active()?.name || 'built-in'}`, 6]];
+            const summary = [['Device', profile.data.deviceName, 1], ['Name', draft.displayName || profile.data.displayName || 'Guest', 2], ['Account', auth.user && !auth.user.isGuest ? `@${auth.user.username}` : 'Guest on this device', 2], ['Theme', `${prefs.get('appearance.theme')} / ${prefs.get('appearance.accent')}`, 3], ['Wallpaper', prefs.get('wallpaper.id'), 4], ['Taskbar', `${prefs.get('dock.pinned').length} apps${prefs.get('dock.autohide') ? ', auto-hide' : ''}`, 5], ['Proxy', profiles.active()?.name || 'This server (built-in)', 6]];
             mount(wrap,
               h('div', { class: 'wiz-cols' },
                 h('div', { class: 'stack-sm' }, h('div', { class: 'wiz-label' }, 'Privacy'),

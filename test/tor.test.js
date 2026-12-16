@@ -1,9 +1,9 @@
 'use strict';
 /**
- * Tor on the server (server/tor.js): a second Wisp address, /tor/, whose connections reach every destination through
- * Tor's SOCKS port. Signed-in accounts only; Tor resolves every name (so .onion works and nothing is looked up here);
- * the same destination rules as direct browsing; nothing ever goes out directly. Uses a fake Tor (test/fake-tor.js).
- * Wisp is spoken by hand (v1 framing): wisp-js's own client cannot send the sign-in cookie.
+ * Tor on the server: the AWprox engine's second address space, /axt/<base64url of the origin>/<path> (server/awx-engine.js),
+ * fetches every page and opens every WebSocket through Tor's SOCKS port (server/tor.js). Signed-in accounts only; Tor
+ * resolves every name (so .onion works and nothing is looked up here); the same destination rules as direct browsing;
+ * nothing ever goes out directly. Uses a fake Tor (test/fake-tor.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,59 +15,9 @@ const { startFakeTor } = require('./fake-tor');
 
 const PASSWORD = 'Sturdy-Pass-Phrase-42';
 const cookieOf = (c) => [...c.jar].map(([k, v]) => `${k}=${v}`).join('; ');
-const wsUrl = (base, path) => `${base.replace('http', 'ws')}${path}`;
-
-/** The status an upgrade to `path` gets (101 when the WebSocket opens, 0 when the server just hangs up). */
-const upgradeStatus = (base, path, cookie) => new Promise((resolve) => {
-  const ws = new WebSocket(wsUrl(base, path), { headers: cookie ? { cookie } : {} });
-  ws.on('open', () => { ws.close(); resolve(101); });
-  ws.on('unexpected-response', (_q, res) => resolve(res.statusCode));
-  ws.on('error', () => resolve(0));
-});
-
-/**
- * One Wisp stream: CONNECT to host:port (TCP, or UDP), optionally DATA, optionally CLOSE after `closeAfterMs`.
- * Resolves with what came back: the stream's data, the close reason (null if none) and the first packet type.
- */
-function stream(base, cookie, { path = '/tor/', host, port, udp = false, send = '', closeAfterMs = 0 }) {
-  return new Promise((resolve) => {
-    const ws = new WebSocket(wsUrl(base, path), { headers: { cookie } });
-    const chunks = [];
-    let reason = null;
-    let first = null;
-    let finished = false;
-    const done = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      try { ws.close(); } catch { /* already closed */ }
-      resolve({ data: Buffer.concat(chunks).toString(), reason, first });
-    };
-    const timer = setTimeout(done, 5000);
-    ws.on('error', done);
-    ws.on('close', done);
-    ws.on('message', (m) => {
-      const b = Buffer.from(m);
-      if (first === null) {
-        first = b[0]; // Wisp's server speaks first: a CONTINUE (3) for stream 0
-        const name = Buffer.from(host);
-        const connect = Buffer.alloc(8 + name.length);
-        connect.writeUInt8(0x01, 0);
-        connect.writeUInt32LE(1, 1);
-        connect.writeUInt8(udp ? 0x02 : 0x01, 5);
-        connect.writeUInt16LE(port, 6);
-        name.copy(connect, 8);
-        ws.send(connect);
-        if (send) ws.send(Buffer.concat([Buffer.from([0x02, 1, 0, 0, 0]), Buffer.from(send)]));
-        if (closeAfterMs) setTimeout(() => { ws.send(Buffer.from([0x04, 1, 0, 0, 0, 0x02])); setTimeout(done, 50); }, closeAfterMs);
-        return;
-      }
-      if (b.readUInt32LE(1) !== 1) return;
-      if (b[0] === 0x02) chunks.push(b.subarray(5));
-      if (b[0] === 0x04) { reason = b[5]; done(); }
-    });
-  });
-}
+const b64 = (s) => Buffer.from(s).toString('base64url');
+/** The Tor address of a real URL. */
+const axt = (url) => { const u = new URL(url); return `/axt/${b64(u.origin)}${u.pathname}${u.search}`; };
 
 async function signedUp(base, name) {
   const c = client(base);
@@ -76,29 +26,61 @@ async function signedUp(base, name) {
   return cookieOf(c);
 }
 
-test('Tor on the server: a second Wisp address that only goes out through Tor', { timeout: 60000 }, async (t) => {
+/** Whether a WebSocket through the engine's Tor address opens (101), or the status it was refused with (0: hung up). */
+const socketStatus = (base, path, cookie) => new Promise((resolve) => {
+  const ws = new WebSocket(`${base.replace('http', 'ws')}${path}`, { headers: cookie ? { cookie } : {} });
+  ws.on('open', () => { ws.close(); resolve(101); });
+  ws.on('unexpected-response', (_q, res) => resolve(res.statusCode));
+  ws.on('error', () => resolve(0));
+});
+
+test('Tor in the AWprox engine: /axt/ addresses only go out through Tor', { timeout: 60000 }, async (t) => {
   let targetConnections = 0;
-  const target = http.createServer((_q, s) => { s.writeHead(200, { 'content-type': 'text/plain' }); s.end('hello from onion'); });
+  const upgrades = [];
+  const target = http.createServer((q, s) => {
+    if (q.url === '/go') { s.writeHead(302, { location: '/page?from=go' }); s.end(); return; }
+    s.writeHead(200, { 'content-type': 'text/html', 'set-cookie': 'sid=1; Path=/' });
+    s.end('<!doctype html><html><head><title>Onion</title></head><body>hello from onion</body></html>');
+  });
   target.on('connection', () => { targetConnections++; });
+  target.on('upgrade', (q, socket) => { upgrades.push(q.headers); socket.end('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: x\r\n\r\n'); });
   await new Promise((r) => target.listen(0, '127.0.0.1', r));
-  const fake = await startFakeTor({ targets: { 'hidden.onion': target.address().port } });
+  const fake = await startFakeTor({ targets: { 'hidden.onion': target.address().port, 'fresh.onion': target.address().port } });
   const srv = await startTestServer({ ALLOW_GUESTS: 'true', TOR_SOCKS: `127.0.0.1:${fake.port}` });
   t.after(async () => { await srv.stop(); await fake.close(); target.close(); });
   const cookie = await signedUp(srv.base, 'torfan');
-  const GET = 'GET / HTTP/1.0\r\nHost: hidden.onion\r\n\r\n';
+  const onion = 'http://hidden.onion';
+  const get = (path, c = cookie, init = {}) => fetch(srv.base + path, { redirect: 'manual', ...init, headers: c ? { cookie: c } : {} });
 
-  await t.test('accounts only: no sign-in and guests are refused on the connection itself', async () => {
-    assert.equal(await upgradeStatus(srv.base, '/tor/'), 403);
+  await t.test('accounts only: no sign-in and guests are refused, before Tor is asked', async () => {
+    const asked = fake.requests.length;
+    assert.equal((await get(axt(`${onion}/`), '')).status, 403);
     const guest = client(srv.base);
     assert.equal((await guest.post('/api/auth/guest', {})).status, 201);
-    assert.equal(await upgradeStatus(srv.base, '/tor/', cookieOf(guest)), 403);
-    assert.equal(await upgradeStatus(srv.base, '/tor/', cookie), 101);
+    assert.equal((await get(axt(`${onion}/`), cookieOf(guest))).status, 403);
+    assert.equal(await socketStatus(srv.base, `/axt/ws/${b64('ws://hidden.onion/ws')}/${b64(onion)}`, ''), 403);
+    assert.equal(fake.requests.length, asked);
   });
 
-  await t.test('names go to Tor: a .onion address is reached by name, through the SOCKS port', async () => {
-    const r = await stream(srv.base, cookie, { host: 'hidden.onion', port: 80, send: GET });
-    assert.match(r.data, /hello from onion/);
-    assert.deepEqual(fake.requests.find((r) => r.host === 'hidden.onion'), { atyp: 3, host: 'hidden.onion', port: 80 }); // the server's own Tor check also asks
+  await t.test('names go to Tor: a .onion page loads by name, with the engine script, and its cookie kept apart', async () => {
+    const r = await get(axt(`${onion}/`));
+    assert.equal(r.status, 200);
+    assert.match(await r.text(), /<head><script src="\/ax\/cookies\.js"><\/script><script src="\/ax\/rt\.js"><\/script><title>Onion<\/title>.*hello from onion/s);
+    assert.deepEqual(fake.requests.find((x) => x.host === 'hidden.onion'), { atyp: 3, host: 'hidden.onion', port: 80 });
+    assert.deepEqual(r.headers.getSetCookie(), [`axc_sid=1; Path=/axt/${b64(onion)}/; SameSite=Lax`]); // never sent to direct pages
+  });
+
+  await t.test('redirects stay on Tor', async () => {
+    const r = await get(axt(`${onion}/go`));
+    assert.equal(r.status, 302);
+    assert.equal(r.headers.get('location'), axt(`${onion}/page?from=go`));
+  });
+
+  await t.test('WebSockets go through Tor too, with the page origin', async () => {
+    const asked = fake.requests.length;
+    await socketStatus(srv.base, `/axt/ws/${b64('ws://hidden.onion/ws')}/${b64(onion)}`, cookie);
+    assert.deepEqual(fake.requests.slice(asked), [{ atyp: 3, host: 'hidden.onion', port: 80 }]);
+    assert.equal(upgrades.at(-1)?.origin, onion);
   });
 
   await t.test('only the Tor port: the server opens no connection anywhere else', async () => {
@@ -110,62 +92,36 @@ test('Tor on the server: a second Wisp address that only goes out through Tor', 
       return original.apply(this, args);
     };
     try {
-      assert.match((await stream(srv.base, cookie, { host: 'hidden.onion', port: 80, send: GET })).data, /hello from onion/);
+      assert.equal((await get(axt('http://fresh.onion/'))).status, 200); // a host not visited yet: a new connection
     } finally {
       net.Socket.prototype.connect = original;
     }
-    const server = ports.filter((p) => p !== srv.port); // this test's own WebSocket to the AWprox server
-    assert.ok(server.length > 0, 'the server connected to Tor');
-    assert.deepEqual([...new Set(server)], [fake.port]);
+    assert.deepEqual([...new Set(ports.filter((p) => p !== srv.port))], [fake.port]); // srv.port: this test's own request
   });
 
-  await t.test('closed while connecting: the SOCKS connection goes too', async () => {
-    fake.hold = true;
-    try {
-      await stream(srv.base, cookie, { host: 'hidden.onion', port: 80, closeAfterMs: 300 });
-      const until = Date.now() + 1000;
-      while (fake.sockets.size && Date.now() < until) await new Promise((r) => setTimeout(r, 25));
-      assert.equal(fake.sockets.size, 0);
-    } finally {
-      fake.hold = false;
-    }
+  await t.test('same rules as direct browsing: a local address is refused before Tor is asked', async () => {
+    const asked = fake.requests.length;
+    assert.equal((await get(axt(`http://127.0.0.1:${target.address().port}/`))).status, 403);
+    assert.equal((await get(axt('http://hidden.onion:25/'))).status, 403); // a mail port
+    assert.equal(fake.requests.length, asked);
   });
 
-  await t.test('same rules as direct browsing: a local address and UDP are refused before Tor is asked', async () => {
-    const browsing = () => fake.requests.filter((r) => r.host !== 'check.torproject.org').length; // not the server's own Tor check
-    const asked = browsing();
-    const local = await stream(srv.base, cookie, { host: '127.0.0.1', port: target.address().port, send: GET });
-    const udp = await stream(srv.base, cookie, { host: 'hidden.onion', port: 53, udp: true, send: 'x' });
-    assert.equal(local.data, '');
-    assert.notEqual(local.reason, null, 'the stream is closed');
-    assert.equal(udp.data, '');
-    assert.notEqual(udp.reason, null, 'the stream is closed');
-    assert.equal(browsing(), asked);
-  });
-
-  await t.test('no side door: only /tor/ itself speaks Wisp, a query cannot switch it to raw sockets', async () => {
-    assert.notEqual(await upgradeStatus(srv.base, '/tor/hidden.onion:80', cookie), 101);
-    assert.notEqual(await upgradeStatus(srv.base, '/torx/', cookie), 101);
-    const q = await stream(srv.base, cookie, { path: '/tor/?x=1', host: 'hidden.onion', port: 80, send: GET });
-    assert.equal(q.first, 0x03, 'Wisp, which starts with a CONTINUE');
-    assert.match(q.data, /hello from onion/);
-  });
-
-  await t.test('Tor down: nothing goes out directly', async () => {
+  await t.test('Tor down: an error page, and nothing goes out directly', async () => {
     const before = targetConnections;
     await fake.close();
-    const r = await stream(srv.base, cookie, { host: 'hidden.onion', port: 80, send: GET });
-    assert.equal(r.data, '');
-    assert.notEqual(r.reason, null, 'the stream is closed');
+    const r = await get(axt(`${onion}/`));
+    assert.equal(r.status, 502);
     assert.equal(targetConnections, before);
   });
 });
 
-test('Tor is off when TOR_SOCKS is empty', async (t) => {
+test('Tor is off when TOR_SOCKS is empty: /axt/ says so and goes nowhere', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.stop());
   const cookie = await signedUp(srv.base, 'notor');
-  assert.notEqual(await upgradeStatus(srv.base, '/tor/', cookie), 101);
+  const r = await fetch(srv.base + axt('http://example.com/'), { headers: { cookie } });
+  assert.equal(r.status, 503);
+  assert.match(await r.text(), /Tor is not set up on this server/);
   const info = await client(srv.base).get('/api/proxy/info');
   assert.equal(info.json.tor, null);
 });
@@ -194,7 +150,6 @@ test('"Is Tor working?" is asked through Tor, with tor-request', { timeout: 6000
   await t.test('check passes: asked by name through Tor, and Tor said yes', async () => {
     const tor = await checked(up);
     assert.equal(tor.ok, true, tor.error);
-    assert.equal(tor.path, '/tor/');
     assert.ok(tor.checkedAt > 0);
     assert.ok(fake.requests.some((r) => r.atyp === 3 && r.host === 'check.tor.test'), 'the name went to Tor, not to a lookup here');
   });

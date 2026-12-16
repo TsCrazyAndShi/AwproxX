@@ -1,8 +1,7 @@
 'use strict';
 /**
  * AWprox's own proxy engine ("awprox": server/awx-engine.js and public/ax/): what the server sends on and what it refuses,
- * then real pages in Chrome. Also checks that Rammerhead is the default engine, with Scramjet used on a server that has
- * Rammerhead turned off (the test server does). Uses local websites only.
+ * then real pages in Chrome. Uses local websites only. The same engine through Tor (/axt/) is tested in tor.test.js.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -36,6 +35,7 @@ function site(routes) {
       const text = Buffer.from(f.subarray(6, 6 + len).map((b, i) => b ^ mask[i % 4]));
       socket.write(Buffer.concat([Buffer.from([0x81, text.length]), text]));
     });
+    socket.on('end', () => socket.end()); // as real WebSocket servers do; a half-open socket would hold the server open
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({
     origin: `http://127.0.0.1:${server.address().port}`,
@@ -119,6 +119,9 @@ test('awprox cookies: one site, a domain with its subdomains, and Clear proxy da
   assert.equal(visible(after, 'www.example.com'), 'new=2');
   assert.match(keep('z=1', { base, hostname: 'www.example.com', all: after }), /^axck2_z=1;/);
   assert.deepEqual(stale(after, base), ['axc_old=; Path=/ax/AAA/; Max-Age=0', `axd.${d}.sid=; Path=/ax/; Max-Age=0`]);
+  // Through Tor (/axt/): domain cookies stay under /axt/, apart from the direct pages' cookies.
+  assert.equal(keep('sid=1; Domain=.example.com; Path=/; HttpOnly', { base: '/axt/AAA/', hostname: 'accounts.example.com', all: '' }), `axd.${d}.sid=1; Path=/axt/; HttpOnly; SameSite=Lax`);
+  assert.deepEqual(stale(after, '/axt/AAA/'), ['axc_old=; Path=/axt/AAA/; Max-Age=0', `axd.${d}.sid=; Path=/axt/; Max-Age=0`]);
 });
 
 test('awprox engine refuses this machine, private networks and addresses that are not websites', { timeout: 60000 }, async (t) => {
@@ -162,40 +165,13 @@ test('awprox engine in Chrome', { skip: chrome ? false : 'no Chrome found', time
   const tab = await browser.newPage();
   const problems = [];
   tab.on('pageerror', (e) => problems.push(e.message));
-  const engine = () => tab.evaluate(async () => { const { runtime } = await import('/js/proxy/runtime.js'); return runtime.status === 'ready' ? runtime.engine : ''; });
+  const engine = () => tab.evaluate(async () => { const { runtime } = await import('/js/proxy/runtime.js'); return runtime.status === 'ready' ? runtime.mode : ''; });
   const shown = (sel) => tab.evaluate((s) => document.querySelector('iframe.pb-frame:not([hidden])')?.contentDocument?.querySelector(s)?.textContent ?? null, sel);
   const until = async (fn, label) => { for (let i = 0; i < 300; i++) { if (await fn().catch(() => false)) return; await sleep(50); } assert.fail(`timed out: ${label}`); };
 
-  await t.test('Rammerhead is the default engine, and Scramjet takes over where a server has Rammerhead turned off', async () => {
-    await gotoApp(tab, srv.base, '/awprox', { waitUntil: 'domcontentloaded' });
-    const defaults = await tab.evaluate(async () => { const { prefs } = await import('/js/core/prefs.js'); return [prefs.get('browser.engine'), prefs.get('games.proxyEngine')]; });
-    assert.deepEqual(defaults, ['rammerhead', 'rammerhead']);
-    await until(async () => (await engine()) === 'scramjet', 'Scramjet ready');
-    const games = await tab.evaluate(async () => (await import('/js/games/player.js')).gameEngine());
-    assert.equal(games, 'scramjet');
-    // Callers that pass an engine straight to the runtime (a game's own engine) get the same swap.
-    const started = await tab.evaluate(async () => {
-      const { runtime } = await import('/js/proxy/runtime.js');
-      const { profiles } = await import('/js/proxy/profiles.js');
-      await runtime.start({ engine: 'rammerhead', profile: profiles.active() });
-      return runtime.engine;
-    });
-    assert.equal(started, 'scramjet');
-  });
-
-  await t.test('a game screen pauses ad blocking for Rammerhead too (its cookie), and resumes it', async () => {
-    const cookie = (pause) => tab.evaluate(async (on) => {
-      const { runtime } = await import('/js/proxy/runtime.js');
-      await (on ? runtime.pauseBlocking(5000) : runtime.resumeBlocking());
-      return /(?:^|;\s*)awx_rh_pause=1(?:;|$)/.test(document.cookie);
-    }, pause);
-    assert.equal(await cookie(true), true);
-    assert.equal(await cookie(false), false);
-  });
-
   await t.test("a page loads with a cross-site image, a site-root script and API call, its cookie, history and a WebSocket", async () => {
-    await gotoApp(tab, srv.base, `/awprox?url=${encodeURIComponent(`${a.origin}/`)}&engine=awprox`, { waitUntil: 'domcontentloaded' });
-    await until(async () => (await engine()) === 'awprox', 'AWprox engine ready');
+    await gotoApp(tab, srv.base, `/awprox?url=${encodeURIComponent(`${a.origin}/`)}`, { waitUntil: 'domcontentloaded' });
+    await until(async () => (await engine()) === 'direct', 'AWprox engine ready');
     await until(() => tab.evaluate(() => {
       const d = document.querySelector('iframe.pb-frame:not([hidden])')?.contentDocument;
       return d?.body?.dataset.api === 'yes' && d.body.dataset.ws === 'ping' && d.getElementById('pic')?.naturalWidth === 8;
@@ -211,35 +187,18 @@ test('awprox engine in Chrome', { skip: chrome ? false : 'no Chrome found', time
     await tab.evaluate(() => document.querySelector('iframe.pb-frame:not([hidden])').contentDocument.getElementById('next').click());
     await until(async () => (await shown('#cookie')) === 'js=1', 'next page with the cookie');
     await until(async () => (await tab.$eval('.pb-omni-input', (e) => e.value)) === `${a.origin}/next?x=1`, 'real address in the address bar');
-    await gotoApp(tab, srv.base, `/awprox?url=${encodeURIComponent(`${a.origin}/`)}&engine=awprox`, { waitUntil: 'domcontentloaded' });
+    await gotoApp(tab, srv.base, `/awprox?url=${encodeURIComponent(`${a.origin}/`)}`, { waitUntil: 'domcontentloaded' });
     await until(async () => (await shown('#next')) === 'next', 'start page again');
     await tab.evaluate(() => document.querySelector('iframe.pb-frame:not([hidden])').contentDocument.getElementById('f').submit());
     await until(async () => (await shown('#posted')) === 'POST q=hi', 'form posted to the site');
   });
 
   await t.test('a page that changes its address with a clean History function (as YouTube does) is not reloaded over and over', async () => {
-    await gotoApp(tab, srv.base, `/awprox?url=${encodeURIComponent(`${a.origin}/yt`)}&engine=awprox`, { waitUntil: 'domcontentloaded' });
+    await gotoApp(tab, srv.base, `/awprox?url=${encodeURIComponent(`${a.origin}/yt`)}`, { waitUntil: 'domcontentloaded' });
     await until(async () => Boolean(await shown('#loads')), 'page ran');
     await sleep(1500);
     const got = await tab.evaluate(() => { const w = document.querySelector('iframe.pb-frame:not([hidden])').contentWindow; return { loads: w.document.getElementById('loads').textContent, path: w.location.pathname + w.location.search, state: w.history.state }; });
     assert.deepEqual(got, { loads: '1', path: `${ax(a.origin)}yt?canonical=1`, state: { app: 1 } });
-  });
-
-  await t.test('Diagnostics: the engine speed test loads one page in each engine and shows the measured times', async () => {
-    await tab.evaluate(() => window.__awproxBrowser.navigate('awprox://diagnostics'));
-    await tab.waitForSelector('.pb-speed input', { timeout: 10000 });
-    await tab.click('.pb-speed input', { clickCount: 3 });
-    await tab.type('.pb-speed input', `${a.origin}/next`);
-    await tab.click('.pb-speed button');
-    await tab.waitForFunction(() => document.querySelectorAll('.pb-speed tbody tr[data-done]').length === 4, { timeout: 90000, polling: 200 });
-    const rows = await tab.$$eval('.pb-speed tbody tr', (trs) => trs.map((tr) => [...tr.cells].map((c) => c.textContent)));
-    assert.deepEqual(rows.map((r) => r[0]), ['Rammerhead', 'Scramjet', 'Ultraviolet', 'AWprox']);
-    assert.match(rows[0][1], /off on this server/); // test servers run without Rammerhead
-    for (const [name, time, title] of rows.slice(1)) {
-      assert.match(time, /^\d+\.\d s$/, name);
-      assert.equal(title, 'next', name);
-    }
-    assert.equal(await tab.$$eval('iframe.pb-speed-frame', (f) => f.length), 0, 'test frames are removed');
   });
 
   await t.test('Clear proxy data signs the visitor out of AWprox sites too', async () => {

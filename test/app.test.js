@@ -48,7 +48,7 @@ test('app: public routes, pages and the admin guard stay in their lanes', async 
     assert.equal(r.json?.error, 'not_found');
   });
 
-  const APPS = ['/home', '/home/', '/awprox', '/awprox/', '/awprox?url=example.com&engine=scramjet', '/cloud', '/ai', '/updates', '/admin/'];
+  const APPS = ['/home', '/home/', '/awprox', '/awprox/', '/awprox?url=example.com', '/cloud', '/ai', '/updates', '/admin/'];
 
   await t.test('the page template cannot be fetched under any spelling', async () => {
     const raw = (p) => new Promise((ok, fail) => { const u = new URL(srv.base); require('node:http').get({ host: u.hostname, port: u.port, path: p }, (r) => { r.resume(); ok([r.statusCode, r.headers.location]); }).on('error', fail); });

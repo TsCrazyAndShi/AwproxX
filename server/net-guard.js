@@ -1,10 +1,8 @@
 'use strict';
 /**
- * Outgoing connection guard for proxy code that has no destination filter of its own (Rammerhead). Private, loopback
- * and reserved addresses, blocked ports and blocked host names are refused, matching what the Wisp and Bare servers
- * refuse (server/proxy.js). Host names are checked after they are looked up, so a public name that points at 127.0.0.1
- * (or the cloud metadata address) is refused too. install() patches net.Socket#connect, so it is only used inside the
- * Rammerhead child process, where every connection is a proxied one.
+ * Outgoing connection guard for the AWprox engine (server/awx-engine.js). Private, loopback and reserved addresses,
+ * blocked ports and blocked host names are refused. Host names are checked after they are looked up, so a public name
+ * that points at 127.0.0.1 (or the cloud metadata address) is refused too.
  */
 const dns = require('node:dns');
 const net = require('node:net');
@@ -63,8 +61,8 @@ function createGuard({ allowPrivate = false, allowLoopback = false, allowDirectI
       return callback(null, list[0].address, list[0].family);
     });
   };
-  // Answers are remembered for PROXY_DNS_TTL, like the Wisp server does, so a page's many connections to one host do not
-  // each wait for a lookup. Every answer is still checked on every use.
+  // Answers are remembered for PROXY_DNS_TTL, so a page's many connections to one host do not each wait for a lookup.
+  // Every answer is still checked on every use.
   const ttl = Math.max(0, Number(dnsTtlSeconds) || 0) * 1000;
   const answers = new Map();
   const remembered = (hostname, options, callback) => {
@@ -78,29 +76,7 @@ function createGuard({ allowPrivate = false, allowLoopback = false, allowDirectI
   };
   const lookup = checked(remembered);
 
-  /** Every TCP connection this process opens goes through Socket#connect, whatever made it (http, https, http2, ws). */
-  function install() {
-    const connect = net.Socket.prototype.connect;
-    net.Socket.prototype.connect = function guardedConnect(...args) {
-      // Node passes either its normalized [options, callback] array or the original (options | port, host, callback) form.
-      const o = Array.isArray(args[0]) ? args[0][0] : args[0] && typeof args[0] === 'object' ? args[0] : null;
-      if (o?.path) return connect.apply(this, args); // local pipes (the link to the main server), never a website
-      const host = String((o ? o.host : typeof args[1] === 'string' ? args[1] : '') || 'localhost').replace(/^\[|\]$/g, '');
-      const port = Number(o ? o.port : args[0]);
-      const why = refusal(host, port);
-      if (why) {
-        process.nextTick(() => this.destroy(Object.assign(new Error(`Refused: ${why}`), { code: 'EAWXBLOCKED' })));
-        return this;
-      }
-      if (!net.isIP(host)) {
-        if (!o) return connect.call(this, { port, host, lookup }, args.find((x) => typeof x === 'function'));
-        o.lookup = o.lookup ? checked(o.lookup) : lookup;
-      }
-      return connect.apply(this, args);
-    };
-  }
-
-  return { allowedIp, refusal, lookup, install };
+  return { allowedIp, refusal, lookup };
 }
 
 module.exports = { classify, createGuard };

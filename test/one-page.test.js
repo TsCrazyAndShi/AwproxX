@@ -86,18 +86,16 @@ test('the entry phrase runs AWprox OS in the same page as XDS Global', { skip: c
     assert.equal(s.theme, 'dark');
   });
 
-  await t.test('the proxy works inside it, with both engines', async () => {
-    for (const engine of ['scramjet', 'ultraviolet']) {
-      await page.evaluate((u, e) => window.__os.desktop.launch('browser', { url: u, engine: e }), `http://127.0.0.1:${site.address().port}/`, engine);
-      let text = '';
-      for (let i = 0; i < 150 && !text.includes('hello from the target'); i++) {
-        for (const f of page.frames()) if (/\/~\/sj\/|\/service\//.test(f.url())) text = await f.evaluate(() => document.body?.innerText || '').catch(() => text);
-        if (!text.includes('hello from the target')) await sleep(200);
-      }
-      assert.match(text, /hello from the target site/, engine);
-      await page.evaluate(() => { const { wm } = window.__os.desktop; for (const w of wm.byApp('browser')) wm.close(w.id); });
-      await page.waitForFunction(() => window.__os.desktop.wm.byApp('browser').length === 0);
+  await t.test('the proxy works inside it', async () => {
+    await page.evaluate((u) => window.__os.desktop.launch('browser', { url: u }), `http://127.0.0.1:${site.address().port}/`);
+    let text = '';
+    for (let i = 0; i < 150 && !text.includes('hello from the target'); i++) {
+      for (const f of page.frames()) if (/\/ax\//.test(f.url())) text = await f.evaluate(() => document.body?.innerText || '').catch(() => text);
+      if (!text.includes('hello from the target')) await sleep(200);
     }
+    assert.match(text, /hello from the target site/);
+    await page.evaluate(() => { const { wm } = window.__os.desktop; for (const w of wm.byApp('browser')) wm.close(w.id); });
+    await page.waitForFunction(() => window.__os.desktop.wm.byApp('browser').length === 0);
     assert.deepEqual(await view(), { path: '/', view: 'os' });
   });
 

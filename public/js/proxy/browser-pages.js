@@ -4,11 +4,9 @@ import { icon } from '../core/icons.js';
 import { logoEl } from '../core/brand.js';
 import { toast, confirmDialog, promptDialog, contextMenu } from '../core/ui.js';
 import { prefs } from '../core/prefs.js';
-import { runtime, FRAME_ALLOW, FRAME_SANDBOX } from './runtime.js';
-import { profiles } from './profiles.js';
+import { runtime } from './runtime.js';
 import { bookmarks, history, downloads } from './library.js';
 import { siteIcon, siteIconEvents } from './site-icons.js';
-import { ENGINES, ENGINE_NAMES } from './engine.js';
 import { hostOf, searchEngine, resolveInput } from './search.js';
 import { shortcuts, shortcutIcon } from './shortcuts.js';
 import { statusInfo } from './connect-panel.js';
@@ -75,7 +73,7 @@ function newTabPage(ctx) {
     const info = statusInfo();
     mount(conn, ...(runtime.status !== 'ready'
       ? [h('span', { class: `dot ${info.tone}` }), h('span', { class: 'muted' }, runtime.status === 'starting' ? 'Connecting to the proxy server...' : 'Not connected to a proxy server yet.'), runtime.status === 'starting' ? null : h('button', { class: 'btn btn-sm btn-primary', type: 'button', onclick: () => ctx.showConnect() }, 'Connect a server')]
-      : [h('span', { class: 'dot ok' }), h('span', { class: 'muted' }, `Connected${runtime.latencyMs != null ? ` · ${runtime.latencyMs} ms` : ''} · ${ENGINE_NAMES[runtime.engine] || runtime.engine}`)]));
+      : [h('span', { class: 'dot ok' }), h('span', { class: 'muted' }, `Connected${runtime.latencyMs != null ? ` · ${runtime.latencyMs} ms` : ''} · ${runtime.label}`)]));
   }
 
   function renderTiles() {
@@ -96,7 +94,7 @@ function newTabPage(ctx) {
     ? h('div', { class: 'pb-incog-note one' }, h('div', { class: 'awl-rise' }, h('strong', {}, 'Only this tab goes through Tor'), h('p', { class: 'muted' }, 'Sites see a Tor exit instead of this server, and .onion sites open. Like an incognito tab, nothing from it is kept. Your other tabs stay as they are. Slower than direct.')))
     : incognito
     ? h('div', { class: 'pb-incog-note' },
-      h('div', { class: 'awl-rise' }, h('strong', {}, 'Not kept'), h('p', { class: 'muted' }, 'Pages you open in incognito tabs stay out of history, the speed cache and the site icons, and these tabs are not reopened next time.')),
+      h('div', { class: 'awl-rise' }, h('strong', {}, 'Not kept'), h('p', { class: 'muted' }, 'Pages you open in incognito tabs stay out of history and the site icons, and these tabs are not reopened next time.')),
       h('div', { class: 'awl-rise', style: { '--awl-delay': '60ms' } }, h('strong', {}, 'Still shared'), h('p', { class: 'muted' }, 'Sign-ins and site data are shared with your normal tabs. Downloads still show in the Downloads list, and bookmarks you add are kept.')),
       h('div', { class: 'awl-rise', style: { '--awl-delay': '120ms' } }, h('strong', {}, 'Not hidden'), h('p', { class: 'muted' }, 'The proxy server can still see where your traffic goes, and your network can see that you use this site.')))
     : null;
@@ -213,74 +211,8 @@ function downloadsPage() {
 }
 
 // ------------------------------------------------------------------ diagnostics
-/**
- * Engine speed test: loads one page once in each engine, from this browser through the chosen server, and shows how long
- * each took until the page finished loading (its load event), with the title it reached. One try each, not an average.
- */
-function speedTestCard() {
-  const input = h('input', { class: 'input', type: 'text', value: 'https://en.wikipedia.org/wiki/Web_browser', 'aria-label': 'Page to test', spellcheck: 'false', autocomplete: 'off' });
-  const body = h('div', {});
-  let rows = [];
-  let frame = null;
-  let stopped = false;
-  const torOn = () => Boolean(profiles.active()?.tor);
-  const paint = () => {
-    const busy = rows.some((r) => !r.done);
-    mount(body,
-      h('div', { class: 'row', style: { gap: '0.5rem', margin: '0.5rem 0' } }, input,
-        h('button', { class: 'btn btn-primary', type: 'button', disabled: busy || torOn(), onclick: run }, busy ? h('span', { class: 'spinner' }) : icon('activity'), busy ? 'Testing' : 'Run test')),
-      torOn() ? h('p', { class: 'hint' }, 'Turn off Through Tor to compare engines: Rammerhead and AWprox would load the page outside Tor.') : null,
-      rows.length ? h('table', { class: 'table' },
-        h('thead', {}, h('tr', {}, h('th', {}, 'Engine'), h('th', {}, 'Until loaded'), h('th', {}, 'Page reached'))),
-        h('tbody', { 'aria-live': 'polite' }, rows.map((r) => h('tr', { 'data-done': r.done ? '' : null }, h('td', {}, ENGINE_NAMES[r.engine]), h('td', {}, r.result || (r.active ? 'testing…' : 'waiting')), h('td', { class: 'muted' }, r.title || ''))))) : null);
-  };
-  async function measure(row, url) {
-    frame = h('iframe', { class: 'pb-speed-frame', allow: FRAME_ALLOW, sandbox: FRAME_SANDBOX, referrerpolicy: 'no-referrer', 'aria-hidden': 'true', tabindex: '-1', style: { position: 'fixed', left: '-10000px', top: '0', width: '1280px', height: '800px', border: '0' } });
-    document.body.append(frame);
-    try {
-      const started = await Promise.race([runtime.testFrame(row.engine, frame), new Promise((_, no) => setTimeout(() => no(new Error('the engine did not start in 20 s')), 20000))]);
-      const t0 = performance.now(); // the engine is ready: from here on it is the page alone
-      const loaded = await new Promise((resolve) => {
-        const timer = setTimeout(() => resolve(false), 40000);
-        frame.addEventListener('load', () => { clearTimeout(timer); resolve(true); }, { once: true });
-        started.go(url);
-      });
-      row.result = loaded ? `${((performance.now() - t0) / 1000).toFixed(1)} s` : 'did not finish in 40 s';
-      try { row.title = frame.contentDocument?.title || ''; } catch { /* another origin */ }
-    } catch (err) {
-      row.result = `failed: ${err.message}`;
-    } finally {
-      frame.remove();
-      frame = null;
-    }
-  }
-  async function run() {
-    const target = resolveInput(input.value);
-    if (target.type !== 'url' || torOn()) return;
-    rows = ENGINES.map((engine) => ({ engine, result: (engine === 'rammerhead' && profiles.info?.rammerhead?.enabled === false) || (engine === 'awprox' && profiles.info?.awprox?.enabled === false) ? 'off on this server' : '' }));
-    for (const r of rows) if (r.result) r.done = true;
-    paint();
-    for (const row of rows) {
-      if (row.done) continue;
-      row.active = true;
-      paint();
-      await measure(row, target.url);
-      if (stopped) return;
-      row.done = true;
-      paint();
-    }
-  }
-  paint();
-  const el = h('div', { class: 'card pb-speed', style: { marginTop: '1rem' } },
-    h('h3', {}, 'Engine speed test'),
-    h('p', { class: 'muted' }, 'Loads one page once in each engine, in this order, and times it until the page finished loading. The first engine can be slower because the site is new to the server, and pages you visited before can come faster from the speed cache.'),
-    body);
-  return { el, refresh: paint, stop() { stopped = true; frame?.remove(); } };
-}
-
 function diagnosticsPage(ctx) {
   const root = h('div', {});
-  const speed = speedTestCard();
   let data = null;
   let busy = false;
   async function load() {
@@ -304,20 +236,18 @@ function diagnosticsPage(ctx) {
         h('div', { class: 'row pb-toolbar-row' },
           h('button', { class: 'btn', type: 'button', disabled: busy, onclick: load }, busy ? h('span', { class: 'spinner' }) : icon('refresh'), 'Refresh'),
           h('button', { class: 'btn', type: 'button', disabled: !data, onclick: () => copyText(report()).then(() => toast('Report copied', { type: 'ok' })) }, icon('copy'), 'Copy report'),
-          h('button', { class: 'btn btn-primary', type: 'button', onclick: () => ctx.showConnect() }, icon('server'), 'Connection and servers'),
+          h('button', { class: 'btn btn-primary', type: 'button', onclick: () => ctx.showConnect() }, icon('server'), 'Connection'),
         ),
         data
           ? h('div', { class: 'card' }, h('table', { class: 'table' }, h('tbody', {}, data.items.map((i) => h('tr', {}, h('td', { style: { width: '2rem' } }, h('span', { class: `dot ${i.ok === true ? 'ok' : i.ok === false ? 'err' : ''}` })), h('td', {}, i.label), h('td', { class: 'muted mono', style: { wordBreak: 'break-all' } }, i.detail))))))
           : h('div', { class: 'skeleton', style: { height: '12rem' } }),
-        speed.el,
         data?.logs.length ? h('div', { class: 'card', style: { marginTop: '1rem' } }, h('h3', { style: { marginBottom: '0.5rem' } }, 'Recent log'), h('pre', { class: 'pb-log' }, data.logs.map((l) => `${new Date(l.t).toLocaleTimeString()}  ${l.message}`).join('\n'))) : null,
       ),
     );
-    speed.refresh(); // Through Tor may have changed
   }
   render();
   load();
-  return { el: root, destroy() { speed.stop(); } };
+  return { el: root };
 }
 
 // ------------------------------------------------------------------ settings (shared panel)

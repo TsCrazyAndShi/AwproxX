@@ -1,5 +1,5 @@
 /* Game sites: GeForce NOW plus any websites the user adds. Every site opens through the proxy browser
- * (Scramjet or Ultraviolet, chosen in Settings > Games). Nothing here promises that a site works through a proxy. */
+ * (the AWprox engine). Nothing here promises that a site works through a proxy. */
 import { prefs } from '../core/prefs.js';
 import { uid } from '../core/dom.js';
 
@@ -7,8 +7,6 @@ export const GEFORCE = {
   id: 'geforcenow', builtin: true, name: 'GeForce NOW', url: 'https://play.geforcenow.com/',
   blurb: 'NVIDIA\'s game streaming service. You sign in with your own NVIDIA account and need a GeForce NOW plan.',
 };
-
-export const ENGINES = { browser: 'Same as the browser', scramjet: 'Scramjet', ultraviolet: 'Ultraviolet' };
 
 /** Turns what someone typed into a safe http(s) address, or returns null. */
 export function normalizeUrl(text) {
@@ -37,24 +35,15 @@ export function addSite(name, url) {
 
 export const removeSite = (id) => prefs.set('games.sites', customSites().filter((s) => s.id !== id));
 
-/** Which engine a game link should ask for, or '' to follow the browser's own setting. */
-export function engineForGames() {
-  const e = prefs.get('games.engine');
-  return e === 'scramjet' || e === 'ultraviolet' ? e : '';
-}
-
 /**
  * Opens a site. Proxied sites go to the proxy browser: a new tab on the standalone page, or an OS browser window when the
  * hub is embedded in AWprox OS. `direct` skips the proxy and opens the address as a normal link.
  */
 export function openSite(url, { direct = false } = {}) {
   if (direct) { window.open(url, '_blank', 'noopener,noreferrer'); return; }
-  const engine = engineForGames();
   if (document.documentElement.classList.contains('embed') && window.parent !== window) {
-    window.parent.postMessage({ type: 'awx:open-url', url, engine }, location.origin);
+    window.parent.postMessage({ type: 'awx:open-url', url }, location.origin);
     return;
   }
-  const q = new URLSearchParams({ url });
-  if (engine) q.set('engine', engine);
-  window.open(`/awprox?${q}`, '_blank', 'noopener');
+  window.open(`/awprox?${new URLSearchParams({ url })}`, '_blank', 'noopener');
 }

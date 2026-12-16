@@ -11,7 +11,7 @@ import { runtime } from '../proxy/runtime.js';
 import { catalog, MY_GENRE } from './catalog.js';
 import { lib } from './library.js';
 import { gameArt, gameCover } from './art.js';
-import { GameScreen, prepareProxy, openInBrowser, gameEngine } from './player.js';
+import { GameScreen, prepareProxy, openInBrowser } from './player.js';
 
 const PAGE = 60;
 const ROW = 24; // cards in a home row; See all shows the rest
@@ -45,13 +45,13 @@ export class GameHub {
     lib.on('change', () => { this.renderSide(); if (['installed', 'favorites', 'recent', 'home'].includes(this.view)) this.render(); this.paintDetail(); });
     catalog.on('change', () => { this.renderSide(); if (this.view !== 'play') this.render(); });
     window.addEventListener('hashchange', () => this.route(true));
-    for (const id of ['proxy.blockAds', 'proxy.assetCache']) prefs.on(`change:${id}`, () => runtime.syncAssetCache());
+    prefs.on('change:proxy.blockAds', () => runtime.syncBlocking());
     document.addEventListener('keydown', (e) => {
       if (e.key === '/' && !this.screen && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) { e.preventDefault(); this.search.focus(); }
       if (e.key === 'Escape' && this.screen && !this.screen.fullscreen && !document.querySelector('.modal-backdrop')) this.leaveScreen();
     });
-    // The proxy engine downloads in the background, so Play starts quickly (Settings > Performance > Preload).
-    if (prefs.get('performance.preload')) idle(() => runtime.warm(gameEngine()));
+    // The proxy's service worker starts in the background, so Play starts quickly (Settings > Performance > Preload).
+    if (prefs.get('performance.preload')) idle(() => runtime.warm());
     this.route(false);
   }
 
@@ -304,7 +304,7 @@ export class GameHub {
 
   async openSettings() {
     const { createSettingsPanel } = await import('../ui/settings-panel.js');
-    const panel = createSettingsPanel({ categories: ['games', 'proxy', 'account', 'appearance', 'performance'], initial: 'games' });
+    const panel = createSettingsPanel({ categories: ['proxy', 'account', 'appearance', 'performance'], initial: 'proxy' });
     modal(h('div', { class: 'hub-settings' }, panel.el), { title: 'Settings', width: 'min(60rem, 100%)', actions: [{ label: 'Done', primary: true }], onClose: () => panel.destroy() });
   }
 }

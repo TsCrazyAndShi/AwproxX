@@ -4,7 +4,6 @@
  * Everything comes from environment variables (see .env.example).
  * loadConfig(env) is pure so tests can build isolated configs.
  */
-const os = require('node:os');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -42,11 +41,6 @@ function normalizeOrigin(value) {
   } catch {
     return null;
   }
-}
-
-function slashPath(value, def) {
-  const trimmed = String(value || def).replace(/^\/+|\/+$/g, '');
-  return '/' + trimmed + '/';
 }
 
 /** TOR_SOCKS as { host, port }; null when empty. A value that is not host:port stops the server with a clear message. */
@@ -107,24 +101,14 @@ function loadConfig(env = process.env) {
 
     proxy: {
       enabled: r.bool('PROXY_ENABLED', true),
-      wispPath: slashPath(r.str('WISP_PATH'), '/wisp/'),
-      barePath: slashPath(r.str('BARE_PATH'), '/bare/'),
       allowPrivate: r.bool('PROXY_ALLOW_PRIVATE', false),
       allowLoopback: r.bool('PROXY_ALLOW_LOOPBACK', false),
       allowDirectIp: r.bool('PROXY_ALLOW_DIRECT_IP', true),
       // Mail relay ports are blocked by default to avoid spam abuse.
       blockedPorts: r.list('PROXY_BLOCKED_PORTS', ['25', '465', '587', '2525']).map(Number).filter(Number.isFinite),
       blockedHostnames: r.list('PROXY_BLOCKED_HOSTNAMES', []),
-      streamsPerHost: r.int('PROXY_STREAMS_PER_HOST', -1, { min: -1 }),
-      streamsTotal: r.int('PROXY_STREAMS_TOTAL', -1, { min: -1 }),
-      connectionsPerIp: r.int('PROXY_CONNECTIONS_PER_IP', 16, { min: 1 }),
-      dnsServers: r.list('PROXY_DNS_SERVERS', []),
-      // IPv4 first avoids long waits on servers that have no working IPv6 route (the usual "some sites are slow" cause).
-      dnsOrder: ['ipv4first', 'ipv6first', 'verbatim'].includes(r.str('PROXY_DNS_ORDER', 'ipv4first')) ? r.str('PROXY_DNS_ORDER', 'ipv4first') : 'ipv4first',
+      connectionsPerIp: r.int('PROXY_CONNECTIONS_PER_IP', 16, { min: 1 }), // open WebSockets per visitor
       dnsTtlSeconds: r.int('PROXY_DNS_TTL', 300, { min: 5, max: 86400 }),
-      precompress: r.bool('PROXY_PRECOMPRESS', true),
-      // Exact-text speed fixes for engine files (server/proxy.js ENGINE_FIXES). false serves them exactly as packaged.
-      engineFixes: r.bool('PROXY_ENGINE_FIXES', true),
     },
 
     // Tor (server/tor.js): TOR_SOCKS=npm runs the Tor that npm installed (server/tor-process.js); host:port (e.g.
@@ -132,17 +116,7 @@ function loadConfig(env = process.env) {
     tor: {
       npm: r.str('TOR_SOCKS') === 'npm',
       socks: r.str('TOR_SOCKS') === 'npm' ? null : torSocks(r.str('TOR_SOCKS')),
-      path: '/tor/',
       checkUrl: r.str('TOR_CHECK_URL', 'https://check.torproject.org/api/ip'),
-    },
-
-    // Rammerhead, the third engine (server/rammerhead.js). It runs in its own process and keeps sessions in DATA_DIR.
-    rammerhead: {
-      enabled: r.bool('RAMMERHEAD_ENABLED', true),
-      jsCacheMb: r.int('RAMMERHEAD_JS_CACHE_MB', 256, { min: 16, max: 8192 }),
-      restrictToIp: r.bool('RAMMERHEAD_SESSION_IP_LOCK', true),
-      // Threads that rewrite scripts in parallel (server/rammerhead-scripts.mjs). 0 rewrites on the main thread only.
-      threads: r.int('RAMMERHEAD_THREADS', Math.max(0, Math.min(4, os.availableParallelism() - 1)), { min: 0, max: 16 }),
     },
 
     data: {

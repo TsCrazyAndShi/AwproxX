@@ -17,7 +17,7 @@ const { clientIp, compileTrust } = require('./client-ip');
 const ROUTES = new Set(['/rammerhead.js', '/hammerhead.js', '/transport-worker.js', '/task.js', '/iframe-task.js', '/worker-hammerhead.js', '/messaging', '/sessionexists', '/deletesession', '/newsession', '/editsession', '/needpassword', '/syncLocalStorage', '/api/shuffleDict', '/mainport']);
 const SESSION_PATH = /^\/[a-z0-9]{32}(?:[*!/]|$)/;
 const RH_REFERRER = /^https?:\/\/([^/]+)\/[a-z0-9]{32}(?:[*!/]|$)/;
-const OUR_COOKIES = new Set(['awx_sid', '__Host-awx_sid', 'awx_rh_ads']);
+const OUR_COOKIES = new Set(['awx_sid', '__Host-awx_sid', 'awx_rh_ads', 'awx_rh_pause', 'awx_axg']);
 const DROP_HEADERS = ['x-forwarded-for', 'x-forwarded-proto', 'x-forwarded-host', 'x-forwarded-port', 'x-real-ip', 'forwarded', 'cf-connecting-ip', 'cf-ipcountry', 'cf-ray', 'cf-visitor', 'cdn-loop', 'true-client-ip', 'x-awx-client-ip', 'x-awx-origin', 'x-awx-block-ads'];
 const LEVELS = { debug: 'info', info: 'warn', warn: 'warn', error: 'error', silent: 'disabled' };
 
@@ -26,7 +26,7 @@ const installed = () => { try { require.resolve('@rubynetwork/rh/package.json');
 
 function createRammerheadBackend(config, log) {
   const rc = config.rammerhead;
-  const off = (reason) => ({ shouldRoute: () => false, handleRequest: () => false, handleUpgrade: () => false, info: () => ({ available: false, reason }), close() {}, ready: Promise.resolve(false) });
+  const off = (reason) => ({ shouldRoute: () => false, handleRequest: () => false, handleUpgrade: () => false, info: () => ({ available: false, enabled: false, reason }), close() {}, ready: Promise.resolve(false) });
   if (!config.proxy.enabled) return off('The proxy is turned off on this server (PROXY_ENABLED=false).');
   if (!rc.enabled) return off('Rammerhead is turned off on this server (RAMMERHEAD_ENABLED=false).');
   if (!installed()) {
@@ -111,7 +111,7 @@ function createRammerheadBackend(config, log) {
     const origin = publicOrigin(req);
     for (const h of DROP_HEADERS) delete headers[h];
     // The visitor's Settings > Proxy > Block ads switch (public/js/proxy/runtime.js keeps this cookie). On unless it says 0.
-    headers['x-awx-block-ads'] = /(?:^|;\s*)awx_rh_ads=0(?:;|$)/.test(String(req.headers.cookie || '')) ? '0' : '1';
+    headers['x-awx-block-ads'] = /(?:^|;\s*)(?:awx_rh_ads=0|awx_rh_pause=1)(?:;|$)/.test(String(req.headers.cookie || '')) ? '0' : '1';
     if (headers.cookie) {
       const kept = String(headers.cookie).split(';').map((c) => c.trim()).filter((c) => c && !OUR_COOKIES.has(c.split('=')[0].trim()));
       if (kept.length) headers.cookie = kept.join('; ');
@@ -178,7 +178,7 @@ function createRammerheadBackend(config, log) {
     });
   }
 
-  const info = () => (port ? { available: true } : { available: false, reason: lastError ? `Rammerhead stopped: ${lastError}` : 'Rammerhead is starting.' });
+  const info = () => (port ? { available: true, enabled: true } : { available: false, enabled: true, reason: lastError ? `Rammerhead stopped: ${lastError}` : 'Rammerhead is starting.' });
   return { shouldRoute, handleRequest, handleUpgrade, info, close, ready };
 }
 

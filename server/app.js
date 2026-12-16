@@ -23,6 +23,7 @@ const { createLogger } = require('./util/log');
 const { HttpError } = require('./util/validate');
 const { createProxyBackend } = require('./proxy');
 const { createRammerheadBackend } = require('./rammerhead');
+const { createAwxEngine } = require('./awx-engine');
 const { createTorBackend } = require('./tor');
 const { createPreloader } = require('./preload');
 const { createAssets } = require('./assets');
@@ -84,11 +85,12 @@ async function createApp(overrides = {}) {
   const proxy = await createProxyBackend(config, log);
   const rammerhead = createRammerheadBackend(config, log);
   const tor = await createTorBackend(config, log);
+  const awx = createAwxEngine({ config, log, limitConnections: (req, socket) => proxy.limitConnections?.(req, socket) ?? true });
 
-  // The raw server dispatches Bare and Rammerhead requests before Express touches (and consumes) the body.
-  const route = (req, res) => { if (!rammerhead.handleRequest(req, res) && !proxy.handleRequest(req, res)) app(req, res); };
+  // The raw server dispatches Bare, Rammerhead and AWprox engine requests before Express touches (and consumes) the body.
+  const route = (req, res) => { if (!rammerhead.handleRequest(req, res) && !awx.handleRequest(req, res) && !proxy.handleRequest(req, res)) app(req, res); };
   const requestListener = (req, res) => {
-    if (ctx.site?.effective('maintenance') && ((req.url || '').startsWith(config.proxy.barePath) || rammerhead.shouldRoute(req))) {
+    if (ctx.site?.effective('maintenance') && ((req.url || '').startsWith(config.proxy.barePath) || rammerhead.shouldRoute(req) || awx.shouldRoute(req))) {
       staffRequest(req).then((ok) => { if (!ok) { res.writeHead(503, { 'Content-Type': 'text/plain' }); res.end('Down for maintenance'); } else route(req, res); });
       return;
     }
@@ -169,7 +171,7 @@ async function createApp(overrides = {}) {
     res.set('Cache-Control', 'no-store').json({ ok: true, time: Date.now() });
   });
   app.get('/api/proxy/info', (_req, res) => {
-    res.set('Cache-Control', 'no-store').json({ ...proxy.info(), rammerhead: rammerhead.info(), tor: tor.info() });
+    res.set('Cache-Control', 'no-store').json({ ...proxy.info(), rammerhead: rammerhead.info(), awprox: awx.info(), tor: tor.info() });
   });
 
   // ---- page routes ---------------------------------------------------------------
@@ -240,7 +242,7 @@ async function createApp(overrides = {}) {
 
   // ---- websocket upgrades ---------------------------------------------------------
   server.on('upgrade', async (req, socket, head) => {
-    if (ctx.site?.effective('maintenance') && ((req.url || '').startsWith(config.proxy.wispPath) || tor.handles(req) || rammerhead.shouldRoute(req)) && !(await staffRequest(req))) {
+    if (ctx.site?.effective('maintenance') && ((req.url || '').startsWith(config.proxy.wispPath) || tor.handles(req) || rammerhead.shouldRoute(req) || awx.shouldRoute(req)) && !(await staffRequest(req))) {
       socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       socket.destroy();
       return;
@@ -254,6 +256,7 @@ async function createApp(overrides = {}) {
       return;
     }
     if (rammerhead.handleUpgrade(req, socket, head)) return;
+    if (awx.handleUpgrade(req, socket, head)) return;
     if (proxy.handleUpgrade(req, socket, head)) return;
     if ((req.url || '').startsWith('/socket.io/')) return; // engine.io owns this one
     socket.destroy();

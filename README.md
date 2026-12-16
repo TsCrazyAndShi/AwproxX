@@ -1,6 +1,6 @@
 # AWprox X
 
-A web OS you run yourself: a desktop in the browser, a proxy browser with three engines (Scramjet, Ultraviolet and Rammerhead), a Cloud Gaming hub of now.gg games, accounts, chat and calls.
+A web OS you run yourself: a desktop in the browser, a proxy browser with four engines (Rammerhead, the default; Scramjet; Ultraviolet; and AWprox, made here), a Cloud Gaming hub of now.gg games, accounts, chat and calls.
 
 **Only `/` can be visited.** Everything else runs inside the XDS Global page there, opened by the entry phrase. The apps below have names (used inside the OS and in its windows), but typing one into the address bar, or following a link to it from another site, shows **That page does not exist**.
 
@@ -87,7 +87,7 @@ The Cloud Gaming hub (`/cloud`, or the **Games** app in AWprox OS) lists 532 And
 - **Roblox:** now.gg no longer hosts the Roblox app itself (its page sends you to now.gg's front page), but it runs many single Roblox games (Brookhaven, Blox Fruits, Welcome to Bloxburg and others). They keep their own genre and are also listed under the **Roblox** genre; searching "roblox" finds them.
 - **Add a game:** paste the link of any other now.gg game (now.gg has more than this list).
 - **Install:** a game's page has **Install**. The game then shows under **Installed** in the hub, in Start and on the AWprox OS desktop, and opening it starts the Games window straight into play. Nothing is downloaded: the game still runs on now.gg's servers. To remove it, press **Uninstall** on the game's page or right-click its desktop icon and pick **Uninstall**. The list follows your account like favorites.
-- **Settings > Games > Proxy engine for games:** Scramjet (the default) or Ultraviolet. In testing, Ultraviolet stopped responding after Play on now.gg.
+- **Settings > Games > Proxy engine for games:** Rammerhead (the default), Scramjet or Ultraviolet. In testing, a now.gg game streamed through Rammerhead and Scramjet; Ultraviolet stopped responding after Play. The AWprox engine is not offered here: the game page loads through it, but after Play no stream starts.
 - While a game screen is open, ad blocking (below) is paused, because now.gg refuses to start a game when its ads are blocked ("Ad blocker detected").
 
 **No guarantees.** The games run on now.gg's servers. Whether one starts depends on now.gg (sign-in, queues, regions, and its "Servers overloaded" message) and on the proxy. In automated testing here, now.gg's page loaded through Scramjet (its Play button appeared about 2 s after Play) and reached the same point as visiting now.gg directly, but now.gg answered "Servers overloaded" in both cases, so a running game stream was never seen in testing. Try it in your own browser.
@@ -116,7 +116,33 @@ Rammerhead ([binary-person/rammerhead](https://github.com/binary-person/rammerhe
 | BBC News | did not render (a script error from its rewriting) | 2.0 / 3.1 |
 | GitHub repository page | 7.1 / 17.4 | 3.1 / 2.8 |
 
-So Scramjet stays the default; Rammerhead is the alternative for sites or networks where the others do not work. now.gg through Rammerhead was not tested.
+Since 2026-12-15 Rammerhead is the default engine for the browser and for games (the owner's choice). A now.gg game (Evad) streamed through it in testing: a live 1280x720 video for the whole minute measured. On a server with `RAMMERHEAD_ENABLED=false`, the browser and games use Scramjet instead.
+
+## The AWprox engine (the fourth engine, made here)
+
+AWprox's own engine (Settings > Browser > Proxy engine > **AWprox (made here)**). An address is `/ax/<the site's origin in base64url>/<path>?<query>`, so the site's name does not appear in the address and a page's relative links work with nothing rewritten.
+
+- **Server** (`server/awx-engine.js`): fetches the page, drops the headers that would stop it inside AWprox (CSP, X-Frame-Options, COOP/COEP, HSTS, Clear-Site-Data), keeps redirects inside the engine and puts `/ax/cookies.js` and `/ax/rt.js` first in every HTML page (streamed, not buffered). A site's cookies are kept in the visitor's browser under AWprox names (`public/ax/cookies.js`, the same rules on the server and in the page): under that site's own path, or, for a cookie set for a whole domain (`Domain=`), for that domain and all its subdomains, so sign-ins that hop between subdomains work. AWprox's own cookies and the visitor's address (`X-Forwarded-For`, Cloudflare's `CF-*`) are never sent to a website. Destinations pass the same address guard as Rammerhead: no private, local or blocked addresses. Up to 256 requests per visitor at once; WebSockets share `PROXY_CONNECTIONS_PER_IP`.
+- **Browser:** its own service worker (`public/ax/sw.js`, scope `/ax/`) sends every other request a page makes (other sites, and site-root addresses like `/api/x`) through the engine, and blocks ads with the same list as the other engines. `public/ax/rt.js` keeps links, forms, `window.open`, history, frames, workers and WebSockets inside the engine, and shows a page only its own site's cookies.
+- **Page scripts are not rewritten.** That is why it starts pages quickly, and its main limit: a site that reads its own address (`location.host`, `location.pathname`) sees the AWprox address. When a page changes its own address in a way the page script did not catch (YouTube takes a clean `history.replaceState` from a new frame), the address is put back under the engine in place; before 2026-12-15 that reloaded YouTube over and over. YouTube now works on it: the home page loads and a video played in testing. If a site still misbehaves, use Rammerhead or Scramjet for it.
+- **Clear proxy data** (Settings) signs you out of sites on AWprox too: it starts a new cookie generation, so every older AWprox cookie, HttpOnly ones included, stops being sent at once and is deleted the next time that site is visited.
+- **Other limits:** cookies for a whole domain share a 6 KB budget (they go with every AWprox request); past it a new one is kept for its own site only. A site's own storage (`localStorage`, IndexedDB) lands in AWprox's own and is not removed by Clear proxy data. No Tor. now.gg games do not stream.
+
+**Measured** (this machine, 2026-12-15, one visit each, seconds until the page finished loading, in the AWprox browser):
+
+| Site | AWprox | Rammerhead | Scramjet |
+| --- | --- | --- | --- |
+| Wikipedia article | 1.9 | 2.5 | 1.7 |
+| DuckDuckGo results | 1.7 | 3.3 | 2.3 |
+| GitHub repository page | 2.1 | 7.8 | 36.3 |
+| Discord home page | 18.7 | did not finish in 40 s | did not finish in 40 s |
+| YouTube home page (re-measured after the reload fix) | 2.3 | 6.9 | 3.2 |
+
+**Compare them yourself:** the browser's menu > Diagnostics > **Engine speed test** loads one page once in each engine (through the server you chose; not while Through Tor is on, since Rammerhead and AWprox would load it outside Tor) and shows the time until it finished loading and the title it reached. One try each, in a fixed order, so treat small differences as noise.
+
+Reddit works on all three: it first shows its own short browser check, then the page. (A blank Reddit page in earlier tests came from the headless test browser's user agent, which Reddit refuses, not from the engines.)
+
+No engine makes the site "unblocked" on its own: school and work filters block by domain name, so that depends on the address AWprox is reached at, not on the engine.
 
 ## Tor
 
@@ -127,12 +153,12 @@ AWprox can send browsing through the Tor network, so websites see a Tor exit ins
 - **Whose Tor build:** the npm packages are built by the kmp-tor-resource project (Matthew Nelson, Apache 2.0), not by the Tor Project or Debian. `package-lock.json` pins their exact contents. Tor updates come when that project publishes; bump both packages to the same new version then.
 - **How it works:** a second Wisp address, `/tor/`, on the Wisp server that already runs (`server/tor.js`). Its connections go to Tor's SOCKS port and Tor looks up every name, so no name is looked up on this server and `.onion` names work.
 - **In the browser:** open the connection panel (the engine chip at the end of the address bar) and turn on **Through Tor**. Every tab in every AWprox window then goes through Tor (open pages reload), and the chip starts with "Tor". When Tor cannot be used, the switch says why: sign in, not set up on this server, or not reachable right now.
-- **Tor tabs:** with the Scramjet engine, the menu has **New Tor tab**. Only that tab goes through Tor; the other tabs stay as they are. A Tor tab is incognito (nothing from it is kept, and it is not reopened next time) and keeps your sign-ins, and links it opens in a new tab open as Tor tabs too. When Tor cannot be used, the tab says why and opens nothing.
+- **Tor tabs:** with any engine, the menu has **New Tor tab** (the Tor tab itself runs on Scramjet). Only that tab goes through Tor; the other tabs stay as they are. A Tor tab is incognito (nothing from it is kept, and it is not reopened next time) and keeps your sign-ins, and links it opens in a new tab open as Tor tabs too. When Tor cannot be used, the tab says why and opens nothing.
 - **Signed-in accounts only.** The server checks the sign-in on the connection itself; guests and signed-out browsers are refused. Tor connections count toward the same per-address limit as direct ones (`PROXY_CONNECTIONS_PER_IP`).
 - **Never falls back to direct.** If Tor cannot be reached, pages sent through Tor fail; nothing goes out directly instead.
 - **The same rules as direct browsing:** blocked ports and host names, and no private or local addresses. TCP only (Tor does not carry UDP).
-- **Engines:** Scramjet and Ultraviolet. Not Rammerhead: it can only use an HTTP proxy, and Tor's HTTP port cannot carry plain-http sites or most `.onion` sites.
-- **"Is Tor working?"** The server asks `https://check.torproject.org/api/ip` through Tor at start and every 5 minutes (the `tor-request` package), and the browser shows the answer. That is the only thing `tor-request` does: one fixed address, never anything a user typed. It brings the old `request` library, so `npm audit` reports it and its helpers (form-data, qs, tough-cookie, uuid, ip); this is known and accepted.
+- **Engines:** Scramjet and Ultraviolet. Not Rammerhead: it can only use an HTTP proxy, and Tor's HTTP port cannot carry plain-http sites or most `.onion` sites. Not AWprox either: it fetches pages from this server directly. With Tor on, a choice of Rammerhead or AWprox runs on Scramjet instead (so the default engine works with Tor).
+- **"Is Tor working?"** The server asks `https://check.torproject.org/api/ip` through Tor at start and every 5 minutes (the `tor-request` package), and the browser shows the answer. A single request over Tor fails now and then (a circuit dies, or the PC just woke from sleep), so a failed check is tried twice more, 3 seconds apart, before Tor shows as not reachable; the log says "Tor is working again" when it recovers. That is the only thing `tor-request` does: one fixed address, never anything a user typed. It brings the old `request` library, so `npm audit` reports it and its helpers (form-data, qs, tough-cookie, uuid, ip); this is known and accepted.
 - Tor is slower than direct browsing. It hides your address from websites, not your use of this site from your network.
 
 ## AI: free OpenRouter models

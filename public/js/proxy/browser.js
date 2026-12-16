@@ -11,7 +11,7 @@ import { resolveInput, displayUrl, hostOf, searchEngine, searchUrl, fallbackFavi
 import { bookmarks, history, downloads, sessionStore } from './library.js';
 import { siteIcon, captureIcon, cachedIcon, siteIconEvents } from './site-icons.js';
 import { createConnectPanel, statusInfo } from './connect-panel.js';
-import { engineChoice, setEngineOverride, ENGINE_NAMES } from './engine.js';
+import { engineChoice, usableEngine, setEngineOverride, ENGINE_NAMES } from './engine.js';
 import { INTERNAL_RENDERERS, INTERNAL_TITLES } from './browser-pages.js';
 import { panicKeyHandler } from '../core/panic.js';
 import { go, viewUrl, setViewUrl } from '../core/views.js';
@@ -469,7 +469,7 @@ export class ProxyBrowser {
       this.bootStep = h('div', { class: 'pb-boot-step' });
       this.bootEl = h('div', { class: 'pb-boot awl-fade', role: 'status', 'aria-live': 'polite' },
         h('div', { class: 'pb-boot-logo' }, h('span', { class: 'awl-ripple' }), h('span', { class: 'awl-ripple r2' }), h('span', { class: 'awl-pop' }, logoEl(60))),
-        h('div', { class: 'pb-boot-title' }, 'Starting ', h('b', {}, ENGINE_NAMES[engineChoice()] || 'the proxy')),
+        h('div', { class: 'pb-boot-title' }, 'Starting ', h('b', {}, ENGINE_NAMES[usableEngine(engineChoice(), profiles.active())] || 'the proxy')),
         h('div', { class: 'pb-boot-bar' }, h('span', { class: 'awl-bootbar' })),
         this.bootStep);
       this.setBootStep(runtime.logs.at(-1)?.message || 'Starting');
@@ -615,7 +615,7 @@ export class ProxyBrowser {
     contextMenu([
       { label: 'New tab', icon: 'plus', hint: 'Alt+T', onClick: () => this.newTab({ activate: true, incognito: false }) },
       { label: 'New incognito tab', icon: 'incognito', hint: 'Alt+Shift+N', onClick: () => this.newTab({ activate: true, incognito: true }) },
-      profiles.tor().available && engineChoice() === 'scramjet' ? { label: 'New Tor tab', icon: 'onion', onClick: () => this.newTab({ activate: true, tor: true }) } : null,
+      profiles.tor().available ? { label: 'New Tor tab', icon: 'onion', onClick: () => this.newTab({ activate: true, tor: true }) } : null,
       { separator: true },
       { label: 'Bookmarks', icon: 'star', onClick: () => this.navigate('awprox://bookmarks', { newTab: this.active && !this.active.internal && Boolean(this.active.url) }) },
       { label: 'History', icon: 'history', onClick: () => this.navigate('awprox://history', { newTab: this.active && !this.active.internal && Boolean(this.active.url) }) },

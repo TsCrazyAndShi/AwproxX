@@ -5,7 +5,7 @@ import { logoEl } from '../core/brand.js';
 import { prefs } from '../core/prefs.js';
 import { auth } from '../core/auth.js';
 import { toast, toggle, selectInput } from '../core/ui.js';
-import { ACCENTS, LOCALES } from '../core/settings-schema.js';
+import { ACCENTS, LOCALES, SETTINGS_BY_ID } from '../core/settings-schema.js';
 import { locale } from '../core/theme.js';
 import { openAuthDialog, avatarEl } from '../ui/account.js';
 import { createConnectPanel } from '../proxy/connect-panel.js';
@@ -160,7 +160,7 @@ export function runWizard(root) {
             const panel = createConnectPanel({ compact: true });
             cleanups.push(panel.destroy);
             mount(wrap,
-              row('Proxy engine', 'Scramjet is the newer, faster engine. Ultraviolet is the older, widely compatible one. Rammerhead rewrites pages on the server.', selectInput({ options: [{ value: 'scramjet', label: 'Scramjet' }, { value: 'ultraviolet', label: 'Ultraviolet' }, { value: 'rammerhead', label: 'Rammerhead' }], value: prefs.get('browser.engine'), label: 'Proxy engine', onChange: (v) => prefs.set('browser.engine', v) })),
+              row('Proxy engine', SETTINGS_BY_ID.get('browser.engine').desc, selectInput({ options: SETTINGS_BY_ID.get('browser.engine').options, value: prefs.get('browser.engine'), label: 'Proxy engine', onChange: (v) => prefs.set('browser.engine', v) })),
               b.available ? h('div', { class: 'notice ok' }, icon('server'), h('div', {}, 'This server has a built-in Wisp/Bare proxy ready. Press Test, then Connect.')) : h('div', { class: 'notice warn' }, icon('alert'), h('div', {}, b.unavailableReason || 'No built-in proxy is available. Add a Wisp or Bare server below.')),
               panel.el,
               h('p', { class: 'hint' }, 'A proxy does not make you anonymous: the server operator can see which sites you visit.'));

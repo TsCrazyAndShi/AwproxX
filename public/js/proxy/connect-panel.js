@@ -2,7 +2,7 @@
 import { h, mount } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { prefs } from '../core/prefs.js';
-import { engineChoice, ENGINES, ENGINE_NAMES } from './engine.js';
+import { engineChoice, onThisServer, ENGINES, ENGINE_NAMES } from './engine.js';
 import { toast, confirmDialog, selectInput, toggle } from '../core/ui.js';
 import { runtime } from './runtime.js';
 import { profiles, BUILTIN_ID, TOR_ID } from './profiles.js';
@@ -166,11 +166,11 @@ export function createConnectPanel({ compact = false, onConnected } = {}) {
       if (profiles.activeId() === p.id && runtime.status !== 'idle') runtime.start({ engine: engineChoice(), profile: profiles.active() }).catch(() => {});
     };
     const uv = engineChoice() === 'ultraviolet';
-    const rh = engineChoice() === 'rammerhead';
+    const rh = onThisServer(engineChoice());
     return h('div', { class: 'cp-conn row', style: { gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', padding: '0.2rem 0.2rem 0' } },
       h('span', { class: 'dim', style: { fontSize: '0.8rem' } }, 'Connection'),
       selectInput({ options, value, label: 'Connection', onChange: apply }),
-      h('span', { class: 'hint' }, rh ? 'Rammerhead runs on this AWprox server and does not use this setting.' : uv ? 'Ultraviolet always shares one BareMux connection.' : value === 'baremux' ? 'One connection shared by every tab and window.' : 'Each tab opens its own connection.'));
+      h('span', { class: 'hint' }, rh ? `${ENGINE_NAMES[engineChoice()]} runs on this AWprox server and does not use this setting.` : uv ? 'Ultraviolet always shares one BareMux connection.' : value === 'baremux' ? 'One connection shared by every tab and window.' : 'Each tab opens its own connection.'));
   }
 
   function addForm() {
@@ -219,7 +219,7 @@ export function createConnectPanel({ compact = false, onConnected } = {}) {
         h('div', { class: 'row', style: { gap: '0.45rem' } }, h('span', { class: `dot ${info.tone}` }), h('span', { class: 'muted' }, info.label), runtime.profile ? h('span', { class: 'dim' }, `· ${runtime.profile.name}`) : null),
       ),
       h('div', { class: 'field cp-engine' }, h('label', {}, 'Engine'), selectInput({ options: ENGINES.map((value) => ({ value, label: ENGINE_NAMES[value] })), value: engineChoice(), onChange: (v) => prefs.set('browser.engine', v) })),
-      engineChoice() === 'rammerhead' ? h('p', { class: 'hint', style: { flexBasis: '100%' } }, 'Rammerhead always runs on this AWprox server, whichever server is chosen below.') : null,
+      onThisServer(engineChoice()) ? h('p', { class: 'hint', style: { flexBasis: '100%' } }, `${ENGINE_NAMES[engineChoice()]} always runs on this AWprox server, whichever server is chosen below.`) : null,
     );
 
     const explain = runtime.status === 'ready' ? null : h('p', { class: 'muted cp-lead' }, 'A proxy server forwards your browsing traffic. AWprox is not connected to one yet, so nothing is being proxied. Connect the built-in server or add your own below. A proxy does not make you anonymous, and it cannot bypass every restriction.');

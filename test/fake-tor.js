@@ -3,12 +3,13 @@
  * A stand-in for Tor's SOCKS port in tests: SOCKS5 without a password, on 127.0.0.1.
  * It records every CONNECT ({ atyp, host, port }) and pipes it to targets[host] (a local port); any other host gets
  * "host unreachable" (REP 4). With `hold = true` it never answers a CONNECT, like a circuit that is still building.
+ * With `drop = N` the next N CONNECTs are accepted and closed at once, like a circuit that dies mid-request.
  * Its own connections to the targets are marked `fakeTor`, so a test can tell them from the server's.
  */
 const net = require('node:net');
 
 function startFakeTor({ targets = {} } = {}) {
-  const fake = { port: 0, requests: [], sockets: new Set(), hold: false, close: null };
+  const fake = { port: 0, requests: [], sockets: new Set(), hold: false, drop: 0, close: null };
   const reply = (rep) => Buffer.from([5, rep, 0, 1, 0, 0, 0, 0, 0, 0]);
   const server = net.createServer((sock) => {
     fake.sockets.add(sock);
@@ -34,6 +35,7 @@ function startFakeTor({ targets = {} } = {}) {
       sock.off('data', onData);
       fake.requests.push({ atyp, host, port });
       if (fake.hold) return;
+      if (fake.drop > 0) { fake.drop--; sock.end(reply(0)); return; }
       if (!targets[host]) { sock.end(reply(4)); return; }
       const up = new net.Socket();
       up.fakeTor = true;

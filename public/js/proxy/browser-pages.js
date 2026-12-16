@@ -4,10 +4,11 @@ import { icon } from '../core/icons.js';
 import { logoEl } from '../core/brand.js';
 import { toast, confirmDialog, promptDialog, contextMenu } from '../core/ui.js';
 import { prefs } from '../core/prefs.js';
-import { runtime } from './runtime.js';
+import { runtime, FRAME_ALLOW, FRAME_SANDBOX } from './runtime.js';
+import { profiles } from './profiles.js';
 import { bookmarks, history, downloads } from './library.js';
 import { siteIcon, siteIconEvents } from './site-icons.js';
-import { ENGINE_NAMES } from './engine.js';
+import { ENGINES, ENGINE_NAMES } from './engine.js';
 import { hostOf, searchEngine, resolveInput } from './search.js';
 import { shortcuts, shortcutIcon } from './shortcuts.js';
 import { statusInfo } from './connect-panel.js';
@@ -212,8 +213,74 @@ function downloadsPage() {
 }
 
 // ------------------------------------------------------------------ diagnostics
+/**
+ * Engine speed test: loads one page once in each engine, from this browser through the chosen server, and shows how long
+ * each took until the page finished loading (its load event), with the title it reached. One try each, not an average.
+ */
+function speedTestCard() {
+  const input = h('input', { class: 'input', type: 'text', value: 'https://en.wikipedia.org/wiki/Web_browser', 'aria-label': 'Page to test', spellcheck: 'false', autocomplete: 'off' });
+  const body = h('div', {});
+  let rows = [];
+  let frame = null;
+  let stopped = false;
+  const torOn = () => Boolean(profiles.active()?.tor);
+  const paint = () => {
+    const busy = rows.some((r) => !r.done);
+    mount(body,
+      h('div', { class: 'row', style: { gap: '0.5rem', margin: '0.5rem 0' } }, input,
+        h('button', { class: 'btn btn-primary', type: 'button', disabled: busy || torOn(), onclick: run }, busy ? h('span', { class: 'spinner' }) : icon('activity'), busy ? 'Testing' : 'Run test')),
+      torOn() ? h('p', { class: 'hint' }, 'Turn off Through Tor to compare engines: Rammerhead and AWprox would load the page outside Tor.') : null,
+      rows.length ? h('table', { class: 'table' },
+        h('thead', {}, h('tr', {}, h('th', {}, 'Engine'), h('th', {}, 'Until loaded'), h('th', {}, 'Page reached'))),
+        h('tbody', { 'aria-live': 'polite' }, rows.map((r) => h('tr', { 'data-done': r.done ? '' : null }, h('td', {}, ENGINE_NAMES[r.engine]), h('td', {}, r.result || (r.active ? 'testing…' : 'waiting')), h('td', { class: 'muted' }, r.title || ''))))) : null);
+  };
+  async function measure(row, url) {
+    frame = h('iframe', { class: 'pb-speed-frame', allow: FRAME_ALLOW, sandbox: FRAME_SANDBOX, referrerpolicy: 'no-referrer', 'aria-hidden': 'true', tabindex: '-1', style: { position: 'fixed', left: '-10000px', top: '0', width: '1280px', height: '800px', border: '0' } });
+    document.body.append(frame);
+    try {
+      const started = await Promise.race([runtime.testFrame(row.engine, frame), new Promise((_, no) => setTimeout(() => no(new Error('the engine did not start in 20 s')), 20000))]);
+      const t0 = performance.now(); // the engine is ready: from here on it is the page alone
+      const loaded = await new Promise((resolve) => {
+        const timer = setTimeout(() => resolve(false), 40000);
+        frame.addEventListener('load', () => { clearTimeout(timer); resolve(true); }, { once: true });
+        started.go(url);
+      });
+      row.result = loaded ? `${((performance.now() - t0) / 1000).toFixed(1)} s` : 'did not finish in 40 s';
+      try { row.title = frame.contentDocument?.title || ''; } catch { /* another origin */ }
+    } catch (err) {
+      row.result = `failed: ${err.message}`;
+    } finally {
+      frame.remove();
+      frame = null;
+    }
+  }
+  async function run() {
+    const target = resolveInput(input.value);
+    if (target.type !== 'url' || torOn()) return;
+    rows = ENGINES.map((engine) => ({ engine, result: (engine === 'rammerhead' && profiles.info?.rammerhead?.enabled === false) || (engine === 'awprox' && profiles.info?.awprox?.enabled === false) ? 'off on this server' : '' }));
+    for (const r of rows) if (r.result) r.done = true;
+    paint();
+    for (const row of rows) {
+      if (row.done) continue;
+      row.active = true;
+      paint();
+      await measure(row, target.url);
+      if (stopped) return;
+      row.done = true;
+      paint();
+    }
+  }
+  paint();
+  const el = h('div', { class: 'card pb-speed', style: { marginTop: '1rem' } },
+    h('h3', {}, 'Engine speed test'),
+    h('p', { class: 'muted' }, 'Loads one page once in each engine, in this order, and times it until the page finished loading. The first engine can be slower because the site is new to the server, and pages you visited before can come faster from the speed cache.'),
+    body);
+  return { el, refresh: paint, stop() { stopped = true; frame?.remove(); } };
+}
+
 function diagnosticsPage(ctx) {
   const root = h('div', {});
+  const speed = speedTestCard();
   let data = null;
   let busy = false;
   async function load() {
@@ -242,13 +309,15 @@ function diagnosticsPage(ctx) {
         data
           ? h('div', { class: 'card' }, h('table', { class: 'table' }, h('tbody', {}, data.items.map((i) => h('tr', {}, h('td', { style: { width: '2rem' } }, h('span', { class: `dot ${i.ok === true ? 'ok' : i.ok === false ? 'err' : ''}` })), h('td', {}, i.label), h('td', { class: 'muted mono', style: { wordBreak: 'break-all' } }, i.detail))))))
           : h('div', { class: 'skeleton', style: { height: '12rem' } }),
+        speed.el,
         data?.logs.length ? h('div', { class: 'card', style: { marginTop: '1rem' } }, h('h3', { style: { marginBottom: '0.5rem' } }, 'Recent log'), h('pre', { class: 'pb-log' }, data.logs.map((l) => `${new Date(l.t).toLocaleTimeString()}  ${l.message}`).join('\n'))) : null,
       ),
     );
+    speed.refresh(); // Through Tor may have changed
   }
   render();
   load();
-  return { el: root, destroy() {} };
+  return { el: root, destroy() { speed.stop(); } };
 }
 
 // ------------------------------------------------------------------ settings (shared panel)

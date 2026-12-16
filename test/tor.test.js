@@ -176,12 +176,15 @@ test('"Is Tor working?" is asked through Tor, with tor-request', { timeout: 6000
   const fake = await startFakeTor({ targets: { 'check.tor.test': check.address().port } });
   const dead = await startFakeTor(); // a port where Tor no longer answers
   await dead.close();
+  const flakyTor = await startFakeTor({ targets: { 'check.tor.test': check.address().port } });
+  flakyTor.drop = 1; // the first check's circuit dies
   const up = await startTestServer({ TOR_SOCKS: `127.0.0.1:${fake.port}`, TOR_CHECK_URL: 'http://check.tor.test/api/ip' });
   const down = await startTestServer({ TOR_SOCKS: `127.0.0.1:${dead.port}`, TOR_CHECK_URL: 'http://check.tor.test/api/ip' });
-  t.after(async () => { await up.stop(); await down.stop(); await fake.close(); check.close(); });
+  const flaky = await startTestServer({ TOR_SOCKS: `127.0.0.1:${flakyTor.port}`, TOR_CHECK_URL: 'http://check.tor.test/api/ip' });
+  t.after(async () => { await up.stop(); await down.stop(); await flaky.stop(); await fake.close(); await flakyTor.close(); check.close(); });
   const checked = async (srv) => {
     let tor = null;
-    for (const until = Date.now() + 5000; Date.now() < until; await new Promise((r) => setTimeout(r, 100))) {
+    for (const until = Date.now() + 20000; Date.now() < until; await new Promise((r) => setTimeout(r, 100))) { // failures are retried first
       tor = (await client(srv.base).get('/api/proxy/info')).json.tor;
       if (tor && tor.ok !== null) break;
     }
@@ -194,6 +197,12 @@ test('"Is Tor working?" is asked through Tor, with tor-request', { timeout: 6000
     assert.equal(tor.path, '/tor/');
     assert.ok(tor.checkedAt > 0);
     assert.ok(fake.requests.some((r) => r.atyp === 3 && r.host === 'check.tor.test'), 'the name went to Tor, not to a lookup here');
+  });
+
+  await t.test('one dropped request is tried again: Tor is not shown as down for every visitor', async () => {
+    const tor = await checked(flaky);
+    assert.equal(tor.ok, true, tor.error);
+    assert.equal(flakyTor.requests.filter((r) => r.host === 'check.tor.test').length, 2);
   });
 
   await t.test('check fails: Tor not reachable', async () => {

@@ -15,6 +15,8 @@ const { startNpmTor } = require('./tor-process');
 
 const OFF = { handles: () => false, handleUpgrade: () => {}, info: () => null, close: () => {} };
 const CHECK_EVERY_MS = 5 * 60_000;
+const CHECK_TRIES = 3;
+const RETRY_MS = 3000; // time for Tor to build a fresh circuit
 
 /**
  * Wisp's own stream setup looks the name up first (which leaks it, and cannot find .onion). For connections whose socket
@@ -124,23 +126,29 @@ async function createTorBackend(config, log) {
   const state = { path, ok: null, checkedAt: 0, error: '' };
   log.info?.(`[tor] Wisp through Tor at ${path} (${npmTor ? 'Tor from npm, ' : ''}SOCKS ${socks.host}:${socks.port})`);
 
-  /** "Is Tor working?": one request to a fixed Tor Project address (config.tor.checkUrl), through Tor. Never throws. */
-  const check = () => new Promise((resolve) => {
+  /** One request to a fixed Tor Project address (config.tor.checkUrl), through Tor: '' when Tor confirmed it, else why not. */
+  const ask = () => new Promise((resolve) => {
     torRequest.setTorAddress(socks.host, socks.port); // the library keeps one address per process
     torRequest.request({ url: config.tor.checkUrl, timeout: 20000 }, (err, res, body) => {
+      if (err) return resolve(err.message || 'the request failed');
+      if (res.statusCode !== 200) return resolve(`the check address answered HTTP ${res.statusCode}`);
       let ok = false;
-      let error = '';
-      if (err) error = err.message;
-      else if (res.statusCode !== 200) error = `the check address answered HTTP ${res.statusCode}`;
-      else {
-        try { ok = JSON.parse(body).IsTor === true; } catch { /* not JSON */ }
-        if (!ok) error = 'the check address did not confirm Tor';
-      }
-      if (!ok && state.ok !== false) log.warn?.(`[tor] Tor is not working: ${error}`);
-      Object.assign(state, { ok, checkedAt: Date.now(), error });
-      resolve();
+      try { ok = JSON.parse(body).IsTor === true; } catch { /* not JSON */ }
+      resolve(ok ? '' : 'the check address did not confirm Tor');
     });
   });
+  /** "Is Tor working?" Never throws. One request on a dying circuit fails now and then, so a failure is asked again first. */
+  const check = async () => {
+    let error = await ask();
+    for (let i = 1; error && i < CHECK_TRIES; i++) {
+      await new Promise((r) => setTimeout(r, RETRY_MS).unref());
+      error = await ask();
+    }
+    const ok = !error;
+    if (!ok && state.ok !== false) log.warn?.(`[tor] Tor is not working: ${error}`);
+    if (ok && state.ok === false) log.info?.('[tor] Tor is working again');
+    Object.assign(state, { ok, checkedAt: Date.now(), error });
+  };
   (npmTor ? npmTor.bootstrapped : Promise.resolve()).then(check); // a just-started Tor needs a moment to reach the network
   const timer = setInterval(check, CHECK_EVERY_MS);
   timer.unref();

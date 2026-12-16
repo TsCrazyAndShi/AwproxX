@@ -6,8 +6,9 @@ import { prefs } from '../core/prefs.js';
 import { BareTransportAdapter } from './bare-adapter.js';
 import { BareMuxTransport } from './baremux-transport.js';
 import { connectRammerhead, pingRammerhead } from './rammerhead.js';
+import { awxEncode, awxDecode, awxAvailable, pingAwx } from './awx.js';
 import { profiles, TOR_ID } from './profiles.js';
-import { engineChoice } from './engine.js';
+import { engineChoice, usableEngine } from './engine.js';
 import { auth } from '../core/auth.js';
 import FallbackTransport from './fallback-transport.js';
 
@@ -30,6 +31,7 @@ const SCRIPTS = {
   scramjet: ['/scramjet/scramjet.js', '/controller/controller.api.js'],
   ultraviolet: ['/uv/uv.bundle.js', '/uv/uv.config.js'],
   rammerhead: [], // rewrites on the server: nothing to load here
+  awprox: [], // AWprox's own engine: the server, its own worker and a script in each page (public/ax/)
 };
 
 const imported = new Map();
@@ -128,18 +130,20 @@ export async function probeBare(url, timeoutMs = 7000) {
 }
 
 class ProxyFrame {
-  constructor(runtime, iframe, controller = runtime.controller) {
+  constructor(runtime, iframe, tor = null) {
     this.runtime = runtime;
     this.iframe = iframe;
     this.generation = runtime.generation;
-    this.engine = runtime.engine;
-    this.sj = this.engine === 'scramjet' ? controller.createFrame(iframe) : null;
+    this.engine = tor ? 'scramjet' : runtime.engine; // a Tor tab runs on Scramjet whatever the main engine is
+    this.sj = this.engine === 'scramjet' ? (tor || runtime.controller).createFrame(iframe) : null;
     this.rh = this.engine === 'rammerhead' ? runtime.rh : null;
+    this.ax = this.engine === 'awprox';
   }
 
   go(url) {
     if (this.engine === 'scramjet') this.sj.go(url);
     else if (this.rh) this.iframe.src = this.rh.encode(url);
+    else if (this.ax) this.iframe.src = awxEncode(url);
     else {
       const cfg = self.__uv$config;
       this.iframe.src = cfg.prefix + cfg.encodeUrl(url);
@@ -155,6 +159,7 @@ class ProxyFrame {
     try {
       const loc = new URL(href, this.iframe.contentWindow?.location.href || location.href);
       if (this.rh) return this.rh.decode(loc.href);
+      if (this.ax) return awxDecode(loc.href);
       if (this.engine === 'scramjet') {
         const prefix = this.sj.prefix;
         if (!loc.pathname.startsWith(prefix)) return null;
@@ -199,6 +204,7 @@ class ProxyFrame {
   /** Build the proxied (same-origin, service-worker routed) URL for a real address. */
   proxify(realUrl) {
     if (this.rh) return this.rh.encode(realUrl);
+    if (this.ax) return awxEncode(realUrl);
     if (this.engine === 'scramjet') return this.sj.prefix + encodeURIComponent(realUrl);
     const cfg = self.__uv$config;
     return cfg.prefix + cfg.encodeUrl(realUrl);
@@ -265,6 +271,15 @@ class ProxyRuntime extends Emitter {
     return navigator.serviceWorker.controller || sw;
   }
 
+  /** The AWprox engine's own service worker (scope /ax/), once this server is known to run the engine. */
+  async startAwx() {
+    if (!('serviceWorker' in navigator)) throw new Error('This browser does not support service workers, which the AWprox engine needs.');
+    if (!window.isSecureContext) throw new Error('The proxy needs a secure page (https:// or http://localhost). Open AWprox over https.');
+    await awxAvailable();
+    if (!this.awxRegistration) this.awxRegistration = await navigator.serviceWorker.register('/ax/sw.js', { scope: '/ax/', updateViaCache: 'none' });
+    return waitActive(this.awxRegistration);
+  }
+
   async loadEngine(engine) {
     if (engine === 'rammerhead') return;
     await Promise.all(SCRIPTS[engine].map(loadScript)); // appended together: downloaded in parallel, run in order
@@ -274,7 +289,7 @@ class ProxyRuntime extends Emitter {
 
   /** Code the transport for this profile needs. Started early so it downloads while the service worker registers. */
   prefetchTransport(engine, p) {
-    if (engine === 'rammerhead') return Promise.resolve();
+    if (engine === 'rammerhead' || engine === 'awprox') return Promise.resolve();
     const mux = engine !== 'scramjet' || p.mux;
     const mods = engine === 'scramjet' && !mux
       ? [p.kind === 'bare' ? '/baremod/index.mjs' : p.transport === 'libcurl' ? '/libcurl/index.mjs' : '/epoxy/index.mjs']
@@ -373,12 +388,14 @@ class ProxyRuntime extends Emitter {
   // ------------------------------------------------------------- lifecycle
   /** Start (or switch) the runtime. Resolves when a real transport is initialised, rejects otherwise. */
   start({ engine, profile }) {
+    const use = usableEngine(engine, profile); // every caller, a game's own engine included, gets the same swap
     if (this._starting) {
-      if (this._startingFor === `${engine}|${profile?.id}`) return this._starting; // the same start is already on its way
+      if (this._startingFor === `${use}|${profile?.id}`) return this._starting; // the same start is already on its way
       return this._starting.then(() => this.start({ engine, profile }), () => this.start({ engine, profile }));
     }
-    this._startingFor = `${engine}|${profile?.id}`;
-    this._starting = this._start({ engine, profile }).finally(() => { this._starting = null; this._startingFor = ''; });
+    this.wanted = engine; // what was asked for: once Tor is off again, `follow` goes back to it
+    this._startingFor = `${use}|${profile?.id}`;
+    this._starting = this._start({ engine: use, profile }).finally(() => { this._starting = null; this._startingFor = ''; });
     return this._starting;
   }
 
@@ -400,25 +417,28 @@ class ProxyRuntime extends Emitter {
     clearInterval(this._latencyTimer);
     const p = this.effectiveProfile(profile);
     const rh = engine === 'rammerhead'; // runs on this AWprox server whatever the server profile says
+    const ax = engine === 'awprox'; // so does the AWprox engine
     if (profile.tor) {
       this.profile = profile; // from here on even a reconnect means Tor
       await this.dropDirect(p);
     }
-    const refused = profile.tor && (rh ? 'Tor works with Scramjet and Ultraviolet.' : profile.available ? '' : profile.unavailableReason);
-    if (refused || (!p.url && !rh)) {
+    const refused = profile.tor && !profile.available && profile.unavailableReason;
+    if (refused || (!p.url && !rh && !ax)) {
       this._set('error', refused || profile.unavailableReason || 'No server address is configured.');
       throw new Error(this.error);
     }
     const engineChanged = this.engine !== engine;
     this.syncAssetCache(); // the worker's switches may have changed in another page (Settings in the OS)
     this._set('starting');
-    this.log(rh ? 'Starting rammerhead on this server' : `Starting ${engine} via ${p.transport} (${p.url})`);
+    this.log(rh ? 'Starting rammerhead on this server' : ax ? 'Starting the AWprox engine on this server' : `Starting ${engine} via ${p.transport} (${p.url})`);
     try {
       // Rammerhead needs no service worker, so it also works where service workers are unavailable.
-      const [sw] = rh ? [null] : await Promise.all([this.ensureServiceWorker(), this.loadEngine(engine), this.prefetchTransport(engine, p)]);
+      const [sw] = rh ? [null] : ax ? [await withTimeout(this.startAwx(), 15000, 'Starting the AWprox engine')] : await Promise.all([this.ensureServiceWorker(), this.loadEngine(engine), this.prefetchTransport(engine, p)]);
 
       if (rh) {
         this.rh = await withTimeout(connectRammerhead(), 15000, 'Starting Rammerhead');
+      } else if (ax) {
+        // nothing more: the worker is running and the server answered
       } else if (engine === 'scramjet') {
         const transport = await this.createScramjetTransport(p);
         await withTimeout(transport.init(), 15000, 'Connecting to the server');
@@ -480,10 +500,10 @@ class ProxyRuntime extends Emitter {
    * Throws, and nothing loads, when Tor cannot be used.
    */
   async createTorFrame(iframe) {
-    if (this.engine !== 'scramjet') throw new Error('Tor tabs work with the Scramjet engine.');
     const t = profiles.tor();
     if (!t.available) throw new Error(t.unavailableReason);
     this._tor ||= (async () => {
+      await this.loadEngine('scramjet'); // already loaded when it is the main engine
       const transport = await this.createScramjetTransport({ ...t, mux: false });
       await withTimeout(transport.init(), 15000, 'Connecting to Tor');
       const controller = new self.$scramjetController.Controller({ serviceworker: await this.ensureServiceWorker(), transport });
@@ -491,6 +511,35 @@ class ProxyRuntime extends Emitter {
       return controller;
     })().catch((err) => { this._tor = null; throw err; });
     return new ProxyFrame(this, iframe, await this._tor);
+  }
+
+  /**
+   * A frame on `engine` whatever engine this window runs, through the chosen server, for the engine speed test
+   * (Diagnostics). Resolves once the engine is ready, so the time a page takes can be measured on its own.
+   */
+  async testFrame(engine, iframe) {
+    const profile = profiles.active();
+    if (profile?.tor) throw new Error('Turn off Through Tor first: Rammerhead and AWprox would load the page outside Tor.');
+    if (engine === 'rammerhead') { const rh = await connectRammerhead(); return { go: (url) => { iframe.src = rh.encode(url); } }; }
+    if (engine === 'awprox') { await this.startAwx(); return { go: (url) => { iframe.src = awxEncode(url); } }; }
+    const p = this.effectiveProfile(profile);
+    await Promise.all([this.ensureServiceWorker(), this.loadEngine(engine)]);
+    if (engine === 'ultraviolet') {
+      await withTimeout(this.setUvTransport(p), 15000, 'Connecting to the server');
+      const cfg = self.__uv$config;
+      return { go: (url) => { iframe.src = cfg.prefix + cfg.encodeUrl(url); } };
+    }
+    const key = `${p.id}|${p.url}|${p.transport}`; // a server change means a new connection for the next test
+    if (this._testSjKey !== key) { this._testSj = null; this._testSjKey = key; }
+    const controller = this.engine === 'scramjet' && this.controller ? this.controller : await (this._testSj ||= (async () => {
+      const transport = await this.createScramjetTransport(p);
+      await withTimeout(transport.init(), 15000, 'Connecting to the server');
+      const c = new self.$scramjetController.Controller({ serviceworker: await this.ensureServiceWorker(), transport });
+      await withTimeout(c.wait(), 15000, 'Starting Scramjet');
+      return c;
+    })().catch((err) => { this._testSj = null; throw err; }));
+    const frame = controller.createFrame(iframe);
+    return { go: (url) => frame.go(url) };
   }
 
   // ------------------------------------------------------------- latency + auto reconnect
@@ -510,7 +559,7 @@ class ProxyRuntime extends Emitter {
     const p = this.profile && this.effectiveProfile(this.profile);
     if (!p) return null;
     try {
-      const r = this.engine === 'rammerhead' ? await pingRammerhead() : p.kind === 'bare' ? await probeBare(p.url, 6000) : await probeWisp(p.url, 6000);
+      const r = this.engine === 'rammerhead' ? await pingRammerhead() : this.engine === 'awprox' ? await pingAwx() : p.kind === 'bare' ? await probeBare(p.url, 6000) : await probeWisp(p.url, 6000);
       this.latencyMs = r.ms;
       this._failures = 0;
       if (this.status === 'degraded') this._set('ready');
@@ -630,6 +679,7 @@ class ProxyRuntime extends Emitter {
       ? ['/scramjet/scramjet.js', '/controller/controller.api.js', '/scramjet/scramjet.wasm', '/epoxy/index.mjs']
       : engine === 'rammerhead'
         ? ['/hammerhead.js', '/rammerhead.js', '/transport-worker.js'] // what every Rammerhead page loads first
+        : engine === 'awprox' ? ['/ax/rt.js', '/ax/sw.js']
         : ['/uv/uv.bundle.js', '/uv/uv.config.js', '/baremux/index.mjs', '/baremux/worker.js', '/epoxy-legacy/index.mjs'];
     const run = () => urls.forEach((u) => fetch(u, { priority: 'low' }).catch(() => {}));
     if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 4000 });
@@ -665,6 +715,8 @@ class ProxyRuntime extends Emitter {
   /** A game screen is open: ad blocking pauses until `ms` from now (renewed while the screen stays open). */
   async pauseBlocking(ms = 25000) {
     try {
+      // Rammerhead blocks on the server, so it learns of the pause from a cookie that runs out by itself (server/rammerhead.js).
+      try { document.cookie = `awx_rh_pause=1; path=/; max-age=${Math.ceil(ms / 1000)}; SameSite=Lax`; } catch { /* cookies blocked */ }
       await (await caches.open(ASSET_CONTROL)).put('/__awx_block/pause', new Response(String(Date.now() + ms)));
       tellWorker('awx:block-flags');
     } catch { /* storage unavailable */ }
@@ -672,6 +724,7 @@ class ProxyRuntime extends Emitter {
 
   async resumeBlocking() {
     try {
+      try { document.cookie = 'awx_rh_pause=; path=/; max-age=0; SameSite=Lax'; } catch { /* cookies blocked */ }
       await (await caches.open(ASSET_CONTROL)).delete('/__awx_block/pause');
       tellWorker('awx:block-flags');
     } catch { /* storage unavailable */ }
@@ -709,6 +762,9 @@ class ProxyRuntime extends Emitter {
       });
     }
     try { this.controller?.cookieJar?.clear?.(); } catch { /* ignore */ }
+    // AWprox's engine keeps sites' cookies in this browser under engine paths, some HttpOnly: a new generation leaves them all
+    // behind at once (public/ax/cookies.js).
+    try { document.cookie = `awx_axg=${Date.now().toString(36)}; path=/; max-age=31536000; SameSite=Lax`; } catch { /* cookies blocked */ }
   }
 }
 
@@ -716,6 +772,6 @@ export const runtime = new ProxyRuntime();
 
 // Every page with a running proxy (browser windows, game screens) follows the chosen server, also when another window
 // changed it (prefs fire on storage events), and re-checks Tor when the sign-in changes.
-const follow = () => { if (runtime.status !== 'idle') runtime.start({ engine: runtime.engine || engineChoice(), profile: profiles.active() }).catch(() => {}); };
+const follow = () => { if (runtime.status !== 'idle') runtime.start({ engine: runtime.wanted || engineChoice(), profile: profiles.active() }).catch(() => {}); };
 prefs.on('change:proxy.profile', follow);
 auth.on('change', () => { if (profiles.activeId() === TOR_ID) follow(); });

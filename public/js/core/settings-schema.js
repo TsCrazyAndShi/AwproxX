@@ -92,9 +92,9 @@ export const SETTINGS = [
   c('dock.pinned', 'dock', 'Pinned apps', 'Choose which apps live in the taskbar and their order.', 'dock-pinned', DEFAULT_PINNED),
 
   // ---- browser
-  s('browser.engine', 'browser', 'Proxy engine', 'Scramjet is newer and faster. Ultraviolet is the older, widely compatible engine. Rammerhead rewrites pages on the AWprox server instead of in your browser: it keeps logins well and works without a service worker, but every page goes through this server.', 'scramjet', [
-    { value: 'scramjet', label: 'Scramjet' }, { value: 'ultraviolet', label: 'Ultraviolet' }, { value: 'rammerhead', label: 'Rammerhead' },
-  ], { keywords: 'scramjet ultraviolet uv rammerhead rh hammerhead engine rewriting' }),
+  s('browser.engine', 'browser', 'Proxy engine', 'Rammerhead (the default) rewrites pages on the AWprox server: it keeps logins well and works without a service worker. Scramjet and Ultraviolet rewrite pages in your browser. AWprox is this site\'s own engine: it does not rewrite page scripts, so pages start quickly, but sites that read their own address (many single-page apps) can show the wrong page there.', 'rammerhead', [
+    { value: 'rammerhead', label: 'Rammerhead' }, { value: 'scramjet', label: 'Scramjet' }, { value: 'ultraviolet', label: 'Ultraviolet' }, { value: 'awprox', label: 'AWprox (made here)' },
+  ], { keywords: 'scramjet ultraviolet uv rammerhead rh hammerhead awprox own engine rewriting' }),
   s('browser.searchEngine', 'browser', 'Search engine', 'Used when you type words instead of a web address.', 'duckduckgo', SEARCH_ENGINES.map((e) => ({ value: e.id, label: e.label }))),
   x('browser.customSearch', 'browser', 'Custom search URL', 'Use %s where the search words go, for example https://example.com/?q=%s', '', { placeholder: 'https://example.com/search?q=%s' }),
   x('browser.homepage', 'browser', 'Home page', 'Leave empty for the AWprox start page.', '', { placeholder: 'https://example.com' }),
@@ -145,7 +145,7 @@ export const SETTINGS = [
   a('proxy.diagnostics', 'proxy', 'Run diagnostics', 'Checks the service worker, transport and server.', 'proxy-diagnostics'),
 
   // ---- games
-  s('games.proxyEngine', 'games', 'Proxy engine for games', 'Which engine opens now.gg games. Scramjet handles now.gg best; in testing, Ultraviolet stopped responding after Play.', 'scramjet', [{ value: 'scramjet', label: 'Scramjet (recommended)' }, { value: 'ultraviolet', label: 'Ultraviolet' }], { keywords: 'now.gg android cloud games engine' }),
+  s('games.proxyEngine', 'games', 'Proxy engine for games', 'Which engine opens now.gg games. In testing, now.gg games streamed through Rammerhead and Scramjet; Ultraviolet stopped responding after Play.', 'rammerhead', [{ value: 'rammerhead', label: 'Rammerhead (recommended)' }, { value: 'scramjet', label: 'Scramjet' }, { value: 'ultraviolet', label: 'Ultraviolet' }], { keywords: 'now.gg android cloud games engine' }),
 
 
   // ---- account

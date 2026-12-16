@@ -25,9 +25,9 @@ async function sessionCookie(base, name) {
   return { name: cookieName, value, url: base };
 }
 
-/** Waits until the server's own "is Tor working?" check has answered. */
+/** Waits until the server's own "is Tor working?" check has answered (a failure is retried first, about 6 s). */
 async function torChecked(base) {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 200; i++) {
     const tor = (await client(base).get('/api/proxy/info')).json.tor;
     if (!tor || tor.ok !== null) return tor;
     await new Promise((r) => setTimeout(r, 100));
@@ -59,7 +59,8 @@ test('"Through Tor" in the AWprox browser', { skip: chrome ? false : 'no Chrome 
     await page.setViewport({ width: 1200, height: 800 });
     page.on('pageerror', (e) => problems.push(e.message));
     if (cookie) await page.setCookie(cookie);
-    if (prefs) await page.evaluateOnNewDocument((p) => localStorage.setItem('awx.prefs.v1', JSON.stringify(p)), prefs);
+    // Once, in the top page: run again in every frame or reload, it would undo a choice made later in the test.
+    if (prefs) await page.evaluateOnNewDocument((p) => { if (window.top === window && !sessionStorage.getItem('awx.test.prefs')) { sessionStorage.setItem('awx.test.prefs', '1'); localStorage.setItem('awx.prefs.v1', JSON.stringify(p)); } }, prefs);
     await gotoApp(page, base, path);
     await page.waitForSelector('.pb-tab', { timeout: 20000 });
     return page;
@@ -128,6 +129,17 @@ test('"Through Tor" in the AWprox browser', { skip: chrome ? false : 'no Chrome 
     assert.equal(hits, before);
   });
 
+  await t.test('engine speed test: with Tor on it does not run, so nothing loads outside Tor', async () => {
+    const page = await open(ctx, srv.base, fan); // this window's saved choice is Tor (first subtest)
+    await readyOn(page, true);
+    await page.evaluate(() => window.__awproxBrowser.navigate('awprox://diagnostics'));
+    await page.waitForSelector('.pb-speed button', { timeout: 10000 });
+    assert.equal(await page.$eval('.pb-speed button', (b) => b.disabled), true);
+    assert.match(await page.$eval('.pb-speed', (e) => e.innerText), /Through Tor/);
+    const refused = await page.evaluate(async () => (await import('/js/proxy/runtime.js')).runtime.testFrame('awprox', document.createElement('iframe')).then(() => 'ran', (e) => e.message));
+    assert.match(refused, /Through Tor/);
+  });
+
   await t.test('guest: the switch is off limits and says why', async () => {
     const page = await open(await browser.createBrowserContext(), srv.base, await sessionCookie(srv.base));
     await openPanel(page);
@@ -135,12 +147,21 @@ test('"Through Tor" in the AWprox browser', { skip: chrome ? false : 'no Chrome 
     await panelSays(page, 'Sign in to use Tor.');
   });
 
-  await t.test('Rammerhead: Tor is refused with that engine, and nothing is opened', async () => {
-    const page = await open(await browser.createBrowserContext(), srv.base, await sessionCookie(srv.base, 'torfan4'), { path: '/awprox?engine=rammerhead', prefs: { 'proxy.profile': 'tor' } });
-    const before = hits;
+  await t.test('Rammerhead (the default) with Tor chosen: Scramjet carries Tor instead, and .onion sites open', async () => {
+    // A server that runs Rammerhead, so the switch to Scramjet comes from Tor, not from Rammerhead being off.
+    const rh = await startTestServer({ ...env, TOR_SOCKS: `127.0.0.1:${fake.port}`, RAMMERHEAD_ENABLED: 'true' });
+    t.after(() => rh.stop());
+    await rh.app.ctx.rammerhead.ready;
+    assert.equal((await torChecked(rh.base)).ok, true);
+    const page = await open(await browser.createBrowserContext(), rh.base, await sessionCookie(rh.base, 'torfan4'), { path: '/awprox?engine=rammerhead', prefs: { 'proxy.profile': 'tor' } });
+    await readyOn(page, true);
+    assert.equal((await state(page)).engine, 'scramjet');
     await visit(page, ONION);
-    await panelSays(page, 'Tor works with Scramjet and Ultraviolet.');
-    assert.equal(hits, before);
+    await shows(page, 'hello from onion');
+    // Tor off again (as from another window): the engine that was asked for comes back.
+    await page.evaluate(async () => { const [{ prefs }, { BUILTIN_ID }] = await Promise.all([import('/js/core/prefs.js'), import('/js/proxy/profiles.js')]); prefs.set('proxy.profile', BUILTIN_ID); });
+    await until(page, async () => { const { runtime } = await import('/js/proxy/runtime.js'); return runtime.status === 'ready' && !runtime.profile?.tor; });
+    assert.deepEqual(await state(page), { status: 'ready', tor: false, engine: 'rammerhead' });
   });
 
   assert.deepEqual(problems, []);
@@ -164,12 +185,12 @@ test('Tor tabs: one tab goes through Tor while the others stay direct (Scramjet)
   assert.equal((await torChecked(srv.base)).ok, true);
   assert.equal((await torChecked(down.base)).ok, false);
   const problems = [];
-  const open = async (base, name) => {
+  const open = async (base, name, path = '/awprox') => {
     const page = await (await browser.createBrowserContext()).newPage();
     await page.setViewport({ width: 1200, height: 800 });
     page.on('pageerror', (e) => problems.push(e.message));
     await page.setCookie(await sessionCookie(base, name));
-    await gotoApp(page, base, '/awprox');
+    await gotoApp(page, base, path);
     await page.waitForFunction(async () => (await import('/js/proxy/runtime.js')).runtime.status === 'ready', { timeout: 30000, polling: 100 });
     return page;
   };
@@ -205,6 +226,18 @@ test('Tor tabs: one tab goes through Tor while the others stay direct (Scramjet)
     await page.reload({ waitUntil: 'networkidle2' });
     await page.waitForSelector('.pb-tab', { timeout: 20000 });
     assert.equal(await torTabs(page), 0);
+  });
+
+  await t.test('a Tor tab works whatever the main engine is (AWprox here)', async () => {
+    const p3 = await open(srv.base, 'tabber3', '/awprox?engine=awprox');
+    assert.equal(await p3.evaluate(async () => (await import('/js/proxy/runtime.js')).runtime.engine), 'awprox');
+    const before = fake.requests.length;
+    await p3.click('.pb-toolbar [aria-label="Menu"]');
+    await pick(p3, 'New Tor tab');
+    await p3.waitForSelector('.pb-tab.tor.active');
+    await visit(p3, ONION);
+    await shows(p3, 'hello from onion');
+    assert.ok(fake.requests.slice(before).some((r) => r.host === 'hidden.onion'), 'it went through Tor');
   });
 
   await t.test('fails closed: when Tor is down, a Tor tab says so and opens nothing', async () => {

@@ -1,4 +1,4 @@
-/* The game screen: a now.gg game opened through the AWprox proxy (Scramjet or Ultraviolet) inside the hub, with a
+/* The game screen: a now.gg game opened through the AWprox proxy (Rammerhead unless Settings say otherwise) inside the hub, with a
  * toolbar, reload and fullscreen. Status is only what really happened: "Streaming" appears once now.gg's video is
  * actually playing inside the page, never before. */
 import { h, mount } from '../core/dom.js';
@@ -7,10 +7,11 @@ import { prefs } from '../core/prefs.js';
 import { panicKeyHandler } from '../core/panic.js';
 import { runtime, FRAME_ALLOW, FRAME_SANDBOX } from '../proxy/runtime.js';
 import { profiles } from '../proxy/profiles.js';
+import { ENGINES, usableEngine } from '../proxy/engine.js';
 import { gameArt } from './art.js';
 import { go } from '../core/views.js';
 
-export const gameEngine = () => (prefs.get('games.proxyEngine') === 'ultraviolet' ? 'ultraviolet' : 'scramjet');
+export const gameEngine = () => { const e = prefs.get('games.proxyEngine'); return usableEngine(ENGINES.includes(e) ? e : 'rammerhead'); };
 
 let preparing = null;
 /** Gets the proxy connected for games without showing anything. Safe to call many times (hover, opening a game). */

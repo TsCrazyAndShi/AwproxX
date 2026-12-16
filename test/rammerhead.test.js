@@ -62,7 +62,7 @@ test('Rammerhead on the server', { timeout: 120000 }, async (t) => {
     assert.match(id, /^[a-z0-9]{32}$/);
     assert.equal(await (await as('198.51.100.1', `/sessionexists?id=${id}`)).text(), 'exists');
     assert.equal(dict.length, 64, 'addresses are shuffled per session');
-    assert.deepEqual((await (await fetch(srv.base + '/api/proxy/info')).json()).rammerhead, { available: true });
+    assert.deepEqual((await (await fetch(srv.base + '/api/proxy/info')).json()).rammerhead, { available: true, enabled: true });
   });
 
   await t.test('a page loads through it, and the website never sees the AWprox sign-in cookie or the visitor address', async () => {
@@ -116,6 +116,9 @@ test('Rammerhead blocks ads and trackers unless the visitor turned it off', { ti
   const off = await fetch(srv.base + ad, { headers: { cookie: 'awx_rh_ads=0' } });
   assert.notEqual(off.status, 204, 'with the switch off the request goes on to the proxy (which refuses it here)');
   assert.equal(off.headers.get('x-awx-blocked'), null);
+  // An open game screen pauses blocking (runtime.pauseBlocking), so a game's own ads can play.
+  const paused = await fetch(srv.base + ad, { headers: { cookie: 'awx_rh_ads=1; awx_rh_pause=1' } });
+  assert.notEqual(paused.status, 204, 'paused while a game is open');
 });
 
 test('Rammerhead refuses this machine and private networks by default, and can be turned off', { timeout: 120000 }, async (t) => {
@@ -134,6 +137,8 @@ test('Rammerhead refuses this machine and private networks by default, and can b
   }
   const info = (await (await fetch(off.base + '/api/proxy/info')).json()).rammerhead;
   assert.equal(info.available, false);
+  assert.equal(info.enabled, false, 'turned off for good: the browser uses Scramjet instead');
+  assert.equal((await (await fetch(srv.base + '/api/proxy/info')).json()).rammerhead.enabled, true);
   assert.match(info.reason, /RAMMERHEAD_ENABLED=false/);
   assert.equal((await fetch(off.base + '/newsession')).status, 404, 'no Rammerhead addresses when it is off');
 });

@@ -1,0 +1,19 @@
+Sound effects for the Soundboard app (public/js/os/apps/soundboard.js). Every one is from Freesound (https://freesound.org)
+and was released under Creative Commons 0 (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/): no rights reserved.
+Saved as Freesound's MP3 previews. Thank you to the people who recorded them.
+
+applause.mp3  Applause: "applause006.mp3" by tec_studio, https://freesound.org/people/tec_studio/sounds/361557/
+drumroll.mp3  Drum roll: "Christmas Drum Roll.wav" by Teaganbear, https://freesound.org/people/Teaganbear/sounds/672596/
+rimshot.mp3  Ba dum tss: "Rimshot then maraca. Ping" by mariannadeoliveira, https://freesound.org/people/mariannadeoliveira/sounds/738829/
+airhorn.mp3  Air horn: "Industrial Air Horn" by mcpable, https://freesound.org/people/mcpable/sounds/131930/
+boing.mp3  Boing: "boing2.wav" by TinTinOko, https://freesound.org/people/TinTinOko/sounds/277290/
+trombone.mp3  Sad trombone: "wah wah sad trombone.wav" by kirbydx, https://freesound.org/people/kirbydx/sounds/175409/
+crickets.mp3  Crickets: "cricket chirping (slow)" by _sinny_, https://freesound.org/people/_sinny_/sounds/822935/
+correct.mp3  Correct: "Correct Answer Ding" by Qvantor, https://freesound.org/people/Qvantor/sounds/878603/
+wrong.mp3  Wrong: "Wrong Answer" by -Andreas, https://freesound.org/people/-Andreas/sounds/648462/
+kaching.mp3  Ka-ching: "Cash Register (imitation with toaster and bells)" by modusmogulus, https://freesound.org/people/modusmogulus/sounds/794903/
+whoosh.mp3  Whoosh: "Whoosh Sci-Fi Resonant" by Qvantor, https://freesound.org/people/Qvantor/sounds/877982/
+scratch.mp3  Record scratch: "Scratch 3x C.wav" by LiftPizzas, https://freesound.org/people/LiftPizzas/sounds/610672/
+laugh.mp3  Laughter: "Crowd awkward laughter.wav" by deleted_user_2104797, https://freesound.org/people/deleted_user_2104797/sounds/346682/
+tada.mp3  Ta-da: "Ta-Da Fanfare" by Qvantor, https://freesound.org/people/Qvantor/sounds/878609/
+explosion.mp3  Explosion: "explosion.wav" by IdkMrGarcia, https://freesound.org/people/IdkMrGarcia/sounds/446625/

@@ -15,7 +15,12 @@ test('address guard: private, loopback and reserved addresses are refused unless
   assert.match(strict.refusal('www.example.org', 443), /blocked/);
   assert.equal(strict.refusal('example.com', 443), '');
   assert.equal(strict.refusal('8.8.8.8', 443), '');
+  // Local names, refused by name too: through Tor nothing is looked up here (Tor itself refuses them, with a warning).
+  for (const name of ['localhost', 'LOCALHOST.', 'app.localhost', 'local', 'printer.local']) assert.match(strict.refusal(name, 80), /private or local/, name);
+  for (const name of ['mylocalhost.com', 'localhost.example.com', 'nonlocal']) assert.equal(strict.refusal(name, 80), '', name);
   const open = createGuard({ allowLoopback: true, allowPrivate: true });
+  assert.equal(open.refusal('localhost', 80), '');
+  assert.equal(open.refusal('printer.local', 80), '');
   assert.equal(open.refusal('127.0.0.1', 80), '');
   assert.equal(open.refusal('10.0.0.1', 80), '');
   assert.match(open.refusal('224.0.0.1', 80), /private or local/, 'reserved ranges stay closed');

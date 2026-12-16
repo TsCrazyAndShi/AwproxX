@@ -90,7 +90,8 @@ test('the entry phrase runs AWprox OS in the same page as XDS Global', { skip: c
     await page.evaluate((u) => window.__os.desktop.launch('browser', { url: u }), `http://127.0.0.1:${site.address().port}/`);
     let text = '';
     for (let i = 0; i < 150 && !text.includes('hello from the target'); i++) {
-      for (const f of page.frames()) if (/\/ax\//.test(f.url())) text = await f.evaluate(() => document.body?.innerText || '').catch(() => text);
+      // A proxied page names its site (public/ax/rt.js); inside a frame its address shows the site's own path, not /ax/.
+      for (const f of page.frames()) text = await f.evaluate((t) => (typeof window.__awxEngine === 'string' ? document.body?.innerText || '' : t), text).catch(() => text);
       if (!text.includes('hello from the target')) await sleep(200);
     }
     assert.match(text, /hello from the target site/);

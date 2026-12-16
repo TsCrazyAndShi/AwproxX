@@ -14,6 +14,7 @@
     "test": "node --test --test-concurrency=3 \"test/*.test.js\"",
     "build:catalog": "node scripts/build-catalog.js",
     "build:site-icons": "node scripts/build-site-icons.js",
+    "build:movies": "node scripts/build-movies.js",
     "entry-phrase": "node scripts/set-entry-phrase.js",
     "init-env": "node scripts/init-env.js",
     "set-role": "node scripts/set-role.js"

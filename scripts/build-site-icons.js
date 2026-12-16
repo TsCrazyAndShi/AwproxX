@@ -1,7 +1,8 @@
 'use strict';
 /**
  * Keeps a small copy of each built-in shortcut site's icon in public/img/sites/<id>.webp (the sites are listed in
- * public/js/proxy/shortcut-sites.js). Run once, and again after changing that list: npm run build:site-icons
+ * public/js/proxy/shortcut-sites.js, with the Movies app's sites). Run once, and again after changing a list: npm run build:site-icons
+ * (or only some: npm run build:site-icons -- tubi plex)
  * The browser then shows them at once and never contacts a site for its icon (the same idea as the game covers,
  * scripts/build-catalog.js). The icons belong to their sites and are only used to link to them. Needs Chrome or Edge.
  */
@@ -46,13 +47,14 @@ async function candidates(site) {
 
 (async () => {
   if (!CHROME) throw new Error('Chrome or Edge is needed to resize the icons (set CHROME_PATH).');
-  const { DEFAULT_SHORTCUTS } = await import(pathToFileURL(path.join(__dirname, '..', 'public', 'js', 'proxy', 'shortcut-sites.js')).href);
+  const { DEFAULT_SHORTCUTS, MOVIE_SITES } = await import(pathToFileURL(path.join(__dirname, '..', 'public', 'js', 'proxy', 'shortcut-sites.js')).href);
   const puppeteer = require('puppeteer-core');
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
   const page = await browser.newPage();
   fs.mkdirSync(OUT, { recursive: true });
   let missing = 0;
-  for (const site of DEFAULT_SHORTCUTS) {
+  const only = process.argv.slice(2); // ids to make, or all
+  for (const site of [...DEFAULT_SHORTCUTS, ...MOVIE_SITES].filter((s) => !s.icon && (!only.length || only.includes(s.id)))) {
     const list = await candidates(site);
     let done = '';
     for (const min of [48, 16]) { // a sharp icon if there is one, else whatever there is

@@ -1,7 +1,7 @@
 App icons in this folder are Fluent Emoji 3D images (https://github.com/microsoft/fluentui-emoji),
 resized to 128 px WebP. browser = Globe with meridians, files = File folder, store = Video game, ai = Sparkles,
 updates = Bell, messenger = Speech balloon, terminal = Desktop computer, taskmgr = Bar chart, notes = Memo,
-calculator = Abacus, settings = Gear, about = Information, staff = Shield, abuse = High voltage,
+calculator = Abacus, settings = Gear, about = Information, movies = Clapper board, soundboard = Speaker high volume, staff = Shield, abuse = High voltage,
 file = Page facing up, picture = Framed picture.
 
 MIT License

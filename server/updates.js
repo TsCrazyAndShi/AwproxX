@@ -18,7 +18,7 @@ const SEED = [
   { at: day('2026-11-22'), kind: 'feature', version: '1.4', title: 'AWprox AI', body: 'Chat with the free AI models on OpenRouter at /ai or from the AI app in the OS. The server holds the key and only free models can be used. Messages do not go through the proxy.' },
   { at: day('2026-11-22'), kind: 'improvement', title: 'Entry phrase opens the OS', body: 'Typing the phrase into the first-name box on XDS Global now opens the desktop at /os.' },
   { at: day('2026-11-21'), kind: 'feature', version: '1.3', title: 'AWprox home', body: 'A new /home page explains what a proxy is, how AWprox works, its limits and privacy, with buttons to the proxy, the OS and Cloud Gaming.' },
-  { at: day('2026-11-21'), kind: 'improvement', title: 'Cloud Gaming uses GeForce NOW and your own sites', body: 'The hub now opens GeForce NOW and game sites you add, through Scramjet or Ultraviolet. You can pick the engine in Settings. Whether a given site works through a proxy is not guaranteed.' },
+  { at: day('2026-11-21'), kind: 'improvement', title: 'Cloud Gaming uses GeForce NOW and your own sites', body: 'The hub now opens GeForce NOW and game sites you add, through the proxy. Whether a given site works through a proxy is not guaranteed.' },
   { at: day('2026-11-21'), kind: 'feature', version: '1.2', title: 'A real desktop', body: 'The OS now has desktop icons, a Terminal, a Task Manager and a teal theme built around the AWprox logo.' },
   { at: day('2026-11-20'), kind: 'feature', version: '1.0', title: 'XDS Global', body: 'The landing page is an educational practice site for Pre-K to Grade 12 with reading, math, science and more.' },
 ];

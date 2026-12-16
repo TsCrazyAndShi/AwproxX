@@ -103,6 +103,7 @@ test('Tor in the AWprox engine: /axt/ addresses only go out through Tor', { time
     const asked = fake.requests.length;
     assert.equal((await get(axt(`http://127.0.0.1:${target.address().port}/`))).status, 403);
     assert.equal((await get(axt('http://hidden.onion:25/'))).status, 403); // a mail port
+    for (const name of ['localhost', 'printer.local']) assert.equal((await get(axt(`http://${name}/`))).status, 403, name); // Tor would log a warning
     assert.equal(fake.requests.length, asked);
   });
 

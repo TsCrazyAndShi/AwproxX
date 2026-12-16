@@ -42,6 +42,8 @@ function createGuard({ allowPrivate = false, allowLoopback = false, allowDirectI
     const h = String(host || '').replace(/^\[|\]$/g, '');
     if (ports.has(Number(port))) return `port ${port} is blocked`;
     if (hosts.some((re) => re.test(h))) return `${h} is blocked on this server`;
+    // Local names, refused by name as well: a name sent to Tor is never looked up here (Tor would refuse it with a warning).
+    if ((!allowLoopback && /(^|\.)localhost\.?$/i.test(h)) || (!allowPrivate && /(^|\.)local\.?$/i.test(h))) return `${h} is a private or local address`;
     if (net.isIP(h)) {
       if (!allowDirectIp) return 'connections to bare IP addresses are turned off';
       if (!allowedIp(h)) return `${h} is a private or local address`;

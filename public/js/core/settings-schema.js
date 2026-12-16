@@ -7,6 +7,7 @@ export const CATEGORIES = [
   { id: 'appearance', label: 'Appearance', icon: 'palette', desc: 'Theme, accent colour, text size and effects' },
   { id: 'wallpaper', label: 'Wallpaper', icon: 'wallpaper', desc: 'Desktop background and dimming' },
   { id: 'dock', label: 'Taskbar', icon: 'grid', desc: 'Behaviour and pinned apps' },
+  { id: 'sound', label: 'Sound', icon: 'volume', desc: 'System sounds and volume' },
   { id: 'browser', label: 'Browser', icon: 'globe', desc: 'Search, tabs and history' },
   { id: 'proxy', label: 'Proxy', icon: 'shield', desc: 'Connection, Tor, ad blocking and diagnostics' },
   { id: 'account', label: 'Account', icon: 'user', desc: 'Sign in, profile and sync' },
@@ -79,6 +80,8 @@ export const SETTINGS = [
 
   // ---- wallpaper
   c('wallpaper.id', 'wallpaper', 'Wallpaper', 'Pick a built-in wallpaper or upload your own image.', 'wallpaper', 'ribbons', { keywords: 'background desktop image' }),
+  t('sound.effects', 'sound', 'System sounds', 'Short sounds when AWprox OS starts, windows open and close, notifications arrive, errors happen and the screen unlocks.', true, { keywords: 'audio sound effects beep chime' }),
+  r('sound.volume', 'sound', 'Volume', 'For system sounds and the Soundboard app.', 60, 0, 100, 5, '%', { keywords: 'audio loud quiet' }),
   r('wallpaper.dim', 'wallpaper', 'Dim wallpaper', 'Darkens the wallpaper so windows stand out.', 18, 0, 70, 1, '%'),
   r('wallpaper.blur', 'wallpaper', 'Blur wallpaper', 'Softens the wallpaper behind the desktop.', 0, 0, 24, 1, 'px'),
   t('wallpaper.animated', 'wallpaper', 'Animated wallpaper', 'Slow ambient motion on built-in wallpapers. Respects reduced motion.', true),

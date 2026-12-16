@@ -1,8 +1,8 @@
 /* AWprox engine, inside every proxied page (put first in <head> by server/awx-engine.js). Keeps the page inside the engine:
  * links, forms, window.open, history, frames, workers and WebSockets get engine addresses (/ax/<origin>/..., or /axt/...
  * on a page through Tor, which keeps everything it opens on Tor), document.cookie shows only this site's cookies, and
- * messages from other engine pages report their real origin. The page's own scripts are not rewritten, so location
- * still shows the AWprox address. */
+ * messages from other engine pages report their real origin. The page's own scripts are not rewritten: inside a frame
+ * the page's address shows the site's own path (see "Address" below), but location.host is still AWprox's. */
 (() => {
   if (window.__awxEngine) return;
   window.__awxEngine = true;
@@ -13,6 +13,7 @@
   if (!here) return;
   const root = `/${here[1]}/`; // "/ax/", or "/axt/" through Tor
   const origin = dec(here[2]);
+  window.__awxEngine = origin; // the site, for AWprox's browser and other engine pages: inside a frame the address does not say
   const base = `${root}${here[2]}/`;
   /** An address of this page's own kind (an address of the other kind is moved over to this one). */
   const engine = (u) => u.origin === location.origin && u.pathname.startsWith(root);
@@ -31,10 +32,30 @@
     return /^https?:$/.test(u.protocol) ? `${root}${enc(u.origin)}${u.pathname}${u.search}${u.hash}` : href;
   }
 
-  // History: the address stays under /ax/<origin>/, so reloads, the address bar and the service worker stay right.
-  for (const name of ['pushState', 'replaceState']) {
-    const fn = History.prototype[name];
-    History.prototype[name] = function (state, title, url) { return url == null ? fn.call(this, state, title) : fn.call(this, state, title, to(url)); };
+  // Address: inside a frame (AWprox's browser, games) the page shows the site's own path, /explore and not /ax/<origin>/explore,
+  // because client-side routers (TikTok, Next.js, React Router) pick the view from location.pathname. Chrome keeps cookies and
+  // the service worker on the address the page opened at, so those stay right. A history entry the page leaves gets the
+  // engine address back, so Back from another page loads it through the engine. In its own browser tab a page keeps the
+  // engine address: F5 there reloads the address shown, and only the engine can serve that.
+  // shortcut: an entry left by a history change this script did not hook keeps the site's path, so Back from another page
+  // to it reaches AWprox, not the site. Hook History in new frames (YouTube's trick) if that shows up.
+  const { pushState: push, replaceState: replace } = History.prototype;
+  const mirror = self !== top;
+  /** The address to show for a URL: this site's own path inside a frame, else the engine address. */
+  const shown = (href) => { const u = real(href); return mirror && u.origin === origin ? u.pathname + u.search + u.hash : to(href); };
+  const show = () => replace.call(history, history.state, '', shown(location.href));
+  const restore = () => replace.call(history, history.state, '', to(location.href));
+  History.prototype.pushState = function (state, title, url) {
+    const next = shown(url ?? location.href);
+    if (mirror) restore();
+    try { return push.call(this, state, title, next); } catch (err) { if (mirror) show(); throw err; }
+  };
+  History.prototype.replaceState = function (state, title, url) { return url == null ? replace.call(this, state, title) : replace.call(this, state, title, shown(url)); };
+  if (mirror) {
+    show();
+    addEventListener('pagehide', restore);
+    addEventListener('pageshow', (e) => { if (e.persisted) show(); });
+    addEventListener('popstate', () => { if (engine(location)) show(); }, true); // Back onto an entry left with the engine address
   }
 
   const open = window.open;
@@ -46,7 +67,7 @@
     if (!a || /^\s*(#|javascript:|mailto:|tel:|blob:|data:)/i.test(a.getAttribute('href'))) return;
     a.setAttribute('href', to(a.href));
     let inAwprox = false; // AWprox itself is the parent, so "leave the frame" would mean "leave AWprox"
-    try { inAwprox = !ADDRESS.test(parent.location.pathname); } catch { /* parent on another site */ }
+    try { inAwprox = !parent.__awxEngine; } catch { /* parent on another site */ }
     if (inAwprox && /^_(top|parent)$/i.test(a.target)) a.target = '_self';
   };
   addEventListener('click', link, true);
@@ -64,15 +85,15 @@
     const dest = new URL(e.destination.url);
     if (!/^https?:$/.test(dest.protocol) || engine(dest) || e.formData) return;
     // A history change made with a History function this script did not hook (YouTube takes clean ones from a new frame):
-    // let it happen, then put the address back under the engine with the same state. Loading the engine address instead
-    // reloaded such a page over and over.
+    // let it happen (inside a frame the site's path is the address to show), then, in a tab of its own, put the address back
+    // under the engine with the same state. Loading the engine address instead reloaded such a page over and over.
     if (e.destination.sameDocument) {
-      navigation.addEventListener('currententrychange', () => history.replaceState(history.state, '', location.href), { once: true });
+      if (!mirror) navigation.addEventListener('currententrychange', () => history.replaceState(history.state, '', location.href), { once: true });
       return;
     }
     if (!e.cancelable) return;
     e.preventDefault();
-    if (e.navigationType === 'replace') location.replace(to(dest.href)); else location.assign(to(dest.href));
+    if (e.navigationType === 'push') location.assign(to(dest.href)); else location.replace(to(dest.href)); // Reload too: the address shown is the site's path
   });
 
   // Frames: a src set by a script, by markup or later on.
@@ -126,7 +147,7 @@
     get() {
       const o = from.get.call(this);
       if (o !== location.origin) return o;
-      try { return real(this.source.location.href).origin; } catch { return origin; }
+      try { const w = this.source; return typeof w.__awxEngine === 'string' ? w.__awxEngine : real(w.location.href).origin; } catch { return origin; }
     },
   });
 })();

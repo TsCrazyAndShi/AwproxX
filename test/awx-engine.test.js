@@ -52,6 +52,12 @@ test('awprox engine on the server', { timeout: 60000 }, async (t) => {
     '/page': (req, res) => html(res, page('t', 'hi'), { 'content-security-policy': "script-src 'self'", 'x-frame-options': 'DENY', 'set-cookie': ['sid=abc; Path=/; Domain=127.0.0.1; HttpOnly; Secure; SameSite=None', 'theme=dark; Max-Age=60'] }),
     '/echo': (req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(req.headers)); },
     '/go': (req, res) => { res.writeHead(302, { location: '/page?from=go' }); res.end(); },
+    '/film.mp4': (req, res) => { // served in parts, as video players ask for it
+      const [, from, to] = /bytes=(\d+)-(\d+)/.exec(req.headers.range || '') || [];
+      if (!from) { res.writeHead(200, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes' }); res.end('0123456789'); return; }
+      res.writeHead(206, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${to}/10` });
+      res.end('0123456789'.slice(Number(from), Number(to) + 1));
+    },
   });
   const srv = await startTestServer({ PROXY_ALLOW_LOOPBACK: 'true' });
   t.after(async () => { await srv.stop(); a.close(); });
@@ -86,6 +92,13 @@ test('awprox engine on the server', { timeout: 60000 }, async (t) => {
     const r = await fetch(srv.base + ax(`${a.origin}/echo`), { headers: { cookie: 'awx_axg=k2; axc_sid=abc; axck2_theme=light' } });
     assert.equal((await r.json()).cookie, 'theme=light');
     assert.deepEqual(r.headers.getSetCookie(), [`axc_sid=; Path=/ax/${o}/; Max-Age=0`]);
+  });
+
+  await t.test('a film plays in parts: a Range request comes back as 206 with its Content-Range (the Movies app)', async () => {
+    const r = await fetch(`${srv.base}/ax/${o}/film.mp4`, { headers: { range: 'bytes=2-5' } });
+    assert.equal(r.status, 206);
+    assert.equal(r.headers.get('content-range'), 'bytes 2-5/10');
+    assert.equal(await r.text(), '2345');
   });
 
   await t.test('redirects stay inside the engine', async () => {
@@ -158,6 +171,11 @@ test('awprox engine in Chrome', { skip: chrome ? false : 'no Chrome found', time
       document.getElementById('loads').textContent = n;
     </script>`)),
     '/submit': (req, res, body) => html(res, page('posted', `<p id="posted">${req.method} ${body}</p>`)),
+    // As TikTok does: the page picks its view from location.pathname and sends an address it does not know to its 404 page.
+    '/explore': (req, res) => html(res, page('explore', `<a id="away" href="/next?x=3">away</a><script>
+      if (location.pathname !== '/explore') location.replace('/404?fromUrl=' + encodeURIComponent(location.pathname));
+      document.body.dataset.route = location.pathname;
+    </script>`)),
   });
   const srv = await startTestServer({ PROXY_ALLOW_LOOPBACK: 'true' });
   const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
@@ -177,7 +195,7 @@ test('awprox engine in Chrome', { skip: chrome ? false : 'no Chrome found', time
       return d?.body?.dataset.api === 'yes' && d.body.dataset.ws === 'ping' && d.getElementById('pic')?.naturalWidth === 8;
     }), 'page, API call, WebSocket and image');
     const state = await tab.evaluate(() => { const w = document.querySelector('iframe.pb-frame:not([hidden])').contentWindow; return { path: w.location.pathname, cookie: w.document.cookie }; });
-    assert.match(state.path, /^\/ax\/[\w-]+\/spa\/route$/);
+    assert.equal(state.path, '/spa/route', 'inside a frame the page sees its own path');
     assert.equal(state.cookie, 'js=1');
     assert.ok(cdn.seen.some((s) => s.path === '/pic.svg' && s.headers.referer === `${a.origin}/`), 'the image came through the engine, not straight from the browser');
     assert.ok(a.seen.some((s) => s.upgrade && s.headers.origin === a.origin), 'the WebSocket went through the engine with the page origin');
@@ -198,7 +216,24 @@ test('awprox engine in Chrome', { skip: chrome ? false : 'no Chrome found', time
     await until(async () => Boolean(await shown('#loads')), 'page ran');
     await sleep(1500);
     const got = await tab.evaluate(() => { const w = document.querySelector('iframe.pb-frame:not([hidden])').contentWindow; return { loads: w.document.getElementById('loads').textContent, path: w.location.pathname + w.location.search, state: w.history.state }; });
-    assert.deepEqual(got, { loads: '1', path: `${ax(a.origin)}yt?canonical=1`, state: { app: 1 } });
+    assert.deepEqual(got, { loads: '1', path: '/yt?canonical=1', state: { app: 1 } });
+  });
+
+  await t.test('a page that picks its view from its own path (as TikTok does) sees that path, also after Reload and Back', async () => {
+    const frame = 'document.querySelector("iframe.pb-frame:not([hidden])")';
+    // A new page has no "old" mark: Reload and Back must load the page again, through the engine.
+    const route = () => tab.evaluate(`(() => { const b = ${frame}?.contentDocument?.body; return b && !b.dataset.old ? b.dataset.route : null; })()`);
+    await gotoApp(tab, srv.base, `/awprox?url=${encodeURIComponent(`${a.origin}/explore`)}`, { waitUntil: 'domcontentloaded' });
+    await until(async () => (await route()) === '/explore', 'the page sees /explore');
+    await until(async () => (await tab.$eval('.pb-omni-input', (e) => e.value)) === `${a.origin}/explore`, 'real address in the address bar');
+    await tab.evaluate(`${frame}.contentDocument.body.dataset.old = '1'`);
+    await tab.evaluate(`${frame}.contentWindow.location.reload()`); // what the Reload button does
+    await until(async () => (await route()) === '/explore', 'reloaded');
+    await tab.evaluate(`${frame}.contentDocument.getElementById('away').click()`);
+    await until(async () => (await shown('#cookie')) !== null, 'another page');
+    await tab.evaluate(`${frame}.contentWindow.history.back()`);
+    await until(async () => (await route()) === '/explore', 'Back loads the page again');
+    assert.ok(!a.seen.some((s) => s.path.startsWith('/404')), 'never sent to its 404 page');
   });
 
   await t.test('Clear proxy data signs the visitor out of AWprox sites too', async () => {

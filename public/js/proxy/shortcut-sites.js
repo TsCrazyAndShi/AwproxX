@@ -16,4 +16,12 @@ export const DEFAULT_SHORTCUTS = [
   { id: 'github', name: 'GitHub', url: 'https://github.com/' },
 ];
 
+/** Free movie and TV sites (with ads), shown in the Movies app. Their icons are made the same way (icon: another site's). */
+export const MOVIE_SITES = [
+  { id: 'tubi', name: 'Tubi', url: 'https://tubitv.com/', about: 'Free films and shows' },
+  { id: 'pluto', name: 'Pluto TV', url: 'https://pluto.tv/', about: 'Free live channels and films' },
+  { id: 'plex', name: 'Plex', url: 'https://watch.plex.tv/', about: 'Free films and live TV' },
+  { id: 'youtube-movies', icon: 'youtube', name: 'YouTube Movies', url: 'https://www.youtube.com/feed/storefront', about: 'Some films free with ads' },
+];
+
 export const shippedIconUrl = (id) => `/img/sites/${id}.webp`;

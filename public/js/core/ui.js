@@ -15,6 +15,7 @@ function host() {
 const TOAST_ICON = { ok: 'check', err: 'alert', warn: 'alert', info: 'info' };
 
 export function toast(title, { body = '', type = 'info', timeout = 4200 } = {}) {
+  if (type === 'err') document.dispatchEvent(new CustomEvent('awx:error')); // AWprox OS plays its error sound (os/sounds.js)
   const el = h(
     'div',
     { class: `toast ${type}` },

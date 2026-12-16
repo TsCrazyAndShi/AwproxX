@@ -5,8 +5,9 @@
  * inside AWprox (CSP, X-Frame-Options and the like), keeps the site's cookies on AWprox under AWprox names
  * (public/ax/cookies.js; AWprox's own cookies are never sent on), and puts /ax/cookies.js and /ax/rt.js first in every HTML page. In the
  * browser, /ax/sw.js sends every other request a page makes through here, and rt.js keeps links, forms, history, frames,
- * workers and WebSockets inside the engine. Page scripts are not rewritten, which keeps pages fast; the cost is that a site
- * that reads its own address (location.pathname, location.host) sees the AWprox address.
+ * workers and WebSockets inside the engine. Page scripts are not rewritten, which keeps pages fast: inside a frame rt.js
+ * makes the page's address show the site's own path (client-side routers read location.pathname), but location.host is
+ * still AWprox's.
  * /axt/ is the same engine through Tor (server/tor.js), for signed-in accounts only: Tor looks every name up, and nothing
  * on those addresses ever goes out directly. Its cookies live under /axt/, apart from the direct ones.
  * Destinations pass a guard (server/net-guard.js): no private, local or blocked addresses.

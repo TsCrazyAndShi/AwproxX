@@ -21,6 +21,28 @@ function realOf(href) {
   } catch { return null; }
 }
 
+const opened = new Map(); // client id -> the address its page opened at (Chrome keeps that, whatever the page shows now)
+const sites = new Map(); // an address a page in a frame shows -> its site, for the blank frames that page makes
+// shortcut: both maps only grow while this worker runs (Chrome stops it when idle), about 100 bytes an entry; cap them
+// if hours of nonstop browsing ever show memory growth.
+
+/** The real address of the page that made a request, or null when no engine page made it. */
+async function pageOf(event) {
+  const { referrer } = event.request;
+  const page = realOf(referrer);
+  if (page) return page;
+  // Inside a frame a page shows the site's own path on AWprox's address (public/ax/rt.js): the Referer has the path, and
+  // the address the page opened at has the site.
+  const id = event.clientId;
+  if (id && !opened.has(id)) opened.set(id, (await self.clients.get(id))?.url || '');
+  const start = realOf(opened.get(id) || '');
+  const site = start?.origin || sites.get(referrer);
+  const shown = referrer ? new URL(referrer) : null;
+  if (!site || shown?.origin !== location.origin) return start;
+  sites.set(referrer, site);
+  return new URL(shown.pathname + shown.search, site);
+}
+
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
@@ -39,9 +61,7 @@ self.addEventListener('fetch', (event) => {
 
 async function send(event, url) {
   const { request } = event;
-  // The page that asked: from the Referer when it is a full engine address, else from the page (client) itself.
-  let page = realOf(request.referrer);
-  if (!page && event.clientId) page = realOf((await self.clients.get(event.clientId))?.url || '');
+  const page = await pageOf(event);
   const own = url.origin === location.origin;
   if (own && !page) return fetch(request); // not from an engine page
   // An engine address of the other kind (direct from a Tor page, or the other way) is sent this worker's way.

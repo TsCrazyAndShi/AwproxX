@@ -4,9 +4,11 @@ import { icon } from '../core/icons.js';
 import { auth } from '../core/auth.js';
 
 export const APPS = [
-  { id: 'browser', name: 'Browser', icon: 'globe', color: ['#5b8cff', '#2740b3'], size: [1180, 740], minSize: [520, 360], load: () => import('./apps/browser.js'), keywords: 'web proxy internet search scramjet ultraviolet rammerhead' },
+  { id: 'browser', name: 'Browser', icon: 'globe', color: ['#5b8cff', '#2740b3'], size: [1180, 740], minSize: [520, 360], load: () => import('./apps/browser.js'), keywords: 'web proxy internet search' },
   { id: 'files', name: 'Files', icon: 'folder', color: ['#fbbf24', '#b45309'], size: [900, 580], minSize: [520, 360], load: () => import('./apps/files.js'), keywords: 'documents pictures downloads explorer storage' },
   { id: 'store', name: 'Games', icon: 'gamepad', color: ['#a78bfa', '#5b21b6'], size: [1240, 780], minSize: [620, 420], load: () => import('./apps/store.js'), keywords: 'games now.gg android cloud gaming play roblox' },
+  { id: 'movies', name: 'Movies', icon: 'video', color: ['#f87171', '#991b1b'], size: [1080, 720], minSize: [520, 400], load: () => import('./apps/movies.js'), keywords: 'films cinema watch video tv free classic public domain stream tubi pluto plex' },
+  { id: 'soundboard', name: 'Soundboard', icon: 'volume', color: ['#f472b6', '#9d174d'], size: [640, 520], minSize: [360, 320], load: () => import('./apps/soundboard.js'), keywords: 'sounds sound effects buttons funny applause airhorn drum roll' },
   { id: 'ai', name: 'AI', icon: 'sparkles', color: ['#63e5cf', '#0f766e'], size: [1000, 700], minSize: [520, 400], load: () => import('./apps/ai.js'), keywords: 'ai chat assistant openrouter models gpt llama gemma free questions homework' },
   { id: 'updates', name: 'Updates', icon: 'bell', color: ['#fbbf24', '#b45309'], size: [760, 640], minSize: [420, 360], load: () => import('./apps/updates.js'), keywords: 'update log changelog news whats new changes' },
   { id: 'messenger', name: 'Messenger', icon: 'message', color: ['#34d399', '#047857'], size: [1020, 680], minSize: [560, 400], load: () => import('./apps/messenger.js'), keywords: 'chat messages calls video voice friends groups' },

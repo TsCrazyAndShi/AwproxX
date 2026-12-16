@@ -93,7 +93,7 @@ test('"Through Tor" in the AWprox browser', { skip: chrome ? false : 'no Chrome 
     await visit(page, ONION);
     await shows(page, 'hello from onion');
     assert.equal((await state(page)).mode, 'tor');
-    assert.ok(await page.evaluate(() => [...document.querySelectorAll('iframe.pb-frame:not([hidden])')].some((f) => f.contentWindow.location.pathname.startsWith('/axt/'))), 'the page is on a Tor address');
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('iframe.pb-frame:not([hidden])')].some((f) => f.contentWindow.performance.getEntriesByType('navigation')[0]?.name.includes('/axt/'))), 'the page opened at a Tor address');
   });
 
   await t.test('other windows follow: a window that was connected directly goes through Tor too', async () => {

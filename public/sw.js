@@ -1,4 +1,4 @@
-/* The service worker the removed Scramjet and Ultraviolet engines used (scope "/"). A browser that still has it gets this
+/* The service worker of the proxy engines AWprox had before (scope "/"). A browser that still has it gets this
  * version on its next update check: it deletes the speed cache that worker kept, then removes itself. The AWprox engine
  * has its own workers (public/ax/sw.js). */
 self.addEventListener('install', () => self.skipWaiting());

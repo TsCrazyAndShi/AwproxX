@@ -54,10 +54,14 @@ class ProxyFrame {
 
   /** The real (decoded) URL of the page currently shown, or null when not on a proxied page. */
   currentUrl() {
-    let href;
-    try { href = this.iframe.contentWindow?.location.href; } catch { return null; }
-    if (!href || href === 'about:blank') return null;
-    return this.decode(href);
+    try {
+      const w = this.iframe.contentWindow;
+      const href = w?.location.href;
+      if (!href || href === 'about:blank') return null;
+      // A proxied page in a frame shows its site's own path on this server's address, and names its site (public/ax/rt.js).
+      const site = w.__awxEngine;
+      return this.decode(href) || (typeof site === 'string' ? new URL(w.location.pathname + w.location.search + w.location.hash, site).href : null);
+    } catch { return null; }
   }
 
   document() {

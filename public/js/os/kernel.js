@@ -15,6 +15,7 @@ import { vfs } from './vfs.js';
 import { profile } from './profile.js';
 import { wallpaperCss } from './wallpapers.js';
 import { viewUrl, setViewUrl, go } from '../core/views.js';
+import { playSound } from './sounds.js';
 
 let shiftHeld = false;
 document.addEventListener('keydown', (e) => { if (e.key === 'Shift') shiftHeld = true; }, { once: true });
@@ -59,6 +60,7 @@ export async function startOS() {
       desktop.root.inert = true;
       layer.hidden = false;
       await showLockScreen(layer, { reason });
+      playSound('unlock');
       desktop.root.inert = false;
       layer.hidden = true;
       desktop.resetIdle();
@@ -116,6 +118,8 @@ export async function startOS() {
   desktopRoot.hidden = false;
   desktop = new Desktop(desktopRoot, os);
   desktop.mount();
+  playSound('startup');
+  document.addEventListener('awx:error', () => playSound('error')); // an error message (core/ui.js toast)
   layer.replaceChildren();
   layer.hidden = true;
 

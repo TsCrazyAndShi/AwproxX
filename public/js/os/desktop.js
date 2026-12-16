@@ -16,6 +16,7 @@ import { vfs } from './vfs.js';
 import { wallpaperCss } from './wallpapers.js';
 import { profile } from './profile.js';
 import { DesktopIcons } from './desktop-icons.js';
+import { playSound } from './sounds.js';
 import { lib } from '../games/library.js';
 import { go } from '../core/views.js';
 
@@ -58,6 +59,8 @@ export class Desktop extends Emitter {
 
     this.wm = new WindowManager(this.layer, () => this.bounds());
     this.wm.on('change', () => { this.renderDock(); this.renderStatusLeft(); this.saveSessionSoon(); });
+    this.wm.on('open', () => playSound('open'));
+    this.wm.on('close', () => playSound('close'));
 
     this.bindPrefs();
     window.addEventListener('awx:apps', this.onApps = () => this.appsChanged());
@@ -238,6 +241,7 @@ export class Desktop extends Emitter {
     this.notifications.length = Math.min(this.notifications.length, 50);
     this.renderStatusRight();
     if (this.dnd || silent) return n;
+    playSound('notify');
     const el = h('button', { class: 'os-toast', type: 'button', onclick: () => { el.remove(); onClick?.(); } }, app ? appTile(app, 34) : icon('bell'), h('div', { class: 'grow' }, h('div', { class: 'os-n-title' }, title), body ? h('div', { class: 'dim os-n-body' }, body) : null));
     this.toasts.prepend(el);
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 250); }, 5200);

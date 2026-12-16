@@ -5,6 +5,13 @@
 .msgr-head { display: flex; align-items: center; gap: 0.6rem; padding: 0.8rem 0.9rem; }
 .msgr-search { padding: 0 0.8rem 0.6rem; }
 .msgr-status { margin: 0 0.8rem 0.5rem; padding: 0.35rem 0.6rem; border-radius: 8px; background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); font-size: 0.8rem; }
+.msgr-online { padding: 0 0.8rem 0.5rem; }
+.msgr-online-label { font-size: 0.75rem; margin-bottom: 0.3rem; }
+.msgr-online-row { display: flex; gap: 0.2rem; overflow-x: auto; }
+.online-person { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; width: 4rem; flex: none; padding: 0.35rem 0.2rem; border: 0; border-radius: 10px; background: transparent; color: var(--text); font-size: 0.72rem; }
+.online-person:hover { background: var(--glass-hover); }
+.online-person .truncate { max-width: 100%; }
+.online-person .dot { position: absolute; top: 2.1rem; left: calc(50% + 0.55rem); }
 .conv-list { flex: 1; min-height: 0; padding: 0 0.5rem 0.6rem; overflow: auto; }
 .conv { position: relative; display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.55rem 0.6rem; border: 0; border-radius: 12px; background: transparent; color: var(--text); text-align: left; }
 .conv:hover { background: var(--glass-hover); } .conv.on { background: var(--accent-soft); }

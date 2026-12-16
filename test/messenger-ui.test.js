@@ -75,6 +75,19 @@ test('messenger UI: two users chat and call', { skip: chrome ? false : 'no Chrom
     await alice.page.waitForFunction(() => document.querySelector('.thread-scroll')?.innerText.includes('typing something...'));
   });
 
+  await t.test('people you chat with show under Online now, and Appear offline hides you in one click', async () => {
+    const hide = '.msgr-head [aria-label="Appear offline"]';
+    await alice.page.waitForFunction(() => document.querySelector('.msgr-online .online-person')?.innerText.includes('bob_ui'), { timeout: 8000 });
+    await bob.page.click(hide);
+    await bob.page.waitForFunction((s) => document.querySelector(s)?.getAttribute('aria-pressed') === 'true', {}, hide);
+    await alice.page.waitForFunction(() => !document.querySelector('.msgr-online .online-person') && /Offline/.test(document.querySelector('.thread-head')?.innerText || ''), { timeout: 8000 });
+    await bob.page.click(hide);
+    await alice.page.waitForFunction(() => document.querySelector('.msgr-online .online-person')?.innerText.includes('bob_ui'), { timeout: 8000 });
+    await bob.page.waitForSelector('.msgr-online .online-person');
+    await bob.page.click('.msgr-online .online-person');
+    await bob.page.waitForFunction(() => document.querySelector('.thread.has-conv .thread-head')?.innerText.includes('alice_ui'));
+  });
+
   await t.test('video call connects both ways and the camera toggle is shared', async () => {
     await alice.page.click('.thread-head [aria-label="Video call"]');
     await bob.page.waitForSelector('.call-prompt:not([hidden]) [aria-label="Answer"]', { timeout: 10000 });

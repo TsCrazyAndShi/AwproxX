@@ -6,6 +6,7 @@ import { contextMenu, toast, confirmDialog, promptDialog } from '../core/ui.js';
 import { APP_BY_ID, appTile } from './apps.js';
 import { vfs, ROOT } from './vfs.js';
 import { shortcuts, shortcutIcon } from '../proxy/shortcuts.js';
+import { siteIconEvents } from '../proxy/site-icons.js';
 import { lib } from '../games/library.js';
 
 const SHORTCUTS = ['files', 'browser', 'store', 'messenger', 'terminal', 'notes', 'staff'];
@@ -23,7 +24,7 @@ export class DesktopIcons {
 
   mount(parent, before = null) {
     parent.insertBefore(this.el, before);
-    this.offs = [vfs.on('change', () => this.paint()), prefs.on('change:desktop.icons', () => this.paint()), shortcuts.onChange(() => this.paint()), lib.on('change', () => this.paint())];
+    this.offs = [vfs.on('change', () => this.paint()), prefs.on('change:desktop.icons', () => this.paint()), shortcuts.onChange(() => this.paint()), lib.on('change', () => this.paint()), siteIconEvents.on('change', () => this.paint())]; // a shortcut's icon got through the proxy
     this.paint();
   }
 

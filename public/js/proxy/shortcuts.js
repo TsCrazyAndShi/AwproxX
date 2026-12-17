@@ -1,6 +1,7 @@
 /* Site shortcuts: one list for the browser's new tab page and the AWprox OS desktop. It is a setting (browser.shortcuts),
  * so it follows the account like the others; unset means the built-in list (public/js/proxy/shortcut-sites.js).
- * Built-in sites show the icon shipped with AWprox; others show the site icon captured through the proxy (site-icons.js). */
+ * Built-in sites show the icon shipped with AWprox; others show the site's icon, captured or fetched through the proxy
+ * (site-icons.js). */
 import { h } from '../core/dom.js';
 import { prefs } from '../core/prefs.js';
 import { siteIcon } from './site-icons.js';
@@ -31,10 +32,10 @@ export const shortcuts = {
   onChange: (fn) => prefs.on(`change:${KEY}`, fn),
 };
 
-/** A shortcut's icon: the one shipped with AWprox for a built-in site, else the site's icon captured through the proxy. */
+/** A shortcut's icon: the one shipped with AWprox for a built-in site, else the site's icon, got through the proxy. */
 export function shortcutIcon(s, size) {
-  if (!SHIPPED.has(s.id)) return siteIcon(s.url, { size, title: s.name });
+  if (!SHIPPED.has(s.id)) return siteIcon(s.url, { size, title: s.name, fetchMissing: true });
   const img = h('img', { src: shippedIconUrl(s.id), alt: '', width: size, height: size, decoding: 'async', draggable: 'false', style: { width: `${size}px`, height: `${size}px`, borderRadius: `${Math.round(size / 5)}px` } });
-  img.addEventListener('error', () => img.replaceWith(siteIcon(s.url, { size, title: s.name })), { once: true });
+  img.addEventListener('error', () => img.replaceWith(siteIcon(s.url, { size, title: s.name, fetchMissing: true })), { once: true });
   return img;
 }

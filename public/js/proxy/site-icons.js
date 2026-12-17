@@ -1,12 +1,16 @@
 /* Site icon cache.
  * Favicons shown for tabs, bookmarks, history and quick links come from a local cache of small data URLs that were
- * captured *through the proxy* while the page was open. We never fetch a site's favicon directly from the
- * browser, because that would tell the site you visited it without going through the proxy.
+ * captured *through the proxy* while the page was open, or, for a shortcut or bookmark of a site not opened yet, fetched
+ * through the proxy (fetchSiteIcon). We never fetch a site's favicon directly from the browser, because that would tell
+ * the site you visited it without going through the proxy.
  * Speed: the saved icons are read once at start and every view is told when they arrive, a capture starts as soon as a
  * page begins loading (not when it finishes), and images are decoded and shrunk off the main thread. */
 import { h, hueFrom } from '../core/dom.js';
 import { createIdbStore } from '../core/storage.js';
 import { Emitter } from '../core/emitter.js';
+import { prefs } from '../core/prefs.js';
+import { awxEncode, awxDecode } from './awx.js';
+import { TOR_ID } from './profiles.js';
 
 const SIZE = 32;
 const store = createIdbStore('site-icons');
@@ -86,14 +90,44 @@ export async function captureIcon(pageUrl, href) {
   }
 }
 
+const tried = new Set();
+let queue = Promise.resolve();
+
+/**
+ * Gets the icon of a site that was never opened here (a new shortcut, a bookmark from another device) through the proxy:
+ * the site's /favicon.ico, else the icon its page names. Once per site in each page session, one site at a time. Not
+ * while the connection is Tor, which this would go around: the icon then comes when the site is opened.
+ */
+export function fetchSiteIcon(url) {
+  const origin = originOf(url);
+  const tor = () => prefs.get('proxy.profile') === TOR_ID;
+  if (!/^https?:/.test(origin) || memory.has(origin) || tried.has(origin) || tor()) return;
+  tried.add(origin);
+  queue = queue.then(async () => {
+    await ready; // the saved icons may have it
+    if (tor()) { tried.delete(origin); return; } // Tor was chosen while this waited
+    await captureIcon(url, awxEncode(`${origin}/favicon.ico`));
+    if (memory.has(origin)) return;
+    const res = await fetch(awxEncode(url), { credentials: 'omit' });
+    if (!res.ok || !/html/i.test(res.headers.get('content-type') || '')) return;
+    const raw = new DOMParser().parseFromString(await res.text(), 'text/html').querySelector('link[rel~="icon"]')?.getAttribute('href');
+    // As runtime.js favicon(): an engine address, else relative to the page (where any redirect led).
+    let href = '';
+    try { href = raw ? awxDecode(raw) || new URL(raw, awxDecode(res.url) || url).href : ''; } catch { /* not an address */ }
+    if (/^https?:/i.test(href)) await captureIcon(url, awxEncode(href));
+  }).catch(() => { /* no icon: the letter tile stays */ });
+}
+
 export function clearIcons() {
   memory.clear();
+  tried.clear();
   return store.clear();
 }
 
-/** An <img> (cached icon) or a colored letter tile. */
-export function siteIcon(url, { size = 20, title = '' } = {}) {
+/** An <img> (cached icon) or a colored letter tile; `fetchMissing` gets a missing icon through the proxy (fetchSiteIcon). */
+export function siteIcon(url, { size = 20, title = '', fetchMissing = false } = {}) {
   const icon = cachedIcon(url);
+  if (!icon && fetchMissing) fetchSiteIcon(url);
   const style = { width: `${size}px`, height: `${size}px`, flex: 'none' };
   if (icon) return h('img', { src: icon, alt: '', width: size, height: size, decoding: 'async', style: { ...style, borderRadius: '4px' } });
   let host = '';

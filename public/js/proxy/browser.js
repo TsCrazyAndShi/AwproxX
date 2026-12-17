@@ -533,7 +533,7 @@ export class ProxyBrowser {
       this.bmBar,
       items.length
         ? items.slice(0, 24).map((b) => {
-          const btn = h('button', { class: 'pb-bm', type: 'button', title: b.url, onclick: () => this.navigate(b.url) }, siteIcon(b.url, { size: 14, title: b.title }), h('span', { class: 'truncate' }, b.title));
+          const btn = h('button', { class: 'pb-bm', type: 'button', title: b.url, onclick: () => this.navigate(b.url) }, siteIcon(b.url, { size: 14, title: b.title, fetchMissing: true }), h('span', { class: 'truncate' }, b.title));
           btn.addEventListener('contextmenu', (e) => {
             e.preventDefault();
             contextMenu([

@@ -265,7 +265,8 @@ YouTube, Discord, TikTok, Instagram, Reddit, Spotify, Twitch, X, Google, Wikiped
 
 - Right-click a shortcut to rename, move or remove it; **Add** takes any web address. Settings > Browser > Site shortcuts, or the right-click menu, restores the built-in list.
 - The list is a setting (`browser.shortcuts`), so it follows a signed-in account to other devices.
-- The built-in sites' icons ship with AWprox (`public/img/sites`, about 26 KB in all), so they show at once and the browser never asks a site for its icon. `npm run build:site-icons` fetches them again (`scripts/build-site-icons.js`, needs Chrome or Edge). Sites you add get the icon captured through the proxy, like bookmarks.
+- The built-in sites' icons ship with AWprox (`public/img/sites`, about 26 KB in all), so they show at once and the browser never asks a site for its icon. `npm run build:site-icons` fetches them again (`scripts/build-site-icons.js`, needs Chrome or Edge).
+- A site you add, and a bookmark, shows its own icon even before you open it: AWprox gets the site's `/favicon.ico`, or the icon its page names, through the proxy (never from your browser straight to the site), one site at a time, and keeps it with the other site icons. While the connection is Tor it waits until you open the site, so nothing goes around Tor. A site with no icon keeps its letter.
 - Some of these sites may not work fully through the proxy (logins, video and live features vary by site); they were not each checked.
 
 ## Tab cloak and panic key

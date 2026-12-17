@@ -6,16 +6,34 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const http = require('node:http');
 const { startTestServer, gotoApp } = require('./helpers');
 const { chrome } = require('./panic-helpers');
 
 const SITES = ['YouTube', 'Discord', 'TikTok', 'Instagram', 'Reddit', 'Spotify', 'Twitch', 'X', 'Google', 'Wikipedia', 'GitHub'];
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+/** A website on this machine: its pages by path (a Buffer is a PNG), and the paths asked for. */
+function fakeSite(pages) {
+  const hits = [];
+  const server = http.createServer((req, res) => {
+    hits.push(req.url);
+    const body = pages[req.url];
+    if (body == null) res.writeHead(404).end();
+    else res.writeHead(200, { 'content-type': Buffer.isBuffer(body) ? 'image/png' : 'text/html' }).end(body);
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ origin: `http://127.0.0.1:${server.address().port}`, hits, close: () => server.close() })));
+}
 
 test('site shortcuts on the new tab page and the AWprox OS desktop', { skip: chrome ? false : 'no Chrome found', timeout: 180000 }, async (t) => {
   const puppeteer = require('puppeteer-core');
-  const srv = await startTestServer();
+  // Local test sites are allowed; example.com (added below) is refused, so nothing here reaches the internet.
+  const srv = await startTestServer({ PROXY_ALLOW_PRIVATE: 'true', PROXY_ALLOW_LOOPBACK: 'true', PROXY_BLOCKED_HOSTNAMES: 'example\\.com$' });
   const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
-  t.after(async () => { await browser.close(); await srv.stop(); });
+  // One site names its icon in the page (and has no /favicon.ico); the other has only /favicon.ico.
+  const named = await fakeSite({ '/': '<!doctype html><title>Named</title><link rel="icon" href="/brand/logo.png">', '/brand/logo.png': PNG });
+  const plain = await fakeSite({ '/': '<!doctype html><title>Plain</title>', '/favicon.ico': PNG });
+  t.after(async () => { await browser.close(); await srv.stop(); named.close(); plain.close(); });
   const problems = [];
   const outside = [];
   const open = async (path, seed) => {
@@ -88,6 +106,51 @@ test('site shortcuts on the new tab page and the AWprox OS desktop', { skip: chr
     await page.waitForFunction(() => window.__os.desktop.wm.byApp('browser').length === 1, { timeout: 10000 });
     const src = await page.evaluate(() => document.querySelector('iframe[title="AWprox browser"]').getAttribute('src'));
     assert.equal(new URL(src, 'http://x').searchParams.get('url'), 'https://www.tiktok.com/');
+    await page.close();
+  });
+
+  const hasIcon = (el) => Boolean(el?.querySelector('img')?.src.startsWith('data:image/png'));
+
+  await t.test('a shortcut or bookmark for a site not opened yet shows its icon, fetched through the proxy', async () => {
+    const page = await open('/awprox');
+    await page.waitForSelector('.pb-newtab .pb-tile', { timeout: 20000 });
+    await (await tile(page, 'Add')).click();
+    await prompt(page, `${named.origin}/`);
+    await page.waitForFunction(`(${hasIcon})([...document.querySelectorAll('.pb-newtab .pb-tile')].find((b) => b.dataset.tip?.startsWith(${JSON.stringify(named.origin)})))`, { timeout: 15000, polling: 100 });
+    await page.evaluate(async (url) => {
+      const { prefs } = await import('/js/core/prefs.js');
+      const { bookmarks } = await import('/js/proxy/library.js');
+      prefs.set('browser.showBookmarksBar', true);
+      bookmarks.add({ url, title: 'Plain' });
+    }, `${plain.origin}/`);
+    await page.waitForFunction(`(${hasIcon})([...document.querySelectorAll('.pb-bm')].find((b) => b.textContent.includes('Plain')))`, { timeout: 15000, polling: 100 });
+    assert.ok(named.hits.includes('/brand/logo.png'), `the icon the page names: ${named.hits}`);
+    assert.ok(plain.hits.includes('/favicon.ico'), `the site's /favicon.ico: ${plain.hits}`);
+    assert.deepEqual(outside, [], 'through the proxy, never from the sites by the browser');
+    await page.close();
+  });
+
+  await t.test('the OS desktop shows the icon of a shortcut added on another device', async () => {
+    const page = await open('/os', `(${(url) => {
+      localStorage.setItem('awx.os.profile', JSON.stringify({ deviceName: 'T', displayName: 'Sam', avatarColor: 10, mode: 'guest', setupDone: true, setupStep: 0, setupDraft: {}, pin: null, fails: 0, lockedUntil: 0, createdAt: 1 }));
+      localStorage.setItem('awx.os.welcomed', 'true');
+      localStorage.setItem('awx.prefs.v1', JSON.stringify({ 'startup.boot': false, 'browser.shortcuts': [{ name: 'Named', url }] }));
+    }})(${JSON.stringify(`${named.origin}/`)})`);
+    await page.waitForFunction(`(${hasIcon})([...document.querySelectorAll('.dicon')].find((d) => d.querySelector('.dicon-label')?.textContent === 'Named'))`, { timeout: 20000, polling: 100 });
+    await page.close();
+  });
+
+  await t.test('with the Tor connection chosen, no icon is fetched for a site not opened yet (that would go around Tor)', async () => {
+    const hidden = await fakeSite({ '/': '<!doctype html><title>Hidden</title>', '/favicon.ico': PNG });
+    t.after(() => hidden.close());
+    const page = await open('/os', `(${(url) => {
+      localStorage.setItem('awx.os.profile', JSON.stringify({ deviceName: 'T', displayName: 'Sam', avatarColor: 10, mode: 'guest', setupDone: true, setupStep: 0, setupDraft: {}, pin: null, fails: 0, lockedUntil: 0, createdAt: 1 }));
+      localStorage.setItem('awx.os.welcomed', 'true');
+      localStorage.setItem('awx.prefs.v1', JSON.stringify({ 'startup.boot': false, 'proxy.profile': 'tor', 'browser.shortcuts': [{ name: 'Hidden', url }] }));
+    }})(${JSON.stringify(`${hidden.origin}/`)})`);
+    await page.waitForFunction(() => [...document.querySelectorAll('.dicon')].some((d) => d.querySelector('.dicon-label')?.textContent === 'Hidden'), { timeout: 20000, polling: 100 });
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.deepEqual(hidden.hits, []);
     await page.close();
   });
 

@@ -168,7 +168,7 @@ function bookmarksPage(ctx) {
         items.length
           ? h('div', { class: 'pb-list' }, items.map((b, i) =>
             h('div', { class: 'pb-item' },
-              siteIcon(b.url, { size: 20, title: b.title }),
+              siteIcon(b.url, { size: 20, title: b.title, fetchMissing: true }),
               h('button', { class: 'pb-link grow', type: 'button', onclick: () => ctx.navigate(b.url) }, h('span', { class: 'truncate' }, b.title), h('span', { class: 'dim truncate' }, b.url)),
               h('button', { class: 'btn btn-ghost btn-icon btn-sm', type: 'button', 'data-tip': 'Move up', disabled: i === 0, onclick: () => bookmarks.move(b.id, -1) }, icon('arrow-up')),
               h('button', { class: 'btn btn-ghost btn-icon btn-sm', type: 'button', 'data-tip': 'Move down', disabled: i === items.length - 1, onclick: () => bookmarks.move(b.id, 1) }, icon('arrow-down')),

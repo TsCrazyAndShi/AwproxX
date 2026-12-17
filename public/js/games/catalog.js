@@ -21,9 +21,7 @@ export function parseNowggLink(text) {
   return { id, url: `https://now.gg/play/${dev.toLowerCase()}/${id}/${slug}`, name };
 }
 
-// Roblox games (now.gg runs them in the Roblox app) keep their own genre and are also listed under "Roblox".
-export const ROBLOX = 'Roblox';
-const prepare = (g) => Object.assign(g, { hue: hueFrom(g.name), _search: `${g.name} ${g.dev} ${g.genre}${g.roblox ? ' roblox' : ''}`.toLowerCase() });
+const prepare = (g) => Object.assign(g, { hue: hueFrom(g.name), _search: `${g.name} ${g.dev} ${g.genre}`.toLowerCase() });
 
 class Catalog extends Emitter {
   constructor() {
@@ -40,9 +38,11 @@ class Catalog extends Emitter {
       .map((g) => prepare({ id: g.id, name: String(g.name || 'now.gg game').slice(0, 60), dev: '', genre: MY_GENRE, rating: 0, url: parseNowggLink(g.url).url, rank: 9999, icon: '', custom: true, addedAt: g.addedAt || 0 }));
     this.games = [...this.base, ...this.custom];
     this.byId = new Map(this.games.map((g) => [g.id, g]));
+    // Games folded into another (`was`, such as the single Roblox games into Roblox): old links and saved games find it.
+    this.moved = new Map(this.base.flatMap((g) => (g.was || []).filter((id) => !this.byId.has(id)).map((id) => [id, g])));
   }
 
-  get(id) { return this.byId.get(String(id)) || null; }
+  get(id) { return this.byId.get(String(id)) || this.moved.get(String(id)) || null; }
 
   /** Adds a now.gg game from its link. Throws an Error with a readable message. */
   addCustom(link, name = '') {
@@ -66,10 +66,7 @@ class Catalog extends Emitter {
 
   genreList() {
     const m = new Map();
-    for (const g of this.games) {
-      m.set(g.genre, (m.get(g.genre) || 0) + 1);
-      if (g.roblox) m.set(ROBLOX, (m.get(ROBLOX) || 0) + 1);
-    }
+    for (const g of this.games) m.set(g.genre, (m.get(g.genre) || 0) + 1);
     return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, count]) => ({ name, count }));
   }
 
@@ -78,7 +75,7 @@ class Catalog extends Emitter {
   /** @param {{search?:string, genre?:string, sort?:string}} q */
   query({ search = '', genre = '', sort = 'popular' } = {}) {
     const terms = search.toLowerCase().split(/\s+/).filter(Boolean);
-    const list = this.games.filter((g) => (!genre || g.genre === genre || (genre === ROBLOX && g.roblox)) && terms.every((t) => g._search.includes(t)));
+    const list = this.games.filter((g) => (!genre || g.genre === genre) && terms.every((t) => g._search.includes(t)));
     const first = terms[0];
     if (first) return list.map((g) => ({ g, s: (g.name.toLowerCase().startsWith(first) ? 2 : 0) + (g.name.toLowerCase().includes(first) ? 1 : 0) })).sort((a, b) => b.s - a.s || a.g.rank - b.g.rank).map((x) => x.g);
     if (sort === 'name') return list.sort((a, b) => a.name.localeCompare(b.name));

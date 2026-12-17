@@ -68,6 +68,18 @@ class Library extends Emitter {
     this.recent = [];
     this._save();
   }
+
+  /** Saved games that were folded into another game (catalog.moved: old id -> game) become that game, once each. */
+  replace(moved) {
+    if (![...this.favorites, ...this.library, ...this.recent.map((r) => r.id), ...this.apps.map((a) => a.id)].some((id) => moved.has(id))) return;
+    const to = (id) => moved.get(id)?.id || id;
+    const once = (list) => list.filter((x, i) => list.findIndex((y) => y.id === x.id) === i); // the first (newest) one stays
+    this.favorites = new Set([...this.favorites].map(to));
+    this.library = new Set([...this.library].map(to));
+    this.recent = once(this.recent.map((r) => ({ ...r, id: to(r.id) })));
+    this.apps = once(this.apps.map((a) => { const g = moved.get(a.id); return g ? { id: g.id, name: g.name, icon: g.icon || '' } : a; }));
+    this._save();
+  }
 }
 
 export const lib = new Library();

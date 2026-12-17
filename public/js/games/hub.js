@@ -42,6 +42,7 @@ export class GameHub {
   }
 
   async init() {
+    lib.replace(catalog.moved); // installed, favorite and recent single Roblox games become Roblox
     lib.on('change', () => { this.renderSide(); if (['installed', 'favorites', 'recent', 'home'].includes(this.view)) this.render(); this.paintDetail(); });
     catalog.on('change', () => { this.renderSide(); if (this.view !== 'play') this.render(); });
     window.addEventListener('hashchange', () => this.route(true));
@@ -50,7 +51,7 @@ export class GameHub {
       if (e.key === '/' && !this.screen && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) { e.preventDefault(); this.search.focus(); }
       if (e.key === 'Escape' && this.screen && !this.screen.fullscreen && !document.querySelector('.modal-backdrop')) this.leaveScreen();
     });
-    // The proxy's service worker starts in the background, so Play starts quickly (Settings > Performance > Preload).
+    // The proxy's service worker starts in the background, so a game starts quickly (Settings > Performance > Preload).
     if (prefs.get('performance.preload')) idle(() => runtime.warm());
     this.route(false);
   }

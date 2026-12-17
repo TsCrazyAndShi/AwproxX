@@ -3,7 +3,7 @@
 /**
  * Builds the Cloud Gaming game list from now.gg's public pages.
  *
- *   npm run build:catalog                 (node scripts/build-catalog.js [--min 500] [--web] [--no-images])
+ *   npm run build:catalog                 (node scripts/build-catalog.js [--min 400] [--web] [--no-images])
  *
  * Sources, all public: now.gg's site-search list (every app: name, icon, page), its front page (trending and featured
  * games with genre and rating) and its game-genre pages (which genre each game is listed under, in now.gg's order).
@@ -22,7 +22,7 @@ const crypto = require('node:crypto');
 
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : def; };
-const MIN = Number(opt('min', 500));
+const MIN = Number(opt('min', 400));
 const WEB = args.includes('--web');
 const IMAGES = !args.includes('--no-images');
 const ROOT = path.join(__dirname, '..');
@@ -53,6 +53,12 @@ const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 const PAGE = /^\/apps\/([a-z0-9-]+)\/(\d+)\/([a-z0-9._-]+?)\.html$/i;
 const isWeb = (pkg) => /\.h5\./i.test(pkg || '');
+// now.gg has no page for the Roblox app itself any more (its old one sends you to the front page): each of its Roblox
+// pages runs the app inside one game. The list keeps one of them, as "Roblox" with the app's own icon (roblox.com's
+// apple-touch-icon; if that address goes, the game's icon is used), and drops the rest; its `was` names them, so old links
+// and saved games find Roblox (public/js/games/catalog.js).
+// shortcut: if now.gg drops this page (Brookhaven), the list has no Roblox; pick another of its Roblox pages then.
+const ROBLOX = { pkg: 'com.roblox.client', via: '19905', icon: 'https://images.rbxcdn.com/905bd722ee0a6ceda3caacde54c0b081.png' };
 
 /** The trending, featured and other games on the front page, with genre, rating and developer. */
 async function frontPage() {
@@ -161,13 +167,22 @@ async function keepImage(cache, shrinker, src, id, kind, w, h) {
   const { genreOf, order } = await genrePages();
 
   const games = [];
+  const robloxWas = [];
+  const robloxTags = new Set();
   for (const g of all.values()) {
+    if (g.pkg === ROBLOX.pkg) {
+      robloxTags.add(g.tag);
+      if (g.id !== ROBLOX.via) { robloxWas.push(g.id); continue; }
+      Object.assign(g, { name: 'Roblox', devName: '', iconSrc: ROBLOX.icon, roblox: true });
+    }
     // A front-page game keeps the genre now.gg gives it there; the rest take the first game-genre page that lists them.
     const genre = (front.has(g.id) && g.genre && g.genre !== 'Other' ? GENRE_ALIASES[g.genre] || g.genre : '') || genreOf.get(g.id) || '';
     if (!genre || g.genre === 'Other' || /casino|slots|poker/i.test(g.genre || '')) continue; // not listed as a game
     const web = g.android === false || isWeb(g.pkg);
     games.push({ ...g, genre, web });
   }
+  const roblox = games.find((g) => g.roblox);
+  if (roblox) roblox.tag = ['trending', 'featured'].find((t) => robloxTags.has(t)) || roblox.tag; // Roblox takes its games' place
   const android = games.filter((g) => !g.web);
   const picked = WEB || android.length < MIN ? games : android;
   console.log(`${games.length} games (${android.length} Android, ${games.length - android.length} web). Keeping ${picked.length}.`);
@@ -187,12 +202,12 @@ async function keepImage(cache, shrinker, src, id, kind, w, h) {
     const first = async (sources, kind, w, h) => { for (const src of sources.filter(Boolean)) { const kept = await keepImage(cache, shrinker, src, g.id, kind, w, h); if (kept) return kept; } return ''; };
     const [icon, cover] = IMAGES ? await Promise.all([
       first([g.iconSrc, g.pkg && `${cdn}/${g.pkg}/icon/${g.slug}.png`, `${cdn}/${g.id}/icon/${g.slug}.png`], 'icon', 128, 128),
-      first([g.tileSrc || (g.pkg && `${cdn}/${g.pkg}/game-tiles/${g.slug}.jpg`), `${cdn}/${g.id}/game-tiles/${g.slug}.jpg`], 'cover', 240, 336),
+      g.roblox ? '' : first([g.tileSrc || (g.pkg && `${cdn}/${g.pkg}/game-tiles/${g.slug}.jpg`), `${cdn}/${g.id}/game-tiles/${g.slug}.jpg`], 'cover', 240, 336),
     ]) : ['', ''];
     const devName = g.devName && !/^[a-z0-9]+(-[a-z0-9]+)+$/i.test(g.devName) && ![norm(g.name), norm(g.slug)].includes(norm(g.devName)) ? g.devName.slice(0, 60) : '';
     out[i] = {
       id: g.id, name: g.name.slice(0, 60), dev: devName, genre: g.genre, rating: g.rating ? Math.round(g.rating * 10) / 10 : 0,
-      url: `https://now.gg/play/${g.dev}/${g.id}/${g.slug}`, rank: i + 1, ...(g.tag ? { tag: g.tag } : {}), ...(g.web ? { web: true } : {}), ...(g.pkg === 'com.roblox.client' ? { roblox: true } : {}), icon, ...(cover ? { cover } : {}),
+      url: `https://now.gg/play/${g.dev}/${g.id}/${g.slug}`, rank: i + 1, ...(g.tag ? { tag: g.tag } : {}), ...(g.web ? { web: true } : {}), ...(g.roblox ? { was: robloxWas } : {}), icon, ...(cover ? { cover } : {}),
     };
     if (++done % 50 === 0) process.stdout.write(`  images: ${done}/${picked.length}\n`);
   });

@@ -31,11 +31,11 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
   };
   const text = (page, sel = 'body') => page.evaluate((s) => document.querySelector(s)?.innerText || '', sel);
 
-  await t.test('the hub lists 500+ now.gg games with small local covers and icons, and nothing from the old store', async () => {
+  await t.test('the hub lists 400+ now.gg games with small local covers and icons, and nothing from the old store', async () => {
     const page = await open('#/all');
     await page.waitForSelector('.grid-cards .gcard');
     const total = await page.evaluate(() => Number(document.querySelector('.row-head .dim').textContent.match(/\d+/)[0]));
-    assert.ok(total >= 500, `${total} games`);
+    assert.ok(total >= 400, `${total} games`);
     assert.equal(await page.evaluate(() => document.querySelectorAll('.grid-cards .gcard').length), 60, 'shown 60 at a time');
     const body = await text(page);
     assert.match(body, /now\.gg/);
@@ -74,17 +74,45 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     await page.close();
   });
 
-  await t.test('Roblox games have a genre of their own, and a search for roblox finds them', async () => {
-    const page = await open('#/genre/Roblox');
-    await page.waitForFunction(() => document.querySelector('.view-title')?.textContent === 'Roblox' && document.querySelectorAll('.grid-cards .gcard').length > 0, { timeout: 10000 });
-    const found = await page.evaluate(async () => {
+  await t.test('Roblox is one entry: the single Roblox games are gone, and saved ones turn into Roblox', async () => {
+    let page = await open('#/search/roblox');
+    await page.waitForFunction(() => document.querySelectorAll('.grid-cards .gcard').length > 0, { timeout: 10000 });
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.grid-cards .gcard-title')].map((e) => e.textContent)), ['Roblox']);
+    const info = await page.evaluate(async () => {
       const { catalog } = await import('/js/games/catalog.js');
-      const names = (list) => list.map((g) => g.name);
-      return { genre: names(catalog.query({ genre: 'Roblox' })), search: names(catalog.query({ search: 'roblox' })), listed: [...document.querySelectorAll('.hub-genre')].some((a) => a.firstChild.textContent === 'Roblox') };
+      const r = catalog.get('19905');
+      return {
+        name: r.name, url: r.url, icon: r.icon, cover: r.cover || '', trending: catalog.tagged('trending').map((g) => g.name),
+        left: ['Brookhaven', 'Blox-fruit', 'Adopt Me', 'Welcome to Bloxburg', 'Evad'].filter((n) => catalog.games.some((g) => g.name === n)),
+        old: ['19914', '19901', '19912'].map((id) => catalog.get(id)?.name), // Evad, Blox-fruit and Adopt Me before
+        genre: [...document.querySelectorAll('.hub-genre')].some((a) => a.firstChild.textContent === 'Roblox'),
+      };
     });
-    assert.ok(found.genre.length >= 80 && found.genre.includes('Brookhaven') && found.genre.includes('Welcome to Bloxburg'), `${found.genre.length}: ${found.genre.slice(0, 5).join(', ')}`);
-    assert.deepEqual(found.search.slice().sort(), found.genre.slice().sort(), 'the same games by search');
-    assert.ok(found.listed, 'listed with the genres');
+    assert.equal(info.name, 'Roblox');
+    assert.deepEqual(info.trending, ['Roblox'], 'in the place its games had');
+    assert.match(info.url, /^https:\/\/now\.gg\/play\//, 'a now.gg page, which runs the Roblox app');
+    assert.match(info.icon, /^\/img\/games\/19905-[0-9a-f]{10}\.webp$/);
+    assert.equal((await fetch(srv.base + info.icon)).status, 200);
+    assert.equal(info.cover, '', 'the Roblox icon is its picture, not one game\'s cover');
+    assert.deepEqual(info.left, []);
+    assert.deepEqual(info.old, ['Roblox', 'Roblox', 'Roblox'], 'old links find Roblox');
+    assert.equal(info.genre, false, 'no Roblox genre for one entry');
+    // Someone who had installed and favorited single Roblox games before: they turn into Roblox, once each.
+    const keys = ['apps', 'favorites', 'recent'];
+    const saved = await page.evaluate((ks) => ks.map((k) => localStorage.getItem(`awx.cloud.${k}`)), keys);
+    await page.evaluate(() => {
+      localStorage.setItem('awx.cloud.apps', JSON.stringify([{ id: '19914', name: 'Evad', icon: '/img/games/19914-0000000000.webp' }, { id: '19901', name: 'Blox-fruit', icon: '' }]));
+      localStorage.setItem('awx.cloud.favorites', JSON.stringify(['19914', '19905']));
+      localStorage.setItem('awx.cloud.recent', JSON.stringify([{ id: '19907', at: 2 }, { id: '19914', at: 1 }]));
+    });
+    await page.close();
+    page = await open('#/installed');
+    await page.waitForFunction(() => [...document.querySelectorAll('.hub-content .gcard-title')].map((e) => e.textContent).join() === 'Roblox', { timeout: 10000 });
+    const after = await page.evaluate((ks) => ks.map((k) => JSON.parse(localStorage.getItem(`awx.cloud.${k}`))), keys);
+    assert.deepEqual(after[0], [{ id: '19905', name: 'Roblox', icon: info.icon }]);
+    assert.deepEqual(after[1], ['19905']);
+    assert.deepEqual(after[2].map((r) => [r.id, r.at]), [['19905', 2]]);
+    await page.evaluate((ks, vs) => ks.forEach((k, i) => (vs[i] === null ? localStorage.removeItem(`awx.cloud.${k}`) : localStorage.setItem(`awx.cloud.${k}`, vs[i]))), keys, saved);
     await page.close();
   });
 

@@ -3,13 +3,14 @@
 /**
  * Builds the Cloud Gaming game list from now.gg's public pages.
  *
- *   npm run build:catalog                 (node scripts/build-catalog.js [--min 400] [--web] [--no-images])
+ *   npm run build:catalog                 (node scripts/build-catalog.js [--no-images])
  *
  * Sources, all public: now.gg's site-search list (every app: name, icon, page), its front page (trending and featured
  * games with genre and rating) and its game-genre pages (which genre each game is listed under, in now.gg's order).
- * Only games are kept: apps from non-game categories never appear in a game genre. Android games come first; HTML5 games
- * that now.gg hosts are added (labelled "Web") only when there are fewer Android games than --min, or always with --web.
- * now.gg's Casino category is left out on purpose.
+ * Only games are kept: apps from non-game categories never appear in a game genre. Android games come first, then the HTML5
+ * games that now.gg hosts (labelled "Web"). now.gg's Casino category is left out on purpose. So is any game whose play link
+ * leads off now.gg: now.gg sends many HTML5 games to its now.us site, which refuses this server, and players reach now.gg
+ * only through this server, so those games could not load for anyone. Links now.gg no longer has (404) are left out too.
  *
  * Each game's icon and, where now.gg has one, its cover tile are downloaded once and shrunk to small WebP files in
  * public/img/games (with Chrome or Edge; without one the originals are kept). A cache (scripts/.nowgg-cache.json)
@@ -21,9 +22,6 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const args = process.argv.slice(2);
-const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : def; };
-const MIN = Number(opt('min', 400));
-const WEB = args.includes('--web');
 const IMAGES = !args.includes('--no-images');
 const ROOT = path.join(__dirname, '..');
 const DATA = path.join(ROOT, 'public', 'js', 'games', 'nowgg-data.js');
@@ -47,6 +45,17 @@ async function get(url, as = 'text') {
       await sleep(1500 * (attempt + 1));
     }
   }
+}
+
+const sixAtATime = async (items, fn) => { const out = []; for (let i = 0; i < items.length; i += 6) out.push(...await Promise.all(items.slice(i, i + 6).map(fn))); return out; };
+const playLink = (g) => `https://now.gg/play/${g.dev}/${g.id}/${g.slug}`;
+
+/** False when the game's play link is gone or leads off now.gg (see the top). Network trouble keeps the game. */
+async function opensOnNowgg(g) {
+  try {
+    const res = await fetch(playLink(g), { redirect: 'manual', headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
+    return res.status !== 404 && res.status !== 410 && /(^|\.)now\.gg$/.test(new URL(res.headers.get('location') || '/', 'https://now.gg/').hostname);
+  } catch { return true; }
 }
 
 const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
@@ -166,7 +175,7 @@ async function keepImage(cache, shrinker, src, id, kind, w, h) {
   console.log(`${all.size} apps listed. Reading the game genres ...`);
   const { genreOf, order } = await genrePages();
 
-  const games = [];
+  let games = [];
   const robloxWas = [];
   const robloxTags = new Set();
   for (const g of all.values()) {
@@ -183,11 +192,14 @@ async function keepImage(cache, shrinker, src, id, kind, w, h) {
   }
   const roblox = games.find((g) => g.roblox);
   if (roblox) roblox.tag = ['trending', 'featured'].find((t) => robloxTags.has(t)) || roblox.tag; // Roblox takes its games' place
-  const android = games.filter((g) => !g.web);
-  const picked = WEB || android.length < MIN ? games : android;
-  console.log(`${games.length} games (${android.length} Android, ${games.length - android.length} web). Keeping ${picked.length}.`);
+  console.log(`${games.length} games. Checking that each one opens on now.gg ...`);
+  const opens = await sixAtATime(games, opensOnNowgg);
+  const off = games.filter((_, i) => !opens[i]);
+  if (off.length > games.length / 2) throw new Error(`${off.length} of ${games.length} games do not open on now.gg (is it down, or changed?). The list was left as it was.`);
+  games = games.filter((_, i) => opens[i]);
+  console.log(`${games.length} games (${games.filter((g) => !g.web).length} Android, ${games.filter((g) => g.web).length} web); ${off.length} left out (${off.filter((g) => g.web).length} web).`);
   const rankOf = (g) => (g.tag === 'trending' ? 0 : g.tag === 'featured' ? 1 : 2) * 1e6 + (order.has(g.id) ? order.get(g.id) : 5e5) + (g.web ? 1e5 : 0);
-  picked.sort((a, b) => rankOf(a) - rankOf(b));
+  games.sort((a, b) => rankOf(a) - rankOf(b));
 
   fs.mkdirSync(IMG_DIR, { recursive: true });
   const cache = fs.existsSync(CACHE) ? JSON.parse(fs.readFileSync(CACHE, 'utf8')) : {};
@@ -195,7 +207,7 @@ async function keepImage(cache, shrinker, src, id, kind, w, h) {
   if (!shrinker && IMAGES) console.warn('No Chrome, Edge or puppeteer-core found: images are kept at full size. Install one and run this again for small images.');
   const out = [];
   let done = 0;
-  const work = picked.map((g, i) => async () => {
+  const work = games.map((g, i) => async () => {
     // A cover tile is tried at now.gg's usual address for it; many newer games have none, and then the icon is used.
     // When the list has no icon, now.gg's usual addresses for one are tried (by package name, then by game number).
     const cdn = 'https://cdn.now.gg/apps-content';
@@ -207,11 +219,11 @@ async function keepImage(cache, shrinker, src, id, kind, w, h) {
     const devName = g.devName && !/^[a-z0-9]+(-[a-z0-9]+)+$/i.test(g.devName) && ![norm(g.name), norm(g.slug)].includes(norm(g.devName)) ? g.devName.slice(0, 60) : '';
     out[i] = {
       id: g.id, name: g.name.slice(0, 60), dev: devName, genre: g.genre, rating: g.rating ? Math.round(g.rating * 10) / 10 : 0,
-      url: `https://now.gg/play/${g.dev}/${g.id}/${g.slug}`, rank: i + 1, ...(g.tag ? { tag: g.tag } : {}), ...(g.web ? { web: true } : {}), ...(g.roblox ? { was: robloxWas } : {}), icon, ...(cover ? { cover } : {}),
+      url: playLink(g), rank: i + 1, ...(g.tag ? { tag: g.tag } : {}), ...(g.web ? { web: true } : {}), ...(g.roblox ? { was: robloxWas } : {}), icon, ...(cover ? { cover } : {}),
     };
-    if (++done % 50 === 0) process.stdout.write(`  images: ${done}/${picked.length}\n`);
+    if (++done % 50 === 0) process.stdout.write(`  images: ${done}/${games.length}\n`);
   });
-  for (let i = 0; i < work.length; i += 6) await Promise.all(work.slice(i, i + 6).map((fn) => fn())); // six at a time
+  await sixAtATime(work, (fn) => fn());
   await shrinker?.close();
   fs.writeFileSync(CACHE, JSON.stringify(cache));
   const keep = new Set(out.flatMap((g) => [g.icon, g.cover].filter(Boolean).map((p) => path.basename(p))));

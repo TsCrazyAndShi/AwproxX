@@ -12,7 +12,7 @@ import { runtime } from '../proxy/runtime.js';
 import { catalog, MY_GENRE } from './catalog.js';
 import { lib } from './library.js';
 import { gameArt, gameCover } from './art.js';
-import { GameScreen, openInBrowser } from './player.js';
+import { GameScreen } from './player.js';
 
 const PAGE = 60;
 const ROW = 24; // cards in a home row; See all shows the rest
@@ -225,7 +225,7 @@ export class GameHub {
     };
     const mine = catalog.custom;
     return h('section', { class: 'stack-lg' },
-      h('div', {}, h('h1', { class: 'view-title' }, 'Add a game'), h('p', { class: 'muted' }, 'now.gg has many more Android games than this list. Open a game on now.gg, copy its address and paste it here. It plays on the same screen and follows your account.')),
+      h('div', {}, h('h1', { class: 'view-title' }, 'Add a game'), h('p', { class: 'muted' }, 'now.gg has more games than this list. Open a game on now.gg, copy its address and paste it here. It plays on the same screen and follows your account.')),
       h('form', { class: 'card stack-sm mine-form', onsubmit: add }, h('div', { class: 'row-wrap' }, link, name, h('button', { class: 'btn btn-primary', type: 'submit' }, icon('plus'), 'Add game'))),
       mine.length ? h('div', { class: 'grid-cards' }, mine.map((g) => h('div', { class: 'recent-item' }, this.card(g), h('button', { class: 'btn btn-sm btn-ghost', type: 'button', 'aria-label': `Remove ${g.name}`, onclick: () => catalog.removeCustom(g.id) }, icon('trash'), 'Remove')))) : h('p', { class: 'dim' }, 'Games you add appear here and under the genre "Added by you".'));
   }
@@ -262,9 +262,8 @@ export class GameHub {
       h('div', { class: 'gd-actions' },
         h('button', { class: `btn btn-lg ${app ? '' : 'btn-primary'}`, type: 'button', title: app ? 'Takes the game out of Start and off the desktop' : 'Puts the game in Start and on the AWprox OS desktop, where it opens straight into play', onclick: () => { const on = lib.toggleApp(g); toast(`${g.name} ${on ? 'installed' : 'uninstalled'}`, { type: 'ok', timeout: 2200, body: on ? 'Find it in Start and on the desktop.' : '' }); } }, icon(app ? 'trash' : 'download'), app ? 'Uninstall' : 'Install'),
         h('button', { class: `btn btn-lg ${fav ? 'faved' : ''}`, type: 'button', 'aria-pressed': String(fav), onclick: () => lib.toggleFavorite(g.id) }, icon('heart', { filled: fav }), fav ? 'Favorited' : 'Favorite'),
-        h('button', { class: 'btn btn-lg', type: 'button', onclick: () => openInBrowser(g) }, icon('external'), 'Open in a browser tab'),
         g.custom ? h('button', { class: 'btn btn-lg btn-ghost', type: 'button', onclick: () => { catalog.removeCustom(g.id); this.closeDetail(true); } }, icon('trash'), 'Remove') : null),
-      h('p', { class: 'gd-help dim' }, 'Install puts the game in Start and on the AWprox OS desktop, where it opens on a screen through the AWprox proxy, with a fullscreen button. The game itself runs on now.gg’s servers. ', h('a', { href: g.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open on now.gg directly'), ' skips the proxy.'));
+      h('p', { class: 'gd-help dim' }, `Install puts the game in Start and on the AWprox OS desktop, where it opens on a screen through the AWprox proxy, with a fullscreen button. ${g.web ? 'This web game is loaded from now.gg and runs in your browser.' : 'The game itself runs on now.gg’s servers.'} `, h('a', { href: g.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open on now.gg directly'), ' skips the proxy.'));
   }
 
   closeDetail(updateHash) {

@@ -6,7 +6,7 @@ import { icon } from '../core/icons.js';
 export const MODES = [
   ['Open AWprox', '/awprox', 'globe', 'The proxy browser: tabs, bookmarks, server profiles and a connection test.', true],
   ['AWprox OS', 'os', 'monitor', 'A full desktop with Files, Notes, Calculator, Messenger, Terminal and the browser as an app.'],
-  ['Cloud Gaming', '/cloud', 'cloud', 'Android games from now.gg, played on a screen through the proxy, with fullscreen.'],
+  ['Cloud Gaming', '/cloud', 'cloud', 'Games from now.gg (Android and web), played on a screen through the proxy, with fullscreen.'],
   ['AWprox AI', '/ai', 'sparkles', 'Chat with free AI models through OpenRouter. Messages go to the server, not through the proxy.'],
 ];
 const SECTIONS = [['what', 'Proxies'], ['how', 'How it works'], ['modes', 'Browser vs games'], ['privacy', 'Privacy'], ['setup', 'Setup'], ['limits', 'Limits'], ['faq', 'FAQ']];

@@ -1,4 +1,4 @@
-/* /cloud entry point: the Cloud Gaming hub (now.gg Android games). The game list ships inside the module graph, so
+/* /cloud entry point: the Cloud Gaming hub (now.gg Android and web games). The game list ships inside the module graph, so
  * the hub draws on the first frame with no extra request. */
 import { initTheme } from '../core/theme.js';
 import { enableTooltips } from '../core/ui.js';

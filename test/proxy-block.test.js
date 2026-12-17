@@ -39,6 +39,7 @@ test('blocking in a real browser', { skip: chrome ? false : 'no Chrome found', t
   await gotoApp(page, srv.base, `/awprox?url=${encodeURIComponent(`http://127.0.0.1:${target.port}/?v=1`)}`, { waitUntil: 'domcontentloaded' });
   for (let i = 0; i < 400 && !target.beacons.length; i++) await sleep(50);
   assert.ok(target.beacons.length, 'the page loaded through the proxy');
+  assert.equal(new URL(await page.evaluate(() => sessionStorage.getItem('awx.view')), srv.base).searchParams.get('url'), null, 'the one-time address is dropped once used, so a reload does not open it again');
   const frame = await (await page.$('iframe.pb-frame:not([hidden])')).contentFrame(); // its address shows the site's own path
   // "blocked": answered by the worker with a network error. "proxied": went on to the proxy server, which refused it.
   const probe = () => frame.evaluate(async () => { try { const r = await fetch('https://securepubads.g.doubleclick.net/tag/js/gpt.js'); return `proxied ${r.status}`; } catch { return 'blocked'; } });

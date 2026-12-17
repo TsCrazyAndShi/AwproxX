@@ -31,11 +31,13 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
   };
   const text = (page, sel = 'body') => page.evaluate((s) => document.querySelector(s)?.innerText || '', sel);
 
-  await t.test('the hub lists 400+ now.gg games with small local covers and icons, and nothing from the old store', async () => {
+  await t.test('the hub lists 700+ now.gg games (Android and web, only ones that open on now.gg) with small local covers and icons, and nothing from the old store', async () => {
     const page = await open('#/all');
     await page.waitForSelector('.grid-cards .gcard');
     const total = await page.evaluate(() => Number(document.querySelector('.row-head .dim').textContent.match(/\d+/)[0]));
-    assert.ok(total >= 400, `${total} games`);
+    assert.ok(total > 700, `${total} games`);
+    const web = await page.evaluate(async () => (await import('/js/games/catalog.js')).catalog.games.filter((g) => g.web).length);
+    assert.ok(web >= 250, `${web} web games`);
     assert.equal(await page.evaluate(() => document.querySelectorAll('.grid-cards .gcard').length), 60, 'shown 60 at a time');
     const body = await text(page);
     assert.match(body, /now\.gg/);
@@ -89,7 +91,7 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
       };
     });
     assert.equal(info.name, 'Roblox');
-    assert.deepEqual(info.trending, ['Roblox'], 'in the place its games had');
+    assert.equal(info.trending[0], 'Roblox', 'first in the trending row, in the place its games had');
     assert.match(info.url, /^https:\/\/now\.gg\/play\//, 'a now.gg page, which runs the Roblox app');
     assert.match(info.icon, /^\/img\/games\/19905-[0-9a-f]{10}\.webp$/);
     assert.equal((await fetch(srv.base + info.icon)).status, 200);
@@ -154,7 +156,7 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     await page.close();
   });
 
-  await t.test('the store has no Play button: a game page offers Install, Favorite and a browser tab', async () => {
+  await t.test('the store has no Play or browser-tab button: a game page offers Install and Favorite', async () => {
     const page = await open('#/home');
     await page.waitForSelector('.hero');
     // Games are played once installed, from Start or the desktop; nothing in the store starts one on the spot.
@@ -166,14 +168,7 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     assert.match(actions, /^(Un)?install$/im, 'Install, or Uninstall once an earlier step installed it');
     assert.match(actions, /Favorite/);
     assert.equal(await playButtons(), 0, 'none on the game page');
-    // The AWprox browser has no address of its own: it opens inside the XDS Global page, with the game in a tab.
-    await page.evaluate(() => [...document.querySelectorAll('.gd-actions button')].find((b) => /browser tab/.test(b.textContent)).click());
-    await page.waitForFunction((u) => document.documentElement.dataset.view === 'awprox' && window.__awproxBrowser?.tabs.some((x) => x.url === u), { timeout: 20000 }, GAME_URL);
-    assert.equal(await page.evaluate(() => location.pathname), '/');
-    // The game opened once: a reload does not open it again.
-    const url = new URL(await page.evaluate(() => sessionStorage.getItem('awx.view')), srv.base);
-    assert.equal(url.pathname, '/awprox');
-    assert.equal(url.searchParams.get('url'), null, 'the one-time address was dropped once used');
+    assert.doesNotMatch(actions, /browser/i, 'no Open in a browser tab');
     await page.close();
   });
 
@@ -232,7 +227,7 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     await page.close();
   });
 
-  await t.test('inside AWprox OS the game plays in the Games window, and a browser tab opens a Browser window', async () => {
+  await t.test('inside AWprox OS the game plays in the Games window, with no browser-tab button', async () => {
     const page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 800 });
     page.on('pageerror', (e) => problems.push(`os pageerror: ${e.message}`));
@@ -248,11 +243,7 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     const handle = await page.$('iframe[title="Cloud Gaming"]');
     assert.match(await page.evaluate((f) => f.getAttribute('allow'), handle), /fullscreen/);
     const frame = await handle.contentFrame();
-    await frame.evaluate(() => [...document.querySelectorAll('.gs-actions button')].find((b) => b.getAttribute('aria-label') === 'Open in a browser tab').click());
-    await page.waitForFunction(() => window.__os.desktop.wm.byApp('browser').length === 1, { timeout: 8000 });
-    const src = await page.evaluate(() => document.querySelector('iframe[title="AWprox browser"]').getAttribute('src'));
-    const q = new URL(src, 'http://x').searchParams;
-    assert.equal(q.get('url'), GAME_URL);
+    assert.deepEqual(await frame.evaluate(() => [...document.querySelectorAll('.gs-actions button')].map((b) => b.getAttribute('aria-label'))), ['Reload game', 'Fullscreen', 'Close game']);
     await page.close();
   });
 

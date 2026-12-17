@@ -1,4 +1,4 @@
-/* Game catalog: Android games that stream from now.gg, plus any now.gg game a visitor adds by its link.
+/* Game catalog: now.gg games (Android games that stream, and web games), plus any now.gg game a visitor adds by its link.
  * The list ships with the page (nowgg-data.js), so there is nothing to download before the hub can draw. */
 import { Emitter } from '../core/emitter.js';
 import { local } from '../core/storage.js';

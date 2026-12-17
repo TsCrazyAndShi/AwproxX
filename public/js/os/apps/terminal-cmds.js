@@ -1,22 +1,34 @@
-/* Terminal system commands, merged with the file commands. */
+/* Terminal system commands, merged with the file and text commands. */
 import { vfs } from '../vfs.js';
 import { APPS, APP_BY_ID } from '../apps.js';
 import { prefs } from '../../core/prefs.js';
 import { ACCENTS } from '../../core/settings-schema.js';
 import { formatBytes } from '../../core/dom.js';
 import { FS_COMMANDS, resolve, need } from './terminal-fs.js';
+import { TEXT_COMMANDS } from './terminal-text.js';
 import { adminCommand, isStaffUser } from './terminal-admin.js';
 
 export const COMMANDS = {
   ...FS_COMMANDS,
-  help: () => 'help ls cd pwd cat echo mkdir touch rm mv cp clear date whoami uname uptime neofetch apps open browse ps kill theme history\nTry: ls   open notes   browse example.com   echo hello > Desktop/hi.txt' + (isStaffUser() ? '\nstaff: admin   (type "admin" for its commands)' : ''),
+  ...TEXT_COMMANDS,
+  help: () => [
+    'files   ls cd pwd cat echo find tree mkdir touch rm mv cp',
+    'text    grep head tail wc sort uniq calc',
+    'system  apps open browse ps kill theme date whoami uname uptime neofetch clear history',
+    'shell   a | b   a > file   a >> file   a && b   a ; b   !! (last line)   Tab completes   Ctrl+C cancels',
+    'Try: ls | sort -r   calc 2^10   echo hello > Desktop/hi.txt   history | grep cd',
+    ...(isStaffUser() ? ['staff: admin   (type "admin" for its commands)'] : []),
+  ].join('\n'),
   admin: adminCommand,
   whoami: (_a, sh) => sh.user,
   date: () => new Date().toString(),
   uname: () => 'AWprox OS 1.0 (web)',
   uptime: () => `up ${Math.max(1, Math.round(performance.now() / 60000))} min`,
   clear: (_a, sh) => sh.clear(),
-  history: (_a, sh) => sh.history.map((c, i) => `${i + 1}  ${c}`).join('\n'),
+  history(args, sh) {
+    if (args[0] === '-c') { sh.history.length = 0; return ''; } // the shell saves the emptied list after this line
+    return sh.history.map((c, i) => `${String(i + 1).padStart(4)}  ${c}`).join('\n');
+  },
   apps: () => APPS.map((a) => `${a.id.padEnd(11)} ${a.name}`).join('\n'),
   ps: (_a, sh) => sh.os.desktop.wm.list.map((w) => `${w.id.slice(-6)}  ${w.appId.padEnd(10)} ${w.title}${w.state.minimized ? '  (minimized)' : ''}`).join('\n') || 'no windows open',
   kill(args, sh) {

@@ -56,7 +56,7 @@ function toRpn(tokens) {
 
 const fact = (n) => { if (n < 0 || !Number.isInteger(n) || n > 170) throw new Error('Invalid factorial'); let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
 
-function evaluate(src, deg) {
+export function evaluate(src, deg) {
   const st = [];
   for (const tk of toRpn(tokenize(src))) {
     if (tk.t === 'num') st.push(tk.v);
@@ -79,7 +79,7 @@ function evaluate(src, deg) {
   return st[0];
 }
 
-const fmt = (n) => { if (Number.isInteger(n) && Math.abs(n) < 1e15) return String(n); const s = Number(n.toPrecision(12)); return Math.abs(s) >= 1e15 || (Math.abs(s) < 1e-7 && s !== 0) ? s.toExponential(6) : String(s); };
+export const fmt = (n) => { if (Number.isInteger(n) && Math.abs(n) < 1e15) return String(n); const s = Number(n.toPrecision(12)); return Math.abs(s) >= 1e15 || (Math.abs(s) < 1e-7 && s !== 0) ? s.toExponential(6) : String(s); };
 
 export function mount(body) {
   let expr = '';

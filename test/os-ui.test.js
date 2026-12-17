@@ -86,6 +86,40 @@ test('os: desktop, terminal and task manager', { skip: chrome ? false : 'no Chro
     await page.waitForFunction(() => window.__os.desktop.wm.byApp('calculator').length === 0);
     await run('theme crimson');
     assert.equal(await page.evaluate(() => document.documentElement.dataset.accent), 'crimson');
+    // The shell: pipes, > and >> from any command, && (stops after a failure) and ; (goes on), and text tools.
+    const out = async (cmd) => {
+      const n = await page.evaluate(() => document.querySelectorAll('.term-row').length);
+      await run(cmd);
+      return page.evaluate((k) => [...document.querySelectorAll('.term-row')].slice(k + 1).map((e) => e.innerText).join('\n'), n);
+    };
+    assert.equal(await out('echo b > Desktop/abc.txt && echo a >> Desktop/abc.txt; echo c >> Desktop/abc.txt'), '');
+    assert.equal(await out('cat Desktop/abc.txt | sort'), 'a\nb\nc');
+    assert.equal(await out('cat Desktop/abc.txt|sort -r|head -n 2'), 'c\nb');
+    assert.equal(await out('grep -v b Desktop/abc.txt | wc -l'), '2');
+    assert.equal(await out('grep -i A Desktop/abc.txt'), 'a');
+    assert.equal(await out('ls Desktop > Desktop/list.txt && cat Desktop/list.txt | grep abc'), 'abc.txt');
+    assert.equal(await out('cat nothing.txt && echo no; echo yes'), 'nothing.txt: no such file or directory\nyes');
+    assert.equal(await out('echo "a | b; c > d"'), 'a | b; c > d', 'quoted operators are text');
+    assert.equal(await out('find / -name "*.txt" | grep abc'), '/Desktop/abc.txt');
+    assert.match(await out('tree Desktop'), /^\/Desktop\n(.*\n)*[├└]── abc\.txt/);
+    assert.equal(await out('calc (1 + 2) * 3^2'), '27');
+    assert.equal(await out('!!'), 'calc (1 + 2) * 3^2\n27', 'repeats the last command');
+    assert.match(await out('calc 2 +'), /Missing value|Incomplete/);
+    // Tab completes a command name, also after a pipe; Ctrl+C drops the line; history is kept for next time.
+    await page.type('.term-input', 'neof');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.querySelector('.term-input').value), 'neofetch ');
+    await page.evaluate(() => { document.querySelector('.term-input').value = 'ls | gr'; });
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.querySelector('.term-input').value), 'ls | grep ');
+    await page.keyboard.down('Control'); await page.keyboard.press('KeyC'); await page.keyboard.up('Control');
+    assert.equal(await page.evaluate(() => document.querySelector('.term-input').value), '');
+    assert.ok((await text()).endsWith('ls | grep ^C'));
+    assert.ok(JSON.parse(await page.evaluate(() => localStorage.getItem('awx.os.term.history'))).includes('calc (1 + 2) * 3^2'));
+    // browse opens a Browser window at the address.
+    await run('browse example.com');
+    await page.waitForFunction(() => window.__os.desktop.wm.byApp('browser').length === 1, { timeout: 8000 });
+    assert.equal(new URL(await page.evaluate(() => document.querySelector('iframe[title="AWprox browser"]').getAttribute('src')), 'http://x').searchParams.get('url'), 'https://example.com');
     await page.close();
   });
 

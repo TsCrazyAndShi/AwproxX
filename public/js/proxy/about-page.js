@@ -19,7 +19,7 @@ export function aboutPage(pageShell) {
       'Proxied sites run in the same browser origin as this app. Do not sign in to sensitive accounts through a proxy unless you accept that risk; hosting the proxy on its own domain reduces it.',
     ])),
     sec('Games through the proxy', ul([
-      'Cloud Gaming opens now.gg Android games through this proxy, but now.gg games do not stream through the AWprox engine yet. Open a game on now.gg directly to play it.',
+      'Cloud Gaming opens now.gg games through this proxy. Its web games play through it; its Android games do not stream through the AWprox engine yet, so open those on now.gg directly.',
       'The games run on now.gg\'s servers. now.gg can be busy, ask you to sign in or wait in a queue; if a game does not start, try again or open it on now.gg directly.',
     ])),
     sec('Limits', ul([

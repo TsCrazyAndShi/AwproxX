@@ -7,7 +7,6 @@ import { panicKeyHandler } from '../core/panic.js';
 import { runtime, FRAME_ALLOW, FRAME_SANDBOX } from '../proxy/runtime.js';
 import { profiles } from '../proxy/profiles.js';
 import { gameArt } from './art.js';
-import { go } from '../core/views.js';
 
 let preparing = null;
 /** Gets the proxy connected for games without showing anything. Safe to call many times (hover, opening a game). */
@@ -24,15 +23,6 @@ async function connect() {
   if (!(live && runtime.profile?.id === profile.id)) await runtime.start({ profile });
 }
 
-/** Opens a game in a normal proxy tab (a Browser window inside AWprox OS). */
-export function openInBrowser(game) {
-  if (document.documentElement.classList.contains('embed') && window.parent !== window) {
-    window.parent.postMessage({ type: 'awx:open-url', url: game.url }, location.origin);
-    return;
-  }
-  go(`/awprox?${new URLSearchParams({ url: game.url })}`); // the browser opens inside the XDS Global page
-}
-
 /** Finds a playing <video> in the proxied page or the frames inside it (they are same-origin through the proxy). */
 function streaming(doc, depth = 0) {
   if (!doc || depth > 2) return false;
@@ -45,9 +35,10 @@ function streaming(doc, depth = 0) {
 
 // Only the game: now.gg's page around it (header, ads, other games) is hidden and the game's section fills the screen.
 // Only while the game or its Play button is on the page, so a changed now.gg page shows whole, never blank. Dialogs
-// (sign-in, consent) stay. "Open in a browser tab" still shows the full page.
-const PLAYING = ':root:has(#js-game-video, #ng-play-browser-btn)';
-const GAME = 'section:has(#js-game-video, #ng-play-browser-btn):not(:has(section #js-game-video, section #ng-play-browser-btn))';
+// (sign-in, consent) stay. The game is an Android stream's video, or a web (HTML5) game's frame.
+const MARKS = ['#js-game-video', '#ng-play-browser-btn', '#htmlFrame'];
+const PLAYING = `:root:has(${MARKS.join(', ')})`;
+const GAME = `section:has(${MARKS.join(', ')}):not(:has(${MARKS.map((m) => `section ${m}`).join(', ')}))`;
 const GAME_ONLY = `${PLAYING}, ${PLAYING} body { overflow: hidden !important; background: #000 !important; }
 ${PLAYING} body * { visibility: hidden !important; }
 ${PLAYING} ${GAME}, ${PLAYING} ${GAME} *, ${PLAYING} [role=dialog], ${PLAYING} [role=dialog] *, ${PLAYING} dialog, ${PLAYING} dialog * { visibility: visible !important; }
@@ -91,10 +82,9 @@ export class GameScreen {
         h('div', { class: 'gs-actions' },
           h('button', { class: 'btn btn-icon btn-ghost', type: 'button', 'data-tip': 'Reload', 'aria-label': 'Reload game', onclick: () => this.reload() }, icon('reload')),
           this.fsBtn,
-          h('button', { class: 'btn btn-icon btn-ghost', type: 'button', 'data-tip': 'Open in a browser tab', 'aria-label': 'Open in a browser tab', onclick: () => openInBrowser(g) }, icon('external')),
           h('button', { class: 'btn btn-icon btn-ghost', type: 'button', 'data-tip': 'Close', 'aria-label': 'Close game', onclick: () => this.onClose() }, icon('x')))),
       h('div', { class: 'gs-body' }, this.stage),
-      h('p', { class: 'gs-hint dim' }, 'Press ', h('b', {}, 'Play in browser'), ' on now.gg to start. The game runs on now.gg’s servers: it may show its own ads, a queue or a busy message, and some games ask you to sign in to now.gg.'));
+      h('p', { class: 'gs-hint dim' }, 'Press ', h('b', {}, 'Play in browser'), ` on now.gg to start. ${g.web ? 'This web game is loaded from now.gg and runs in this page' : 'The game runs on now.gg’s servers'}: it may show its own ads, a queue or a busy message, and some games ask you to sign in to now.gg.`));
     const onFs = () => this.syncFullscreen();
     document.addEventListener('fullscreenchange', onFs);
     this.offs.push(() => document.removeEventListener('fullscreenchange', onFs));

@@ -1,6 +1,7 @@
-/* Cloud Gaming hub: now.gg games (Android games that stream from now.gg's servers, and now.gg's web games). Play opens
- * the game on a screen inside the hub, through the AWprox proxy, with a fullscreen button. Routes: #/home #/all
- * #/genre/<g> #/search/<q> #/installed #/favorites #/recent #/mine #/game/<id> (details) and #/play/<id> (the game screen). */
+/* Cloud Gaming hub: now.gg games (Android games that stream from now.gg's servers, and now.gg's web games). A game is
+ * installed from its page and played from Start or the AWprox OS desktop, which open it on a screen inside the hub, through
+ * the AWprox proxy, with a fullscreen button. Routes: #/home #/all #/genre/<g> #/search/<q> #/installed #/favorites
+ * #/recent #/mine #/game/<id> (details) and #/play/<id> (the game screen, where an installed game opens). */
 import { h, mount, debounce, timeAgo } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { logoEl } from '../core/brand.js';
@@ -11,7 +12,7 @@ import { runtime } from '../proxy/runtime.js';
 import { catalog, MY_GENRE } from './catalog.js';
 import { lib } from './library.js';
 import { gameArt, gameCover } from './art.js';
-import { GameScreen, prepareProxy, openInBrowser } from './player.js';
+import { GameScreen, openInBrowser } from './player.js';
 
 const PAGE = 60;
 const ROW = 24; // cards in a home row; See all shows the rest
@@ -25,7 +26,6 @@ const NAV = [
   { id: 'mine', label: 'Add a game', icon: 'plus' },
 ];
 const VIEWS = new Set([...NAV.map((n) => n.id), 'genre', 'search', 'game', 'play']);
-const warm = () => { if (prefs.get('performance.preload')) prepareProxy().catch(() => { /* shown when the game starts */ }); };
 const idle = (fn) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 1500));
 const stars = (g) => (g.rating ? `★ ${g.rating.toFixed(1)}` : '');
 
@@ -162,7 +162,7 @@ export class GameHub {
         h('div', { class: 'hero-body' },
           h('div', { class: 'row', style: { gap: '0.4rem', flexWrap: 'wrap' } }, h('span', { class: 'chip accent' }, g.tag === 'trending' ? 'Trending on now.gg' : 'Featured on now.gg'), h('span', { class: 'chip' }, icon('gamepad'), kind(g)), g.rating ? h('span', { class: 'chip' }, stars(g)) : null),
           h('h1', {}, g.name), h('p', { class: 'muted' }, [g.dev, g.genre].filter(Boolean).join(' · ')),
-          h('div', { class: 'row' }, h('a', { class: 'btn btn-primary btn-lg', href: `#/play/${g.id}`, onpointerenter: warm, onfocus: warm }, icon('play'), 'Play'), h('a', { class: 'btn btn-lg', href: `#/game/${g.id}` }, 'Details'))),
+          h('div', { class: 'row' }, h('a', { class: 'btn btn-primary btn-lg', href: `#/game/${g.id}` }, 'Details'))),
         h('div', { class: 'hero-dots' }, list.map((x, k) => h('button', { type: 'button', class: k === i ? 'on' : '', 'aria-label': `Show ${x.name}`, onclick: () => { i = k; paint(); } }))));
     };
     paint();
@@ -183,8 +183,7 @@ export class GameHub {
   card(g, eager = false) {
     const fav = lib.isFavorite(g.id);
     return h('a', { class: 'gcard', href: `#/game/${g.id}`, 'aria-label': g.name },
-      h('div', { class: 'gcard-art' }, gameCover(g, { eager }), g.web ? h('span', { class: 'gcard-kind' }, 'Web') : null,
-        h('span', { class: 'gcard-play', role: 'button', tabindex: -1, 'aria-label': `Play ${g.name}`, onpointerenter: warm, onclick: (e) => { e.preventDefault(); e.stopPropagation(); location.hash = `#/play/${g.id}`; } }, icon('play'))),
+      h('div', { class: 'gcard-art' }, gameCover(g, { eager }), g.web ? h('span', { class: 'gcard-kind' }, 'Web') : null),
       h('button', { class: `gcard-fav ${fav ? 'on' : ''}`, type: 'button', 'aria-label': fav ? 'Remove from favorites' : 'Add to favorites', 'aria-pressed': String(fav), onclick: (e) => { e.preventDefault(); e.stopPropagation(); lib.toggleFavorite(g.id); } }, icon('heart', { filled: fav })),
       h('div', { class: 'gcard-meta' }, h('div', { class: 'gcard-title truncate' }, g.name), h('div', { class: 'gcard-sub truncate' }, [g.genre, stars(g)].filter(Boolean).join(' · '))));
   }
@@ -245,7 +244,6 @@ export class GameHub {
     this.onDetailKey = (e) => { if (e.key === 'Escape' && !document.querySelector('.modal-backdrop')) this.closeDetail(true); };
     document.addEventListener('keydown', this.onDetailKey);
     this.paintDetail();
-    warm(); // someone looking at a game is likely to press Play: connect the proxy now
   }
 
   paintDetail() {
@@ -261,12 +259,11 @@ export class GameHub {
           h('div', { class: 'row', style: { gap: '0.4rem', flexWrap: 'wrap' } }, h('span', { class: 'chip' }, icon('gamepad'), kind(g)), h('a', { class: 'chip', href: `#/genre/${encodeURIComponent(g.genre)}` }, g.genre), g.rating ? h('span', { class: 'chip' }, `${stars(g)} on now.gg`) : null),
           g.dev ? h('div', { class: 'muted' }, `By ${g.dev}`) : null)),
       h('div', { class: 'gd-actions' },
-        h('a', { class: 'btn btn-primary btn-lg', href: `#/play/${g.id}` }, icon('play'), 'Play'),
+        h('button', { class: `btn btn-lg ${app ? '' : 'btn-primary'}`, type: 'button', title: app ? 'Takes the game out of Start and off the desktop' : 'Puts the game in Start and on the AWprox OS desktop, where it opens straight into play', onclick: () => { const on = lib.toggleApp(g); toast(`${g.name} ${on ? 'installed' : 'uninstalled'}`, { type: 'ok', timeout: 2200, body: on ? 'Find it in Start and on the desktop.' : '' }); } }, icon(app ? 'trash' : 'download'), app ? 'Uninstall' : 'Install'),
         h('button', { class: `btn btn-lg ${fav ? 'faved' : ''}`, type: 'button', 'aria-pressed': String(fav), onclick: () => lib.toggleFavorite(g.id) }, icon('heart', { filled: fav }), fav ? 'Favorited' : 'Favorite'),
-        h('button', { class: 'btn btn-lg', type: 'button', title: app ? 'Takes the game out of Start and off the desktop' : 'Puts the game in Start and on the AWprox OS desktop, where it opens straight into play', onclick: () => { const on = lib.toggleApp(g); toast(`${g.name} ${on ? 'installed' : 'uninstalled'}`, { type: 'ok', timeout: 2200, body: on ? 'Find it in Start and on the desktop.' : '' }); } }, icon(app ? 'trash' : 'download'), app ? 'Uninstall' : 'Install'),
         h('button', { class: 'btn btn-lg', type: 'button', onclick: () => openInBrowser(g) }, icon('external'), 'Open in a browser tab'),
         g.custom ? h('button', { class: 'btn btn-lg btn-ghost', type: 'button', onclick: () => { catalog.removeCustom(g.id); this.closeDetail(true); } }, icon('trash'), 'Remove') : null),
-      h('p', { class: 'gd-help dim' }, 'Play opens the game on a screen here, through the AWprox proxy, with a fullscreen button. The game itself runs on now.gg’s servers. ', h('a', { href: g.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open on now.gg directly'), ' skips the proxy.'));
+      h('p', { class: 'gd-help dim' }, 'Install puts the game in Start and on the AWprox OS desktop, where it opens on a screen through the AWprox proxy, with a fullscreen button. The game itself runs on now.gg’s servers. ', h('a', { href: g.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open on now.gg directly'), ' skips the proxy.'));
   }
 
   closeDetail(updateHash) {

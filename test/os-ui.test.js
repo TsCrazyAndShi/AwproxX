@@ -107,6 +107,42 @@ test('os: desktop, terminal and task manager', { skip: chrome ? false : 'no Chro
     await page.close();
   });
 
+  await t.test('a window goes full screen like a game, and covers the whole page when the browser refuses', async () => {
+    const page = await open('/os');
+    await page.evaluate(() => window.__os.desktop.launch('notes'));
+    const win = '.wm-win.shown';
+    const bar = (shown) => page.waitForFunction((w, s) => (getComputedStyle(document.querySelector(`${w} .wm-bar`)).transform === 'none') === s, { timeout: 5000 }, win, shown);
+    await page.waitForSelector(`${win} [aria-label="Full screen"]`);
+    // The window fills the display; its title bar steps aside and comes back when the pointer reaches the top edge.
+    await page.click(`${win} [aria-label="Full screen"]`);
+    await page.waitForFunction(() => document.fullscreenElement?.classList.contains('wm-win'), { timeout: 5000 });
+    assert.deepEqual(await page.evaluate(() => { const r = document.fullscreenElement.getBoundingClientRect(); return [r.width, r.height]; }), [1280, 800]);
+    await bar(false);
+    await page.mouse.move(640, 2);
+    await bar(true);
+    await page.click(`${win} [aria-label="Exit full screen"]`);
+    await page.waitForFunction(() => !document.fullscreenElement, { timeout: 5000 });
+    // A browser that refuses full screen (iPhone, some managed devices): the window covers the whole page, taskbar too.
+    await page.evaluate(() => { window.realFs = Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('refused')); });
+    await page.click(`${win} [aria-label="Full screen"]`);
+    const covers = () => page.evaluate((w) => { const el = document.querySelector(w); const r = el.getBoundingClientRect(); return [r.width, r.height, el.contains(document.elementFromPoint(640, 790))]; }, win);
+    await page.waitForFunction((w) => document.querySelector(w).classList.contains('fs-page'), { timeout: 5000 }, win);
+    assert.deepEqual(await covers(), [1280, 800, true], 'over the taskbar');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction((w) => !document.querySelector(w).classList.contains('fs-page'), { timeout: 5000 }, win);
+    assert.equal((await covers())[2], false, 'the taskbar is on top again');
+    // The browser's full screen shows above any page layer, so the panic screen and the lock screen leave it first.
+    await page.evaluate(() => { Element.prototype.requestFullscreen = window.realFs; });
+    for (const cover of [() => import('/js/core/panic.js').then((m) => m.hideScreen()), () => { window.__os.lock(); }]) {
+      await page.click(`${win} [aria-label="Full screen"]`);
+      await page.waitForFunction(() => document.fullscreenElement, { timeout: 5000 });
+      await page.evaluate(cover);
+      await page.waitForFunction(() => !document.fullscreenElement, { timeout: 5000 });
+      await page.evaluate(() => import('/js/core/panic.js').then((m) => m.showScreen()));
+    }
+    await page.close();
+  });
+
   await t.test('the AWprox browser on its own (inside the XDS Global page) is the bare proxy browser, not the desktop', async () => {
     const page = await browser.newPage();
     await gotoApp(page, srv.base, `/awprox`, { waitUntil: 'networkidle2' });

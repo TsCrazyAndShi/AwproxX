@@ -7,6 +7,8 @@ const HANDLES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 const SNAP_EDGE = 8;
 /** Phones get one full-screen app at a time: no dragging, resizing or snapping. Matches the CSS breakpoint. */
 export const PHONE = matchMedia('(max-width: 700px)');
+/** A window in full screen: the browser's own, or covering the whole page where the browser refuses it. */
+const isFull = (win) => document.fullscreenElement === win.el || win.el.classList.contains('fs-page');
 
 export class WindowManager extends Emitter {
   /**
@@ -24,6 +26,9 @@ export class WindowManager extends Emitter {
     this.preview = h('div', { class: 'wm-snap', hidden: true });
     layer.append(this.shield, this.preview);
     window.addEventListener('resize', () => this.refit());
+    document.addEventListener('fullscreenchange', () => { for (const w of this.windows.values()) this.syncFull(w); });
+    // Esc leaves the page-covering full screen too (the browser's own leaves by itself).
+    document.addEventListener('keydown', (e) => { const w = e.key === 'Escape' && this.list.find((x) => x.el.classList.contains('fs-page')); if (w) this.fullscreen(w.id, false); });
   }
 
   get list() { return [...this.windows.values()]; }
@@ -94,9 +99,11 @@ export class WindowManager extends Emitter {
     const ico = h('span', { class: 'wm-icon' }, win.img ? h('img', { src: win.img, alt: '', width: 16, height: 16, draggable: 'false' }) : icon(win.icon));
     const btn = (cls, name, label, fn) => h('button', { class: `wm-btn ${cls}`, type: 'button', 'aria-label': label, 'data-tip': label, 'data-tip-pos': 'bottom', onclick: (e) => { e.stopPropagation(); fn(); }, onpointerdown: (e) => e.stopPropagation() }, icon(name));
     const max = btn('max', 'maximize', 'Maximize', () => this.maximize(win.id));
-    const bar = h('div', { class: 'wm-bar' }, ico, title, h('div', { class: 'wm-ctrls' }, btn('min', 'minus', 'Minimize', () => this.minimize(win.id)), win.resizable ? max : null, btn('close', 'x', 'Close', () => this.close(win.id))));
+    const fs = btn('fs', 'fullscreen', 'Full screen', () => this.fullscreen(win.id));
+    const bar = h('div', { class: 'wm-bar' }, ico, title, h('div', { class: 'wm-ctrls' }, win.resizable ? fs : null, btn('min', 'minus', 'Minimize', () => this.minimize(win.id)), win.resizable ? max : null, btn('close', 'x', 'Close', () => this.close(win.id))));
     const body = h('div', { class: 'wm-body' });
-    const el = h('section', { class: 'wm-win', role: 'dialog', 'aria-label': win.title, tabindex: -1 }, bar, body);
+    // wm-edge: in full screen, the strip along the top that brings the title bar back (os-windows.css).
+    const el = h('section', { class: 'wm-win', role: 'dialog', 'aria-label': win.title, tabindex: -1 }, h('div', { class: 'wm-edge' }), bar, body);
     if (win.resizable) for (const hd of HANDLES) el.append(h('div', { class: `wm-rs wm-rs-${hd}`, 'data-h': hd }));
     win.el = el;
     win.bar = bar;
@@ -104,8 +111,9 @@ export class WindowManager extends Emitter {
     win.titleEl = title;
     win.iconEl = ico;
     win.maxBtn = max;
+    win.fsBtn = fs;
     el.addEventListener('pointerdown', () => { if (this.activeId !== win.id) this.focus(win.id); }, true);
-    bar.addEventListener('dblclick', () => win.resizable && this.maximize(win.id));
+    bar.addEventListener('dblclick', () => win.resizable && !isFull(win) && this.maximize(win.id));
     bar.addEventListener('pointerdown', (e) => this.startDrag(win, e));
     el.addEventListener('pointerdown', (e) => { const hd = e.target.dataset?.h; if (hd) this.startResize(win, hd, e); });
   }
@@ -120,6 +128,7 @@ export class WindowManager extends Emitter {
   close(id) {
     const win = this.windows.get(id);
     if (!win) return;
+    if (document.fullscreenElement === win.el) document.exitFullscreen().catch(() => {});
     for (const fn of win.closers) { try { fn(); } catch (e) { console.error(e); } }
     try { win.app?.destroy?.(); } catch (e) { console.error(e); }
     win.el.classList.remove('shown');
@@ -151,6 +160,7 @@ export class WindowManager extends Emitter {
   minimize(id) {
     const win = this.windows.get(id);
     if (!win || win.state.minimized) return;
+    if (isFull(win)) this.fullscreen(id, false);
     win.state.minimized = true;
     win.el.classList.add('minimizing');
     setTimeout(() => { if (win.state.minimized) { win.el.classList.add('min'); win.el.classList.remove('minimizing'); } }, 180);
@@ -189,6 +199,37 @@ export class WindowManager extends Emitter {
     else { Object.assign(win.state, win.restore || {}, { maximized: false }); }
     this.applyRect(win);
     this.emit('change');
+  }
+
+  /**
+   * Full screen, as on a game screen: the window fills the display and its title bar steps aside until the pointer reaches
+   * the top edge. Where the browser refuses (iPhone, some managed devices) the window covers the whole page instead,
+   * taskbar included. Esc leaves either kind.
+   */
+  async fullscreen(id, want) {
+    const win = this.windows.get(id);
+    if (!win) return;
+    const on = want ?? !isFull(win);
+    if (on === isFull(win)) return;
+    if (on) {
+      try { await win.el.requestFullscreen({ navigationUI: 'hide' }); } catch { win.el.classList.add('fs-page'); }
+      if (win.bar.contains(document.activeElement)) win.el.focus({ preventScroll: true }); // a key press would bring the bar back (:focus-visible)
+      win.el.classList.add('fs-reveal'); // the title bar shows a moment, so people see where it went
+      setTimeout(() => win.el.classList.remove('fs-reveal'), 2000);
+    } else {
+      win.el.classList.remove('fs-page');
+      if (document.fullscreenElement === win.el) await document.exitFullscreen().catch(() => {});
+    }
+    this.syncFull(win);
+  }
+
+  syncFull(win) {
+    const on = isFull(win);
+    const label = on ? 'Exit full screen' : 'Full screen';
+    win.fsBtn?.replaceChildren(icon(on ? 'fullscreen-exit' : 'fullscreen'));
+    win.fsBtn?.setAttribute('aria-label', label);
+    if (win.fsBtn) win.fsBtn.dataset.tip = label;
+    try { win.app?.onResize?.(); } catch { /* app hook */ }
   }
 
   snap(win, side) {
@@ -232,7 +273,7 @@ export class WindowManager extends Emitter {
 
   // ----------------------------------------------------------------- dragging
   startDrag(win, e) {
-    if (e.button !== 0 || PHONE.matches || e.target.closest('.wm-ctrls')) return;
+    if (e.button !== 0 || PHONE.matches || isFull(win) || e.target.closest('.wm-ctrls')) return;
     const startX = e.clientX;
     const startY = e.clientY;
     const origin = { ...win.state };

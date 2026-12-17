@@ -1,7 +1,7 @@
 'use strict';
 /**
- * Cloud Gaming in a real browser: the now.gg game list, details, favourites, adding a game by its link, and Play opening
- * the game on a screen inside the hub through the proxy, with fullscreen. now.gg itself is never contacted: the proxy
+ * Cloud Gaming in a real browser: the now.gg game list, details, favourites, adding a game by its link, installing, and
+ * an installed game opening on a screen inside the hub through the proxy, with fullscreen. now.gg itself is never contacted: the proxy
  * server here refuses it (PROXY_BLOCKED_HOSTNAMES), so only AWprox's own behaviour is tested. Needs Chrome; skipped otherwise.
  */
 const test = require('node:test');
@@ -126,12 +126,18 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     await page.close();
   });
 
-  await t.test('details offer Play, Favorite and a browser tab', async () => {
-    const page = await open(`#/game/${GAME_ID}`);
+  await t.test('the store has no Play button: a game page offers Install, Favorite and a browser tab', async () => {
+    const page = await open('#/home');
+    await page.waitForSelector('.hero');
+    // Games are played once installed, from Start or the desktop; nothing in the store starts one on the spot.
+    const playButtons = () => page.evaluate(() => document.querySelectorAll('a[href^="#/play/"], .gcard-play').length + [...document.querySelectorAll('a, button')].filter((b) => /^\s*Play\s*$/.test(b.textContent)).length);
+    assert.equal(await playButtons(), 0, 'none on the featured game or the game cards');
+    await page.evaluate((id) => { location.hash = `#/game/${id}`; }, GAME_ID);
     await page.waitForSelector('.gd-actions');
     const actions = await text(page, '.gd-actions');
-    assert.match(actions, /Play/);
+    assert.match(actions, /^(Un)?install$/im, 'Install, or Uninstall once an earlier step installed it');
     assert.match(actions, /Favorite/);
+    assert.equal(await playButtons(), 0, 'none on the game page');
     // The AWprox browser has no address of its own: it opens inside the XDS Global page, with the game in a tab.
     await page.evaluate(() => [...document.querySelectorAll('.gd-actions button')].find((b) => /browser tab/.test(b.textContent)).click());
     await page.waitForFunction((u) => document.documentElement.dataset.view === 'awprox' && window.__awproxBrowser?.tabs.some((x) => x.url === u), { timeout: 20000 }, GAME_URL);
@@ -143,9 +149,9 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     await page.close();
   });
 
-  await t.test('Play opens the game on a screen through the proxy, with fullscreen', async () => {
+  await t.test('an installed game opens on a screen through the proxy, with fullscreen', async () => {
     const page = await open('#/home');
-    await page.evaluate((id) => { location.hash = `#/play/${id}`; }, GAME_ID);
+    await page.evaluate((id) => { location.hash = `#/play/${id}`; }, GAME_ID); // where Start and the desktop open it
     await page.waitForSelector('.gs .gs-stage');
     await page.waitForSelector('.gs-frame', { timeout: 30000 });
     // The frame shows the game through the AWprox engine: /ax/<now.gg's origin in base64url>/<the game's path>.
@@ -208,14 +214,12 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     });
     await gotoApp(page, srv.base, '/os', { waitUntil: 'networkidle2' });
     await page.waitForSelector('.os-dock');
-    await page.evaluate((id) => window.__os.desktop.launch('store', { game: id }), GAME_ID);
+    await page.evaluate((id) => window.__os.desktop.launch('store', { game: id, play: true }), GAME_ID); // as an installed game opens
     // Watched from the page: a frame handle taken before the window has loaded the hub can miss it (seen under load).
-    await page.waitForFunction(() => { try { return Boolean(document.querySelector('iframe[title="Cloud Gaming"]').contentDocument.querySelector('.gd-actions')); } catch { return false; } }, { polling: 200, timeout: 30000 });
+    await page.waitForFunction(() => { try { return Boolean(document.querySelector('iframe[title="Cloud Gaming"]').contentDocument.querySelector('.gs .gs-stage')); } catch { return false; } }, { polling: 200, timeout: 30000 });
     const handle = await page.$('iframe[title="Cloud Gaming"]');
     assert.match(await page.evaluate((f) => f.getAttribute('allow'), handle), /fullscreen/);
     const frame = await handle.contentFrame();
-    await frame.evaluate(() => [...document.querySelectorAll('.gd-actions a')].find((a) => /Play/.test(a.textContent)).click());
-    await frame.waitForSelector('.gs .gs-stage');
     await frame.evaluate(() => [...document.querySelectorAll('.gs-actions button')].find((b) => b.getAttribute('aria-label') === 'Open in a browser tab').click());
     await page.waitForFunction(() => window.__os.desktop.wm.byApp('browser').length === 1, { timeout: 8000 });
     const src = await page.evaluate(() => document.querySelector('iframe[title="AWprox browser"]').getAttribute('src'));

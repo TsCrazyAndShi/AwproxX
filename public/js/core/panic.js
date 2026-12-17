@@ -67,6 +67,7 @@ export const isHidden = () => Boolean(cover);
 
 export function hideScreen({ silence = true } = {}) {
   if (cover) return;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); // full screen shows above any z-index
   cover = document.createElement('div');
   cover.id = 'awx-panic';
   cover.setAttribute('aria-hidden', 'true');

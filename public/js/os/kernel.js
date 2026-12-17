@@ -57,6 +57,7 @@ export async function startOS() {
     },
     async lock(reason = '') {
       if (!desktop) return;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); // a full-screen window would show over the lock screen
       desktop.root.inert = true;
       layer.hidden = false;
       await showLockScreen(layer, { reason });

@@ -6,7 +6,7 @@ import { toast, modal, confirmDialog } from '../../core/ui.js';
 import { createSettingsPanel, registerSettingRenderer, registerSettingAction } from '../../ui/settings-panel.js';
 import '../../ui/settings-actions.js';
 import '../../ui/account.js';
-import { APPS, appTile } from '../apps.js';
+import { APPS, APP_BY_ID, appTile } from '../apps.js';
 import { WALLPAPERS, wallpaperUrl, saveCustomWallpaper, clearCustomWallpaper, loadCustomWallpaper } from '../wallpapers.js';
 import { profile } from '../profile.js';
 import { vfs } from '../vfs.js';
@@ -45,13 +45,13 @@ registerSettingRenderer('wallpaper', () => wallpaperPicker());
 registerSettingRenderer('dock-pinned', (item) => {
   const root = h('div', { class: 'app-list' });
   const paint = () => {
-    const pinned = prefs.get(item.id).filter((id) => APPS.some((a) => a.id === id));
+    const pinned = prefs.get(item.id).filter((id) => APP_BY_ID.has(id)); // sites pinned from the taskbar too (apps.js siteApp)
     const rest = APPS.filter((a) => !pinned.includes(a.id));
     const row = (a, i, on) => h('div', { class: 'app-list-row' }, appTile(a, 28), h('span', { class: 'grow' }, a.name),
       on ? h('button', { class: 'btn btn-icon btn-sm btn-ghost', type: 'button', 'aria-label': `Move ${a.name} up`, disabled: i === 0, onclick: () => { const p = [...pinned]; [p[i - 1], p[i]] = [p[i], p[i - 1]]; prefs.set(item.id, p); paint(); } }, icon('arrow-up')) : null,
       on ? h('button', { class: 'btn btn-icon btn-sm btn-ghost', type: 'button', 'aria-label': `Move ${a.name} down`, disabled: i === pinned.length - 1, onclick: () => { const p = [...pinned]; [p[i + 1], p[i]] = [p[i], p[i + 1]]; prefs.set(item.id, p); paint(); } }, icon('arrow-down')) : null,
       h('button', { class: `btn btn-sm ${on ? '' : 'btn-primary'}`, type: 'button', onclick: () => { prefs.set(item.id, on ? pinned.filter((x) => x !== a.id) : [...pinned, a.id]); paint(); } }, on ? 'Unpin' : 'Pin'));
-    mountEl(root, h('div', { class: 'dim', style: { fontSize: '0.78rem', margin: '0 0 0.3rem' } }, 'In the dock'), ...pinned.map((id, i) => row(APPS.find((a) => a.id === id), i, true)), rest.length ? h('div', { class: 'dim', style: { fontSize: '0.78rem', margin: '0.7rem 0 0.3rem' } }, 'Not pinned') : null, ...rest.map((a, i) => row(a, i, false)));
+    mountEl(root, h('div', { class: 'dim', style: { fontSize: '0.78rem', margin: '0 0 0.3rem' } }, 'In the dock'), ...pinned.map((id, i) => row(APP_BY_ID.get(id), i, true)), rest.length ? h('div', { class: 'dim', style: { fontSize: '0.78rem', margin: '0.7rem 0 0.3rem' } }, 'Not pinned') : null, ...rest.map((a, i) => row(a, i, false)));
   };
   paint();
   return root;

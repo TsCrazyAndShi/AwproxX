@@ -1,9 +1,9 @@
-/* Desktop icons: app shortcuts, games added from the Games hub, the site shortcuts (also on the browser's new tab page), and everything in the Desktop folder. Click to select, double-click or Enter to open.
+/* Desktop icons: app shortcuts, games added from the Games hub, the site shortcuts (also on the browser's new tab page; here each opens as an app in a window of its own), and everything in the Desktop folder. Click to select, double-click or Enter to open.
  * On touch screens one tap opens, like a phone home screen. */
 import { h, mount } from '../core/dom.js';
 import { prefs } from '../core/prefs.js';
 import { contextMenu, toast, confirmDialog, promptDialog } from '../core/ui.js';
-import { APP_BY_ID, appTile } from './apps.js';
+import { APP_BY_ID, appTile, siteApp } from './apps.js';
 import { vfs, ROOT } from './vfs.js';
 import { shortcuts, shortcutIcon } from '../proxy/shortcuts.js';
 import { siteIconEvents } from '../proxy/site-icons.js';
@@ -65,7 +65,7 @@ export class DesktopIcons {
   open(it) {
     if (it.app) this.d.launch(it.app.id);
     else if (it.game) this.d.launch('store', { game: it.game.id, play: true });
-    else if (it.site) this.d.launch('browser', { url: it.site.url });
+    else if (it.site) this.d.launch(siteApp(it.site).id); // a window of its own, like a game (apps/site.js)
     else this.d.os.openFile(it.node);
   }
 

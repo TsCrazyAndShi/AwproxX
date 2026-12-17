@@ -92,7 +92,7 @@ test('movies, soundboard and system sounds in AWprox OS', { skip: chrome ? false
     await page.evaluate(() => {
       const d = window.__os.desktop;
       const launch = d.launch.bind(d);
-      d.launch = (id, args) => { if (id !== 'browser') return launch(id, args); window.__opened = args?.url; return null; }; // no real site is opened
+      d.launch = (id, args) => { if (id !== 'browser' && !id.startsWith('site:')) return launch(id, args); window.__opened = args?.url || id; return null; }; // no real site is opened
       d.launch('movies');
     });
     await page.waitForSelector('.movie-card');
@@ -106,7 +106,7 @@ test('movies, soundboard and system sounds in AWprox OS', { skip: chrome ? false
     await page.waitForSelector('.movie-site');
     assert.equal(await page.$$eval('.movie-site', (s) => s.length), 4);
     await page.click('.movie-site');
-    assert.equal(await page.evaluate(() => window.__opened), 'https://tubitv.com/', 'a movie site opens in the Browser');
+    assert.equal(await page.evaluate(() => window.__opened), 'site:https://tubitv.com/', 'a movie site opens in a window of its own, not the Browser');
   });
 
   await t.test('a Soundboard pad plays its sound', async () => {

@@ -1,10 +1,11 @@
 /* Movies: free, legal full-length films (public domain classics and open movies from the Internet Archive, each played
- * through AWprox's engine by scripts/build-movies.js before it was listed), and free movie sites to open in the Browser.
- * A film streams through this AWprox server, like any page in the Browser. */
+ * through AWprox's engine by scripts/build-movies.js before it was listed), and free movie sites, each opening in a
+ * window of its own. A film streams through this AWprox server, like any page in the Browser. */
 import { h, mount } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
 import { awxEncode } from '../../proxy/awx.js';
 import { MOVIE_SITES, shippedIconUrl } from '../../proxy/shortcut-sites.js';
+import { siteApp } from '../apps.js';
 import { FILMS } from './films.js';
 
 export function mount_(body, ctx) {
@@ -29,8 +30,8 @@ export function mount_(body, ctx) {
       shelf('Open movies', FILMS.filter((f) => f.kind === 'open')),
       h('section', {},
         h('h3', {}, 'Free movie sites'),
-        h('p', { class: 'hint' }, 'Free with ads, in the Browser. Whether a site works through the proxy is not guaranteed.'),
-        h('div', { class: 'movie-sites' }, MOVIE_SITES.map((s) => h('button', { class: 'movie-site', type: 'button', onclick: () => browse(s.url) },
+        h('p', { class: 'hint' }, 'Free with ads, each in a window of its own. Whether a site works through the proxy is not guaranteed.'),
+        h('div', { class: 'movie-sites' }, MOVIE_SITES.map((s) => h('button', { class: 'movie-site', type: 'button', onclick: () => ctx.os.desktop.launch(siteApp(s).id) },
           h('img', { src: shippedIconUrl(s.icon || s.id), alt: '' }),
           h('span', {}, h('b', {}, s.name), h('span', { class: 'muted' }, s.about)))))));
     root.scrollTop = 0;

@@ -43,8 +43,19 @@ class ProxyFrame {
   }
 
   go(url) { this.iframe.src = awxEncode(url, this.tor); }
-  back() { try { this.iframe.contentWindow?.history.back(); } catch { /* ignore */ } }
-  forward() { try { this.iframe.contentWindow?.history.forward(); } catch { /* ignore */ } }
+  back() { this.traverse('back'); }
+  forward() { this.traverse('forward'); }
+
+  /** Through this frame's own pages. history.back() steps the whole tab's history, so it could move another frame (a
+   * window or tab that changed page since); the Navigation API keeps to this one. */
+  traverse(dir) {
+    try {
+      const w = this.iframe.contentWindow;
+      const nav = w?.navigation;
+      if (!nav) w?.history[dir]();
+      else if (dir === 'back' ? nav.canGoBack : nav.canGoForward) for (const p of Object.values(nav[dir]())) p.catch(() => {}); // a newer navigation may cancel it
+    } catch { /* ignore */ }
+  }
   reload() { try { this.iframe.contentWindow?.location.reload(); } catch { this.iframe.src = this.iframe.src; } }
 
   /** Turn a proxied URL (location or link href) back into the real address, or null. */

@@ -9,7 +9,7 @@ import { profiles } from '../proxy/profiles.js';
 import { gameArt } from './art.js';
 
 let preparing = null;
-/** Gets the proxy connected for games without showing anything. Safe to call many times (hover, opening a game). */
+/** Gets the proxy connected for games (and site windows, os/apps/site.js) without showing anything. Safe to call many times (hover, opening a game). */
 export function prepareProxy() {
   if (!preparing) preparing = connect().finally(() => { preparing = null; });
   return preparing;

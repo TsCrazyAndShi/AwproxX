@@ -92,8 +92,16 @@ test('site shortcuts on the new tab page and the AWprox OS desktop', { skip: chr
     await page.close();
   });
 
-  await t.test('the OS desktop shows the same shortcuts, and one opens the site in a Browser window', async () => {
+  await t.test('the OS desktop shows the same shortcuts, and one opens like an app: a window of its own with only the site, as a game opens', async () => {
+    const site = await fakeSite({
+      '/': '<!doctype html><title>Site app</title><a id="next" href="/two">Two</a> <a id="away" href="/away" target="_blank">Away</a>',
+      '/two': '<!doctype html><title>Two</title>',
+      '/away': '<!doctype html><title>Away</title>',
+    });
+    t.after(() => site.close());
+    const id = `site:${site.origin}/`;
     const page = await open('/os', () => {
+      if (window.top !== window) return; // this runs in every new frame too (the sites, the Browser): it would wipe the settings made below
       localStorage.setItem('awx.os.profile', JSON.stringify({ deviceName: 'T', displayName: 'Sam', avatarColor: 10, mode: 'guest', setupDone: true, setupStep: 0, setupDraft: {}, pin: null, fails: 0, lockedUntil: 0, createdAt: 1 }));
       localStorage.setItem('awx.os.welcomed', 'true');
       localStorage.setItem('awx.prefs.v1', JSON.stringify({ 'startup.boot': false }));
@@ -102,11 +110,61 @@ test('site shortcuts on the new tab page and the AWprox OS desktop', { skip: chr
     await page.waitForFunction((names) => names.every((n) => [...document.querySelectorAll('.dicon-label')].some((e) => e.textContent === n)), { timeout: 15000, polling: 100 }, SITES);
     const icon = await page.evaluate(() => { const b = [...document.querySelectorAll('.dicon')].find((d) => d.textContent === 'TikTok'); return new URL(b.querySelector('img').src).pathname; });
     assert.equal(icon, '/img/sites/tiktok.webp');
-    await page.evaluate(() => [...document.querySelectorAll('.dicon')].find((d) => d.textContent === 'TikTok').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+    assert.equal(await page.evaluate(async () => (await import('/js/os/apps.js')).APP_BY_ID.get('site:https://www.tiktok.com/')?.img), '/img/sites/tiktok.webp', 'its window and taskbar button show the same icon');
+
+    await page.evaluate(async (url) => (await import('/js/proxy/shortcuts.js')).shortcuts.add('Site app', url), `${site.origin}/`);
+    await page.waitForFunction(() => [...document.querySelectorAll('.dicon-label')].some((e) => e.textContent === 'Site app'), { timeout: 5000 });
+    const openIt = () => page.evaluate(() => [...document.querySelectorAll('.dicon')].find((d) => d.querySelector('.dicon-label')?.textContent === 'Site app').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+    const win = (i) => `window.__os.desktop.wm.byApp(${JSON.stringify(id)})[${i}]`;
+    const frame = (i) => `${win(i)}.body.querySelector('.site-frame')`;
+    const showing = (i, title) => page.waitForFunction(`(() => { try { return ${frame(i)}.contentDocument.title === ${JSON.stringify(title)}; } catch { return false; } })()`, { timeout: 20000, polling: 100 });
+    await openIt();
+    await showing(0, 'Site app');
+    assert.deepEqual(await page.evaluate(`(() => {
+      const w = ${win(0)};
+      return { windows: window.__os.desktop.wm.byApp(${JSON.stringify(id)}).length, title: w.title, browser: window.__os.desktop.wm.byApp('browser').length, loaded: w.body.querySelector('.site-veil').hidden, browserBars: Boolean(w.body.querySelector('input, .pb-tabs')), taskbar: Boolean(document.querySelector('.os-dock-item[data-app="' + CSS.escape(${JSON.stringify(id)}) + '"]')) };
+    })()`), { windows: 1, title: 'Site app', browser: 0, loaded: true, browserBars: false, taskbar: true });
+    await new Promise((r) => setTimeout(r, 800)); // past the double-click guard
+    await openIt();
+    assert.equal(await page.evaluate(`window.__os.desktop.wm.byApp(${JSON.stringify(id)}).length`), 1, 'opening it again brings its window forward');
+
+    // Back goes back in its own window, even when another window changed page since (history.back() would move that one).
+    await page.evaluate(`${frame(0)}.contentDocument.getElementById('next').click()`);
+    await showing(0, 'Two');
+    await page.evaluate((app) => window.__os.desktop.launch(app, {}, { fresh: true }), id);
+    await showing(1, 'Site app');
+    await page.evaluate(`${frame(1)}.contentDocument.getElementById('next').click()`);
+    await showing(1, 'Two');
+    await page.evaluate(`${win(0)}.body.querySelector('[aria-label="Back"]').click()`);
+    await showing(0, 'Site app');
+    assert.equal(await page.evaluate(`${frame(1)}.contentDocument.title`), 'Two', 'the other window stayed where it was');
+
+    const loads = () => site.hits.filter((p) => p === '/').length;
+    const before = loads();
+    await page.evaluate(`${win(0)}.body.querySelector('[aria-label="Reload"]').click()`);
+    for (let i = 0; i < 100 && loads() === before; i++) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(loads() > before, 'Reload loads the page again');
+    await showing(0, 'Site app');
+
+    // A link that opens a new tab opens it in the Browser.
+    await page.evaluate(`${frame(0)}.contentDocument.getElementById('away').click()`);
     await page.waitForFunction(() => window.__os.desktop.wm.byApp('browser').length === 1, { timeout: 10000 });
     const src = await page.evaluate(() => document.querySelector('iframe[title="AWprox browser"]').getAttribute('src'));
-    assert.equal(new URL(src, 'http://x').searchParams.get('url'), 'https://www.tiktok.com/');
+    assert.equal(new URL(src, 'http://x').searchParams.get('url'), `${site.origin}/away`);
+
+    // Choosing Tor unloads the site at once (nothing may keep going out directly); a guest cannot use Tor, and the window says so.
+    await page.evaluate(async () => (await import('/js/core/prefs.js')).prefs.set('proxy.profile', 'tor'));
+    const unloaded = (app) => window.__os?.desktop?.wm.byApp(app).length === 2 && window.__os.desktop.wm.byApp(app).every((w) => !w.body.querySelector('.site-frame') && /Sign in to use Tor/.test(w.body.querySelector('.site-veil').textContent));
+    await page.waitForFunction(unloaded, { timeout: 15000, polling: 100 }, id);
+
+    // After a restart both windows come back (still with Tor chosen, so still without loading the site directly).
+    await page.evaluate(() => window.__os.desktop.saveSession());
+    const again = await page.browserContext().newPage();
+    again.on('pageerror', (e) => problems.push(e.message));
     await page.close();
+    await gotoApp(again, srv.base, '/os');
+    await again.waitForFunction(unloaded, { timeout: 30000, polling: 100 }, id);
+    await again.close();
   });
 
   const hasIcon = (el) => Boolean(el?.querySelector('img')?.src.startsWith('data:image/png'));

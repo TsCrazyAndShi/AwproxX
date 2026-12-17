@@ -2,6 +2,9 @@
 import { h } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { auth } from '../core/auth.js';
+import { shortcuts } from '../proxy/shortcuts.js';
+import { MOVIE_SITES, shippedIconUrl } from '../proxy/shortcut-sites.js';
+import { cachedIcon } from '../proxy/site-icons.js';
 
 export const APPS = [
   { id: 'browser', name: 'Browser', icon: 'globe', color: ['#5b8cff', '#2740b3'], size: [1180, 740], minSize: [520, 360], load: () => import('./apps/browser.js'), keywords: 'web proxy internet search' },
@@ -52,6 +55,21 @@ export function syncStaffApp() {
 }
 auth.on('change', syncStaffApp);
 syncStaffApp();
+
+/** A site (a shortcut, or a free movie site) as an app of its own: its own window and taskbar button showing only the
+ * site (apps/site.js), the way a game opens on its game screen rather than in the Browser. Not in APPS, so not in Start. */
+export function siteApp(s) {
+  const id = `site:${s.url}`;
+  const app = APP_BY_ID.get(id) || { id, url: s.url, icon: 'globe', color: ['#5b8cff', '#2740b3'], size: [1180, 740], minSize: [420, 320], load: () => import('./apps/site.js') };
+  app.name = s.name;
+  app.img = s.id ? shippedIconUrl(s.icon || s.id) : cachedIcon(s.url) || undefined;
+  APP_BY_ID.set(id, app);
+  return app;
+}
+// Known from the start, so a site window restored after a restart, or a site pinned to the taskbar, finds its app.
+const syncSites = () => [...MOVIE_SITES, ...shortcuts.all()].forEach(siteApp);
+shortcuts.onChange(syncSites);
+syncSites();
 
 /** The app's picture, or (for an app without one) a rounded gradient tile with its icon. */
 export function appTile(app, size = 48) {

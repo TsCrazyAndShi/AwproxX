@@ -10,7 +10,8 @@ import { modal } from './ui.js';
 import { h } from './dom.js';
 
 export const SYNC_ITEMS = [
-  { key: 'notes', label: 'Notes', desc: 'Text notes in the Notes folder (not other files)' },
+  { key: 'settings', label: 'Settings', desc: 'Theme, wallpaper, taskbar, site shortcuts and every other setting not kept to one device' },
+  { key: 'notes', label: 'Notes and text files', desc: 'Notes and other text files in your folders, up to 64 KB each (pictures and other files stay on their device)' },
   { key: 'bookmarks', label: 'Bookmarks', desc: 'Browser bookmarks' },
   { key: 'aichats', label: 'AI chats', desc: 'Your saved AI conversations' },
   { key: 'games', label: 'Game library', desc: 'Favorites, recently played and games you added' },

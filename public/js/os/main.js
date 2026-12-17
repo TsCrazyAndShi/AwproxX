@@ -3,11 +3,13 @@ import { initTheme } from '../core/theme.js';
 import { enableTooltips } from '../core/ui.js';
 import { h } from '../core/dom.js';
 import { installClearOnExit } from '../ui/settings-actions.js';
-import { registerCalcSync } from '../core/sync-data.js';
+import { registerCalcSync, registerBookmarksSync, registerGamesSync } from '../core/sync-data.js';
 import { registerNotesSync } from './notes-sync.js';
 
 registerNotesSync();
 registerCalcSync();
+registerBookmarksSync(); // also in the Browser and Games frames: each reads storage fresh, so either may save
+registerGamesSync();
 import { startOS } from './kernel.js';
 
 initTheme();

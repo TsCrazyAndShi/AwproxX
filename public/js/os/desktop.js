@@ -513,12 +513,12 @@ export class Desktop extends Emitter {
     if (APP_BY_ID.has('staff') && !local.get('os.staffPinned')) {
       local.set('os.staffPinned', true);
       const now = prefs.get('dock.pinned');
-      if (!now.includes('staff')) prefs.set('dock.pinned', [...now, 'staff']);
+      if (!now.includes('staff')) prefs.set('dock.pinned', [...now, 'staff'], { at: 0 }); // never beats pins chosen on another device
     }
     if (APP_BY_ID.has('abuse') && !local.get('os.abusePinned')) {
       local.set('os.abusePinned', true);
       const now = prefs.get('dock.pinned');
-      if (!now.includes('abuse')) prefs.set('dock.pinned', [...now, 'abuse']);
+      if (!now.includes('abuse')) prefs.set('dock.pinned', [...now, 'abuse'], { at: 0 });
     }
     this.renderDock?.();
     this.icons?.paint?.();

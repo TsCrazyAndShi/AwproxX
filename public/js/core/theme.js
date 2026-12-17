@@ -3,7 +3,7 @@ import { prefs } from './prefs.js';
 import { glyphIconSvg, svgDataUrl, setFavicon } from './brand.js';
 import { initCloak, cloakActive } from './cloak.js';
 import { initPanic } from './panic.js';
-import { registerCloakSync } from './sync-data.js';
+import { registerCloakSync, registerSettingsSync } from './sync-data.js';
 import { isTop } from './views.js';
 
 let started = false;
@@ -49,7 +49,7 @@ export function initTheme() {
   prefs.watch('appearance.fontScale', (v) => root.style.setProperty('--font-scale', String(v / 100)));
   initCloak();
   initPanic();
-  if (window.top === window) registerCloakSync();
+  if (window.top === window) { registerCloakSync(); registerSettingsSync(); }
   // Live staff events: one connection per tab, opened when the page is idle so it never slows the proxy down.
   if (isTop) {
     const go = () => import('./live.js').then((m) => m.startLive()).catch(() => {});

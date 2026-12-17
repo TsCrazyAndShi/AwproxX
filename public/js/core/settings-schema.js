@@ -110,7 +110,7 @@ export const SETTINGS = [
     { value: 'default', label: 'AWprox' }, { value: 'globe', label: 'Globe' }, { value: 'document', label: 'Document' }, { value: 'notes', label: 'Notes' }, { value: 'calculator', label: 'Calculator' },
   ], { keywords: 'favicon icon' }),
 
-  c('account.syncData', 'account', 'Sync across devices', 'Keep notes, bookmarks, AI chats, your game library, calculator history and cloak settings on your account, so every device you sign in on has them.', 'sync-center', { disabled: [] }, { keywords: 'sync devices account cloud backup notes bookmarks across devices' }),
+  c('account.syncData', 'account', 'Sync across devices', 'Keep your settings, notes and text files, bookmarks, AI chats, game library, calculator history and cloak settings on your account, so every device you sign in on has them.', 'sync-center', { disabled: [] }, { keywords: 'sync devices account cloud backup notes bookmarks across devices' }),
 
   // ---- live events
   t('events.epilepsy', 'events', 'Epilepsy mode', 'Blocks every admin event on this device, such as Disto, Disco and Confetti, and turns off animations across AWprox. It cannot change other websites or games you open.', false, { keywords: 'epilepsy seizure photosensitive flashing flicker strobe safe accessibility admin abuse effects disto events turn off disable motion' }),
@@ -138,7 +138,6 @@ export const SETTINGS = [
 
   // ---- account
   c('account.panel', 'account', 'Your account', 'Sign in to sync settings and use Messenger.', 'account', null, { requires: 'Requires the AWprox X server', keywords: 'login logout profile password sign' }),
-  t('account.syncSettings', 'account', 'Sync settings to my account', 'Saves preferences on the server when you are signed in.', true, { requires: 'Requires the AWprox X server' }),
 
   // ---- chat
   t('chat.notifications', 'chat', 'Desktop notifications', 'Show a notification for new messages when the tab is in the background.', false, { requires: 'Requires browser notification permission', device: true }),

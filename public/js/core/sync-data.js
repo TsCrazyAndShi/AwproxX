@@ -1,8 +1,9 @@
-/* Adapters that connect small stores to account sync: bookmarks, game library, calculator, tab cloak and panic key.
- * Merges never lose data: lists are combined. (When only one device changed, the other simply takes its copy,
- * so a deletion on one device does reach the others.) */
+/* Adapters that connect small stores to account sync: settings, bookmarks, game library, calculator, tab cloak and
+ * panic key. Merges never lose data: lists are combined. (When only one device changed, the other simply takes its
+ * copy, so a deletion on one device does reach the others.) */
 import { local } from './storage.js';
 import { prefs } from './prefs.js';
+import { SETTINGS_BY_ID } from './settings-schema.js';
 import { sync } from './sync.js';
 
 const watchLocal = (keys) => (cb) => window.addEventListener('awx:local', (e) => { if (keys.includes(e.detail?.key)) cb(); });
@@ -37,6 +38,28 @@ export function mergeCloak(mine, theirs) {
     cloak: isDefault(mine?.cloak, CLOAK_OFF) ? theirs?.cloak ?? mine?.cloak : mine.cloak,
     panic: isDefault(mine?.panic, PANIC_OFF) ? theirs?.panic ?? mine?.panic : mine.panic,
   };
+}
+
+/** Settings: the latest change of each setting wins, so a new device never overwrites the account's settings with its
+ * own defaults. A copy saved before per-setting times existed is a plain map and counts as the account's. */
+export function mergeSettings(mine, theirs) {
+  const plain = (v) => (v?.values ? { values: v.values, at: v.at || {} } : { values: v || {}, at: {} });
+  const a = plain(mine);
+  const b = plain(theirs);
+  const out = { values: { ...a.values }, at: { ...a.at } };
+  for (const [id, value] of Object.entries(b.values)) if ((b.at[id] || 0) >= (a.at[id] || 0)) { out.values[id] = value; out.at[id] = b.at[id] || 0; }
+  return out;
+}
+
+export function registerSettingsSync() {
+  sync.register({
+    key: 'settings',
+    read: () => prefs.syncable(),
+    write: (v) => prefs.applySynced(mergeSettings(null, v)),
+    merge: mergeSettings,
+    isEmpty: (v) => !Object.keys(v.at).length,
+    watch: (cb) => prefs.on('change', ({ id }) => { if (!SETTINGS_BY_ID.get(id)?.device) cb(); }),
+  });
 }
 
 export function registerBookmarksSync() {

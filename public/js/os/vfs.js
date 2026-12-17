@@ -104,7 +104,7 @@ class Vfs extends Emitter {
     if (!node || node.type !== 'file') throw new Error('File not found.');
     const blob = data instanceof Blob ? data : new Blob([data], { type: mime || node.mime || 'text/plain' });
     await blobs.set(id, blob);
-    await this._put({ ...node, size: blob.size, modified: Date.now(), mime: mime || node.mime });
+    await this._put({ ...node, size: blob.size, modified: Date.now(), mime: mime || node.mime, syncNewer: 0 }); // new content: no copy elsewhere is newer (os/notes-sync.js)
     this.emit('change', { parent: node.parent, id });
   }
 

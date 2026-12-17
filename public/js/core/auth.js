@@ -1,7 +1,6 @@
 /* Client-side account state. The server owns all secrets: passwords are hashed there, sessions are HttpOnly cookies. */
 import { Emitter } from './emitter.js';
-import { api, get, post, put, patch, del } from './api.js';
-import { prefs } from './prefs.js';
+import { api, get, post, patch, del } from './api.js';
 
 class Auth extends Emitter {
   constructor() {
@@ -27,7 +26,6 @@ class Auth extends Emitter {
         this.features = { ...this.features, ...r.features };
         this.offline = false;
         this.error = '';
-        if (this.user) this._syncPrefs(); else prefs.detachRemote();
       } catch (err) {
         this.user = null;
         this.offline = true;
@@ -42,21 +40,10 @@ class Auth extends Emitter {
     return this._refreshing;
   }
 
-  async _syncPrefs() {
-    if (!prefs.get('account.syncSettings')) return;
-    try {
-      const r = await get('/api/me/settings');
-      prefs.attachRemote({ save: (values, updatedAt) => put('/api/me/settings', { settings: values, updatedAt }) });
-      if (r.updatedAt) prefs.applyRemote(r.settings, r.updatedAt);
-      else prefs._scheduleRemote();
-    } catch { /* settings sync is optional */ }
-  }
-
   async _apply(res) {
     this.user = res.user;
     this.offline = false;
     this.emit('change');
-    this._syncPrefs();
     return res.user;
   }
 
@@ -67,7 +54,6 @@ class Auth extends Emitter {
   async logout() {
     try { await post('/api/auth/logout', {}); } finally {
       this.user = null;
-      prefs.detachRemote();
       this.emit('change');
       this.emit('logout');
     }

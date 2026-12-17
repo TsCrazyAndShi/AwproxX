@@ -50,6 +50,17 @@ test('sync merge rules and unit converter', { skip: chrome ? false : 'no Chrome 
     assert.deepEqual(r, { fresh: 'Notes', mine: 'Mine' });
   });
 
+  await t.test('settings: the latest change of each setting wins, and one never changed here takes the account copy', async () => {
+    const r = await run(async () => {
+      const { mergeSettings } = await import('/js/core/sync-data.js');
+      const mine = { values: { 'wallpaper.dim': 18, 'appearance.clock24': true, 'dock.labels': false }, at: { 'appearance.clock24': 50, 'dock.labels': 5 } };
+      const theirs = { values: { 'wallpaper.dim': 42, 'appearance.clock24': false, 'dock.labels': true }, at: { 'wallpaper.dim': 10, 'appearance.clock24': 20, 'dock.labels': 9 } };
+      return { merged: mergeSettings(mine, theirs), old: mergeSettings(mine, { 'wallpaper.dim': 30 }).values };
+    });
+    assert.deepEqual(r.merged, { values: { 'wallpaper.dim': 42, 'appearance.clock24': true, 'dock.labels': true }, at: { 'wallpaper.dim': 10, 'appearance.clock24': 50, 'dock.labels': 9 } });
+    assert.deepEqual(r.old, { 'wallpaper.dim': 30, 'appearance.clock24': true, 'dock.labels': false }, 'a copy saved before per-setting times counts as the account copy');
+  });
+
   await t.test('chats: the newer copy of a chat wins and chats from both devices are kept', async () => {
     const r = await run(async () => {
       const m = await import('/js/ai/sync.js');

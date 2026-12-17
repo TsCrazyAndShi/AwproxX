@@ -42,7 +42,7 @@ test('sync safety and settings panel', { skip: chrome ? false : 'no Chrome found
     await page.evaluate(async () => { const { local } = await import('/js/core/storage.js'); local.set('calc.history', [{ e: '1+1', r: '2' }]); });
     await page.evaluate(async () => { const { registerCalcSync } = await import('/js/core/sync-data.js'); registerCalcSync(); const { syncPanel } = await import('/js/ui/sync-ui.js'); const p = syncPanel(); p.id = 'panel'; document.body.prepend(p); });
     await page.waitForSelector('#panel .sync-row');
-    assert.equal(await page.evaluate(() => document.querySelectorAll('#panel .sync-row').length), 6);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#panel .sync-row').length), 7, 'Settings plus the six data items');
     assert.match(await page.$eval('#panel', (e) => e.innerText), /Signed in as sam/);
     await syncUntil(page, async () => Boolean((await (await fetch('/api/sync')).json()).items.calc));
     // turn Calculator off, change the data, and confirm it stops syncing
@@ -50,6 +50,7 @@ test('sync safety and settings panel', { skip: chrome ? false : 'no Chrome found
     const before = (await items(sam)).calc.updatedAt;
     await page.evaluate(async () => { const { local } = await import('/js/core/storage.js'); local.set('calc.history', [{ e: '9+9', r: '18' }]); const { sync } = await import('/js/core/sync.js'); await sync.syncNow(); });
     assert.equal((await items(sam)).calc.updatedAt, before, 'a turned-off item is not uploaded');
+    await sleep(2600); // turning Calculator off is itself a synced setting: let its save go out before deleting
     // delete the server copy
     await page.evaluate(() => [...document.querySelectorAll('#panel button')].find((b) => /Delete server copy/.test(b.textContent)).click());
     await page.waitForSelector('.modal');

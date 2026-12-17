@@ -125,15 +125,11 @@ test('accounts: signup, session, login, lockout, guests, reset', async (t) => {
     assert.equal(r.status, 200);
   });
 
-  await t.test('profile update, settings sync and user search', async () => {
+  await t.test('profile update and user search (settings sync with the account: sync.test.js)', async () => {
     const c = client(srv.base);
     await c.post('/api/auth/login', { identifier: 'alice', password: 'a brand new password' });
     let r = await c.patch('/api/me/profile', { displayName: 'Alice A.', bio: 'hello' });
     assert.equal(r.json.user.displayName, 'Alice A.');
-    r = await c.put('/api/me/settings', { settings: { 'appearance.theme': 'amoled' }, updatedAt: 1234 });
-    assert.equal(r.status, 200);
-    r = await c.get('/api/me/settings');
-    assert.equal(r.json.settings['appearance.theme'], 'amoled');
     r = await c.get('/api/users/search?q=bo');
     assert.equal(r.status, 200);
     assert.ok(r.json.users.some((u) => u.username === 'bobby'));

@@ -371,23 +371,7 @@ async function createAuth(ctx) {
     res.json({ users: rows.map(publicUser) });
   }));
 
-  // ---- settings sync
-  router.get('/me/settings', requireAuth, (req, res) => {
-    let settings = {};
-    try { settings = JSON.parse(req.user.settings_json || '{}'); } catch { /* keep empty */ }
-    res.set('Cache-Control', 'no-store').json({ settings, updatedAt: req.user.settings_updated_at });
-  });
-
-  router.put('/me/settings', requireAuth, wrap(async (req, res) => {
-    const settings = req.body?.settings;
-    if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw new HttpError(400, 'invalid_input', 'settings must be an object.');
-    const json = JSON.stringify(settings);
-    if (json.length > 32_000) throw new HttpError(413, 'payload_too_large', 'Settings are too large to sync.');
-    const updatedAt = Number(req.body.updatedAt) > 0 ? Math.min(Number(req.body.updatedAt), Date.now() + 60_000) : Date.now();
-    await db.run('UPDATE users SET settings_json = ?, settings_updated_at = ? WHERE id = ?', [json, updatedAt, req.user.id]);
-    sessions.forget(req.user.id);
-    res.json({ ok: true, updatedAt });
-  }));
+  // Settings follow the account through account sync (server/sync.js, key "settings").
 
   // ---------------------------------------------------------------- mount
   app.use('/api', attachUser, originGuard, router);

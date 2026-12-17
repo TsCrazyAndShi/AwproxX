@@ -224,11 +224,11 @@ Sign in with a real account and your data is stored under that **account on the 
 
 | Syncs | Notes |
 | --- | --- |
-| Settings | Already synced through the account settings (unchanged). |
-| Notes | Text notes in the Notes folder (small ones, up to 64 KB each). Edits, new notes, deletions and pinning all carry over. Other files do not sync. |
+| Settings | Theme, wallpaper, taskbar and pinned apps, site shortcuts and every other setting not marked for one device. For each setting the latest change wins, so a new device takes your account's settings instead of overwriting them with its own defaults. |
+| Notes and text files | Notes and other text files in any folder (Desktop, Documents and the rest), into the same folders on every device, up to 64 KB each and about 450 KB in all, newest first. Edits, new files, moves, renames, deletions and pinning carry over. A text file too big to sync stays on its device, and other devices keep their own copy of it. |
 | Bookmarks | Browser bookmarks. |
 | AI chats | Your saved AI conversations (newest first, up to about 500 KB). |
-| Game library | Favorites, library, recently played and installed games. |
+| Game library | Favorites, library, recently played and installed games (installed games show on the desktop of every device, without opening Games first). |
 | Calculator | History and memory. |
 | Tab cloak and panic key | Your cloak title and icon, and your panic key choices. |
 
@@ -236,7 +236,7 @@ Sign in with a real account and your data is stored under that **account on the 
 - **Guests do not sync.** Guest sessions are temporary. Create an account to keep data.
 - **A different account in the same browser** is asked first: add this browser's data to the new account, use the new account's data instead, or do not sync. Nothing is shared until you choose.
 - **Limits:** `SYNC_QUOTA_MB` (default 8) per account and `SYNC_MAX_ITEM_KB` (default 600) per item, set in `.env`. Syncing runs when a page opens, when you return to it, a few seconds after you change something, and about once a minute while it is open, so another device can take up to a minute to show a change.
-- **Not synced:** other files, browsing history, saved passwords, and device-specific settings such as your proxy server choice. The server stores your synced data as readable text, so treat it like any other data on the server and do not put secrets in notes.
+- **Not synced (kept on each device):** pictures and other files that are not text, an uploaded wallpaper picture (other devices show the default wallpaper), the lock-screen PIN and device name, open windows and browser tabs, browsing history, the downloads list, Terminal history, and settings marked for one device, such as the connection (Tor) choice. The server stores your synced data as readable text, so treat it like any other data on the server and do not put secrets in notes.
 
 ## App features
 

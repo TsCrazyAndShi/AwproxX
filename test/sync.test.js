@@ -25,7 +25,7 @@ test('account sync', async (t) => {
   await t.test('data saved on one device appears on another', async () => {
     const empty = await phone.get('/api/sync');
     assert.deepEqual(empty.json.items, {});
-    assert.deepEqual(empty.json.keys, ['notes', 'bookmarks', 'aichats', 'games', 'calc', 'cloak']);
+    assert.deepEqual(empty.json.keys, ['notes', 'bookmarks', 'aichats', 'games', 'calc', 'cloak', 'settings']);
     const put = await phone.put('/api/sync/bookmarks', { value: [{ url: 'https://example.com', title: 'Example' }], base: 0 });
     assert.equal(put.status, 200);
     const got = await laptop.get('/api/sync/bookmarks');
@@ -67,4 +67,21 @@ test('account sync', async (t) => {
     assert.equal((await laptop.del('/api/sync')).status, 200);
     assert.deepEqual((await phone.get('/api/sync')).json.items, {});
   });
+});
+
+test('settings saved before they joined account sync are kept (migration 6)', async (t) => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { openDatabase } = require('../server/db');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'awx-migrate-'));
+  const config = { data: { sqlitePath: path.join(dir, 'awprox.db') } };
+  let db = await openDatabase(config);
+  // An older server: settings lived in the users table and migration 6 has not run.
+  await db.run("INSERT INTO users (id, username, username_lc, display_name, created_at, settings_json, settings_updated_at) VALUES ('u1', 'sam', 'sam', 'Sam', 1, ?, 1234)", ['{"wallpaper.dim":42}']);
+  await db.run("INSERT INTO users (id, username, username_lc, display_name, created_at) VALUES ('u2', 'alex', 'alex', 'Alex', 1)");
+  await db.run("INSERT INTO users (id, username, username_lc, is_guest, display_name, created_at, settings_json, settings_updated_at) VALUES ('g1', 'guest-1', 'guest-1', 1, 'Guest', 1, '{\"wallpaper.dim\":5}', 99)");
+  await db.run('DELETE FROM schema_version WHERE version = 6');
+  await db.close();
+  db = await openDatabase(config);
+  t.after(async () => { await db.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  assert.deepEqual(await db.all('SELECT user_id, key, value, updated_at FROM user_data'), [{ user_id: 'u1', key: 'settings', value: '{"wallpaper.dim":42}', updated_at: 1234 }]);
 });

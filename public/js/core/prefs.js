@@ -1,13 +1,20 @@
-/* Preferences store: schema-validated, persisted locally, synced across tabs and (optionally) to the account. */
+/* Preferences store: schema-validated, persisted locally, synced across tabs and to the account (core/sync-data.js). */
 import { Emitter } from './emitter.js';
 import { local } from './storage.js';
 import { SETTINGS_BY_ID, defaults } from './settings-schema.js';
 
 const KEY = 'prefs.v1';
-const META_KEY = 'prefs.meta';
+const CHANGED = 'prefs.changed'; // setting id -> when it last changed, here or on the device the change came from
 
-/** Older versions had a plain "Show admin events" switch. Anyone who turned it off keeps events off, now as Epilepsy mode. */
-const upgrade = (stored) => (stored && stored['events.enabled'] === false && !('events.epilepsy' in stored) ? { ...stored, 'events.epilepsy': true } : stored);
+/** Older versions had a plain "Show admin events" switch: anyone who turned it off keeps events off, now as Epilepsy
+ * mode. And a "Sync settings to my account" switch: off stays off, now as the Settings row of account sync. */
+function upgrade(stored) {
+  let s = stored;
+  if (s && s['events.enabled'] === false && !('events.epilepsy' in s)) s = { ...s, 'events.epilepsy': true };
+  const off = s?.['account.syncData']?.disabled || [];
+  if (s?.['account.syncSettings'] === false && !off.includes('settings')) s = { ...s, 'account.syncData': { ...s['account.syncData'], disabled: [...off, 'settings'] } };
+  return s;
+}
 
 function coerce(item, value) {
   if (!item) return { ok: false };
@@ -38,10 +45,7 @@ class Prefs extends Emitter {
   constructor() {
     super();
     this.values = { ...defaults() };
-    this.meta = local.get(META_KEY, { updatedAt: 0 });
-    this.remote = null;
     this._load(local.get(KEY, {}));
-    this._remoteTimer = null;
     window.addEventListener('storage', (e) => {
       if (e.key !== 'awx.' + KEY || e.newValue === null) return;
       try {
@@ -69,13 +73,16 @@ class Prefs extends Emitter {
     return this.values[id];
   }
 
-  set(id, value, { silent = false, fromRemote = false } = {}) {
+  /** `at`: when the change was made. Account sync passes the other device's time; 0 means the app did it by itself,
+   * so it never beats a choice made on another device. */
+  set(id, value, { silent = false, at = Date.now() } = {}) {
     const item = SETTINGS_BY_ID.get(id);
     const res = coerce(item, value);
     if (!res.ok) return false;
     if (JSON.stringify(this.values[id]) === JSON.stringify(res.value)) return false;
     this.values[id] = res.value;
-    this._persist(fromRemote);
+    local.set(KEY, this.values);
+    if (!item.device) local.set(CHANGED, { ...local.get(CHANGED, {}), [id]: at }); // read fresh: frames change settings too
     if (!silent) {
       this.emit('change', { id, value: res.value });
       this.emit(`change:${id}`, res.value);
@@ -94,15 +101,6 @@ class Prefs extends Emitter {
     const offs = list.map((id) => this.on(`change:${id}`, run));
     run();
     return () => offs.forEach((off) => off());
-  }
-
-  _persist(fromRemote) {
-    local.set(KEY, this.values);
-    if (!fromRemote) {
-      this.meta.updatedAt = Date.now();
-      local.set(META_KEY, this.meta);
-      this._scheduleRemote();
-    }
   }
 
   reset(ids) {
@@ -127,46 +125,19 @@ class Prefs extends Emitter {
     return n;
   }
 
-  /** Portable subset (excludes device-only settings) for account sync. */
+  /** What follows the account (core/sync-data.js): every setting not kept to this device, and when each last changed. */
   syncable() {
-    const out = {};
+    const values = {};
     for (const [id, value] of Object.entries(this.values)) {
       const item = SETTINGS_BY_ID.get(id);
-      if (item && !item.device && item.type !== 'action') out[id] = value;
+      if (item && !item.device && item.type !== 'action') values[id] = value;
     }
-    return out;
+    return { values, at: local.get(CHANGED, {}) };
   }
 
-  attachRemote(remote) {
-    this.remote = remote;
-  }
-
-  detachRemote() {
-    this.remote = null;
-    clearTimeout(this._remoteTimer);
-  }
-
-  _scheduleRemote() {
-    if (!this.remote || !this.get('account.syncSettings')) return;
-    clearTimeout(this._remoteTimer);
-    this._remoteTimer = setTimeout(() => {
-      this.remote?.save?.(this.syncable(), this.meta.updatedAt).catch(() => {});
-    }, 1500);
-  }
-
-  /** Merge server values. Server wins when it is newer than the last local change. */
-  applyRemote(values, updatedAt) {
-    if (!values || typeof values !== 'object') return;
-    if (updatedAt && updatedAt < (this.meta.updatedAt || 0)) {
-      this._scheduleRemote();
-      return;
-    }
-    for (const [id, value] of Object.entries(upgrade(values))) {
-      const item = SETTINGS_BY_ID.get(id);
-      if (item && !item.device) this.set(id, value, { fromRemote: true });
-    }
-    this.meta.updatedAt = updatedAt || Date.now();
-    local.set(META_KEY, this.meta);
+  /** Settings from the account, each with when it last changed. */
+  applySynced({ values, at }) {
+    for (const [id, value] of Object.entries(upgrade(values))) if (!SETTINGS_BY_ID.get(id)?.device) this.set(id, value, { at: at[id] || 0 });
   }
 }
 

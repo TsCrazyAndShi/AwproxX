@@ -216,6 +216,16 @@ const MIGRATIONS = [
       'ALTER TABLE users ADD COLUMN muted_until BIGINT NOT NULL DEFAULT 0',
     ],
   },
+  {
+    version: 6,
+    name: 'settings_sync',
+    // Settings now follow the account like the other synced data (server/sync.js): bring over what accounts saved before.
+    statements: [
+      `INSERT INTO user_data (user_id, key, value, size, updated_at)
+        SELECT id, 'settings', settings_json, LENGTH(settings_json), settings_updated_at FROM users
+        WHERE is_guest = 0 AND settings_updated_at > 0 AND settings_json <> '{}'`,
+    ],
+  },
 ];
 
 module.exports = { MIGRATIONS };

@@ -10,7 +10,7 @@ const { HttpError } = require('./util/validate');
 const { createLimiter } = require('./util/rate');
 
 // The documents the apps know how to merge. Anything else is refused.
-const KEYS = Object.freeze(['notes', 'bookmarks', 'aichats', 'games', 'calc', 'cloak']);
+const KEYS = Object.freeze(['notes', 'bookmarks', 'aichats', 'games', 'calc', 'cloak', 'settings']);
 
 async function register(ctx) {
   const { app, db, auth, config } = ctx;

@@ -66,8 +66,12 @@ async function startNpmTor(dataDir, log, extraArgs = []) { // extraArgs: tests k
   const run = () => new Promise((resolve, reject) => {
     // -f and --defaults-torrc point at our own file, so a system /etc/tor/torrc is never read. This build has no GeoIP
     // files, and a client does not need them: empty paths stop a warning on every start.
+    // PathBiasDropGuards: a guard that kills most circuits it carries ("Guard X is failing an extremely large amount of
+    // circuits") is dropped for the next one, where Tor's default only warns and keeps using it. Tor also judges each
+    // saved guard as it starts, so one with a single failed circuit is dropped too; it keeps about 20 others.
     child = spawn(exe, ['-f', torrc, '--defaults-torrc', torrc, '--DataDirectory', data, '--SocksPort', '127.0.0.1:auto',
-      '--__OwningControllerProcess', String(process.pid), '--Log', 'notice stdout', '--GeoIPFile', '', '--GeoIPv6File', '', ...extraArgs], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+      '--__OwningControllerProcess', String(process.pid), '--Log', 'notice stdout', '--GeoIPFile', '', '--GeoIPv6File', '',
+      '--PathBiasDropGuards', '1', ...extraArgs], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     const me = child;
     let last = '';
     const timer = setTimeout(() => { me.kill(); reject(new Error('Tor did not open its SOCKS port within a minute')); }, START_TIMEOUT_MS);

@@ -44,10 +44,17 @@ export class DesktopIcons {
     if (!vfs.ready) return;
     const items = this.items();
     if (this.sel && !items.some((i) => i.key === this.sel)) this.sel = null;
-    mount(this.el, items.map((it) => {
+    // The icons pop in one after another as the desktop first shows (os-desktop2.css); a repaint meanwhile (a site icon
+    // arriving) carries on where the pop was instead of starting it again.
+    this.shownAt ??= performance.now();
+    const age = performance.now() - this.shownAt;
+    this.el.classList.toggle('intro', age < 1500);
+    this.el.style.setProperty('--intro-age', `${-Math.round(age)}ms`);
+    mount(this.el, items.map((it, i) => {
       const tile = it.app ? appTile(it.app, 52) : it.game ? (it.game.icon ? h('img', { class: 'dicon-game', src: it.game.icon, alt: '', width: 52, height: 52, decoding: 'async', draggable: 'false' }) : appTile(APP_BY_ID.get('store'), 52)) : it.site ? h('span', { class: 'dicon-site' }, shortcutIcon(it.site, 48)) : appTile({ img: `/img/apps/${it.node.type === 'dir' ? 'files' : /^image\//.test(it.node.mime || '') ? 'picture' : 'file'}.webp` }, 52);
-      const b = h('button', { class: `dicon ${this.sel === it.key ? 'sel' : ''}`, type: 'button', role: 'option', 'aria-selected': String(this.sel === it.key), 'data-key': it.key, title: it.label },
+      const b = h('button', { class: `dicon ${this.sel === it.key ? 'sel' : ''}`, type: 'button', role: 'option', 'aria-selected': String(this.sel === it.key), 'data-key': it.key, title: it.label, style: { '--i': i } },
         tile, h('span', { class: 'dicon-label' }, it.label));
+      b.addEventListener('animationend', (e) => { if (e.animationName === 'icon-launch') b.classList.remove('launch'); });
       let openedAt = 0;
       const openOnce = () => { if (Date.now() - openedAt < 700) return; openedAt = Date.now(); this.open(it); };
       b.addEventListener('click', (e) => { e.stopPropagation(); this.select(it.key); if (e.pointerType === 'touch' || matchMedia('(hover: none)').matches) openOnce(); });
@@ -63,6 +70,8 @@ export class DesktopIcons {
   }
 
   open(it) {
+    const b = this.el.querySelector(`.dicon[data-key="${CSS.escape(it.key)}"]`);
+    if (b) { b.classList.remove('launch'); void b.offsetWidth; b.classList.add('launch'); } // hops as it opens (again on a quick second open)
     if (it.app) this.d.launch(it.app.id);
     else if (it.game) this.d.launch('store', { game: it.game.id, play: true });
     else if (it.site) this.d.launch(siteApp(it.site).id); // a window of its own, like a game (apps/site.js)

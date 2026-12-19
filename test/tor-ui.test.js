@@ -48,7 +48,7 @@ test('"Through Tor" in the AWprox browser', { skip: chrome ? false : 'no Chrome 
   const srv = await startTestServer({ ...env, TOR_SOCKS: `127.0.0.1:${fake.port}` });
   const down = await startTestServer({ ...env, TOR_SOCKS: `127.0.0.1:${dead.port}` });
   const noTor = await startTestServer(env);
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await Promise.all([srv.stop(), down.stop(), noTor.stop()]); await fake.close(); site.close(); check.close(); });
   assert.equal((await torChecked(srv.base)).ok, true);
   assert.equal((await torChecked(down.base)).ok, false);
@@ -149,7 +149,7 @@ test('Tor tabs: one tab goes through Tor while the others stay direct', { skip: 
   const env = { TOR_CHECK_URL: 'http://check.tor.test/api/ip', PROXY_CONNECTIONS_PER_IP: '200', PROXY_ALLOW_LOOPBACK: 'true', PROXY_ALLOW_PRIVATE: 'true' };
   const srv = await startTestServer({ ...env, TOR_SOCKS: `127.0.0.1:${fake.port}` });
   const down = await startTestServer({ ...env, TOR_SOCKS: `127.0.0.1:${dead.port}` });
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await Promise.all([srv.stop(), down.stop()]); await fake.close(); site.close(); check.close(); });
   assert.equal((await torChecked(srv.base)).ok, true);
   assert.equal((await torChecked(down.base)).ok, false);

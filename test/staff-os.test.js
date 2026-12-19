@@ -19,7 +19,7 @@ test('staff panel in the OS', { skip: chrome ? false : 'no Chrome found', timeou
   const puppeteer = require('puppeteer-core');
   const { srv, people, make } = await staffServer(t);
   for (const [n, r] of [['olive', 'owner'], ['cody', 'coowner'], ['adam', 'admin'], ['mira', 'user']]) await make(n, r);
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(() => browser.close());
   const seed = () => {
     localStorage.setItem('awx.os.profile', JSON.stringify({ deviceName: 'T', displayName: 'Sam', avatarColor: 10, mode: 'account', setupDone: true, setupStep: 0, setupDraft: {}, pin: null, fails: 0, lockedUntil: 0, createdAt: 1 }));

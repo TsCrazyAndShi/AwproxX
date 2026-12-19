@@ -178,7 +178,7 @@ test('awprox engine in Chrome', { skip: chrome ? false : 'no Chrome found', time
     </script>`)),
   });
   const srv = await startTestServer({ PROXY_ALLOW_LOOPBACK: 'true' });
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await srv.stop(); a.close(); cdn.close(); });
   const tab = await browser.newPage();
   const problems = [];

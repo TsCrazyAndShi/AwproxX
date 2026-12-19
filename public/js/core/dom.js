@@ -101,6 +101,9 @@ export function throttle(fn, ms = 100) {
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** False while AWprox shows no motion: the device asks for less, or Animations, Low power or Epilepsy mode says so (theme.js). */
+export const motionOn = () => !document.documentElement.classList.contains('reduce-motion');
+
 export function uid(prefix = '') {
   const a = new Uint8Array(9);
   crypto.getRandomValues(a);

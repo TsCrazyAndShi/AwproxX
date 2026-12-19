@@ -29,7 +29,7 @@ function catalog() {
 test('xds: entry phrase and activities', { skip: SKIP, timeout: 600000 }, async (t) => {
   const puppeteer = require('puppeteer-core');
   const srv = await startTestServer();
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await srv.stop(); });
   const page = await browser.newPage();
   await page.setViewport({ width: 1200, height: 900 });

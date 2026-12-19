@@ -29,7 +29,7 @@ test('site shortcuts on the new tab page and the AWprox OS desktop', { skip: chr
   const puppeteer = require('puppeteer-core');
   // Local test sites are allowed; example.com (added below) is refused, so nothing here reaches the internet.
   const srv = await startTestServer({ PROXY_ALLOW_PRIVATE: 'true', PROXY_ALLOW_LOOPBACK: 'true', PROXY_BLOCKED_HOSTNAMES: 'example\\.com$' });
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   // One site names its icon in the page (and has no /favicon.ico); the other has only /favicon.ico.
   const named = await fakeSite({ '/': '<!doctype html><title>Named</title><link rel="icon" href="/brand/logo.png">', '/brand/logo.png': PNG });
   const plain = await fakeSite({ '/': '<!doctype html><title>Plain</title>', '/favicon.ico': PNG });

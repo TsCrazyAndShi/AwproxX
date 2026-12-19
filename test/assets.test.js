@@ -48,7 +48,7 @@ test('asset versions in a browser', { skip: chrome ? false : 'no Chrome found', 
   const { srv, people, make } = await staffServer(t, {}, { ASSET_VERSIONS: 'true' });
   await make('olive', 'owner');
   const { version } = srv.app.ctx.assets;
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(() => browser.close());
   const page = await browser.newPage();
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);

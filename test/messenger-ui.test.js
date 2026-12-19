@@ -17,7 +17,7 @@ const PASS = 'correct horse battery staple 9';
 test('messenger UI: two users chat and call', { skip: chrome ? false : 'no Chrome found', timeout: 180000 }, async (t) => {
   const puppeteer = require('puppeteer-core');
   const srv = await startTestServer();
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   t.after(async () => { await browser.close(); await srv.stop(); });
   const problems = [];
 

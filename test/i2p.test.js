@@ -174,7 +174,7 @@ test('I2P in the AWprox engine and the "Through I2P" switch', { timeout: 300000 
 
   await t.test('"Through I2P" in the browser sends every tab through /axi/', { skip: chrome ? false : 'no Chrome found' }, async () => {
     const puppeteer = require('puppeteer-core');
-    const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+    const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
     try {
       const page = await browser.newPage();
       const problems = [];

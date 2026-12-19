@@ -1,5 +1,5 @@
 /* Shared UI primitives: toasts, modals, prompts, context menus, tooltips. */
-import { h, on } from './dom.js';
+import { h, on, motionOn } from './dom.js';
 import { icon } from './icons.js';
 
 // ---------------------------------------------------------------- toasts
@@ -24,10 +24,10 @@ export function toast(title, { body = '', type = 'info', timeout = 4200 } = {}) 
   );
   host().appendChild(el);
   const remove = () => {
-    el.style.transition = 'opacity 200ms, transform 200ms';
+    el.style.transition = 'opacity 200ms ease-in 60ms, transform 280ms var(--anticipate)';
     el.style.opacity = '0';
-    el.style.transform = 'translateY(6px)';
-    setTimeout(() => el.remove(), 220);
+    el.style.transform = 'translateY(14px) scale(0.9)';
+    setTimeout(() => el.remove(), motionOn() ? 320 : 220);
   };
   if (timeout > 0) setTimeout(remove, timeout);
   el.addEventListener('click', remove);
@@ -177,8 +177,11 @@ export function contextMenu(items, { x = 0, y = 0, anchor, align = 'left' } = {}
     x = align === 'right' ? a.right - r.width : a.left;
     y = a.bottom + 6;
   }
-  el.style.left = `${Math.max(8, Math.min(x, window.innerWidth - r.width - 8))}px`;
-  el.style.top = `${Math.max(8, Math.min(y, window.innerHeight - r.height - 8))}px`;
+  const left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8));
+  const top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8));
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
+  el.style.transformOrigin = `${x - left}px ${y - top}px`; // springs out of the pointer, even when moved to fit
   const offs = [
     on(document, 'mousedown', (e) => { if (!el.contains(e.target)) closeMenu(); }, true),
     on(document, 'keydown', (e) => { if (e.key === 'Escape') closeMenu(); }, true),

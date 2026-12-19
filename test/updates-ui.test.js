@@ -15,7 +15,7 @@ test('update log and staff tabs', { skip: chrome ? false : 'no Chrome found', ti
   await make('olive', 'owner');
   await make('adam', 'admin');
   await make('mira');
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(() => browser.close());
   const open = async (who) => {
     const page = await browser.newPage();

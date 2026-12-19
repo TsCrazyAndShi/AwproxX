@@ -13,7 +13,7 @@ const OS_SEED = () => {
 async function setup(t) {
   const puppeteer = require('puppeteer-core');
   const s = await staffServer(t);
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(() => browser.close());
   /** A page in its own browser profile, signed in as `who` (or nobody). */
   const open = async (who, path, { reduced = false, prefs = null, wait = 'networkidle2' } = {}) => {

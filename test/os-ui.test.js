@@ -14,7 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 test('os: desktop, terminal and task manager', { skip: chrome ? false : 'no Chrome found', timeout: 180000 }, async (t) => {
   const puppeteer = require('puppeteer-core');
   const srv = await startTestServer();
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await srv.stop(); });
   const problems = [];
   const seed = () => {

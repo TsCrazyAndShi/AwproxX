@@ -4,14 +4,20 @@
 .os-dock-wrap.autohide.reveal { transform: none; opacity: 1; }
 .os-dock-hot { position: absolute; left: 20%; right: 20%; bottom: 0; height: 8px; z-index: 4400; }
 .os-dock { pointer-events: auto; display: flex; align-items: flex-end; gap: 0.4rem; padding: 0.4rem 0.6rem; max-width: 100%; border-radius: 22px; background: color-mix(in srgb, var(--bg-1) 58%, var(--panel-under)); border: 1px solid var(--border-strong); box-shadow: var(--glass-edge), var(--shadow-l); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
-.os-dock-item { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 14px; background: transparent; transition: transform 150ms var(--ease); }
-.os-dock-item:active { transform: scale(0.94); }
+.os-dock-item { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 14px; background: transparent; transition: transform 460ms var(--spring); animation: dock-pop 520ms var(--spring) backwards; }
+.os-dock-item:active { transform: scale(0.86); transition-duration: 80ms; transition-timing-function: ease-out; }
+/* Motion: buttons pop in (one after another on the taskbar's first paint, desktop.js --i), squash when pressed and spring
+   back, and hop when their app opens a window. Buttons stay between paints, so the running mark glides too. */
+:root:not(.reduce-motion) .os-dock-item { animation-delay: calc(min(var(--i, 0), 20) * 40ms); }
+.os-dock-item.bounce .app-tile { animation: dock-bounce 700ms ease-in-out; }
+@keyframes dock-pop { from { opacity: 0; transform: translateY(16px) scale(0.4); } }
+@keyframes dock-bounce { 15% { transform: scale(1.18, 0.82); } 40% { transform: translateY(-12px) scale(0.9, 1.12); } 62% { transform: translateY(0) scale(1.12, 0.88); } 80% { transform: translateY(-3px) scale(0.98, 1.02); } }
 .os-dock-item .app-tile { width: 100% !important; height: 100% !important; border-radius: 26% !important; }
 .os-dock-item .app-tile .icon { width: 52% !important; height: 52% !important; }
 .os-dock-item::after { content: attr(data-name); position: absolute; bottom: calc(100% + 12px); left: 50%; padding: 0.25rem 0.6rem; border-radius: 8px; background: rgba(0, 0, 0, 0.88); border: 1px solid var(--border-strong); color: #fff; font-size: 0.75rem; white-space: nowrap; opacity: 0; transform: translate(-50%, 4px); pointer-events: none; transition: opacity 120ms, transform 120ms; z-index: 2; }
 .os-dock-item:hover::after, .os-dock-item:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
 .os-dock.no-labels .os-dock-item::after { display: none; }
-.os-dock-item.running::before { content: ""; position: absolute; bottom: -6px; left: 50%; width: 5px; height: 5px; border-radius: 50%; background: var(--text-2); transform: translateX(-50%); transition: width 160ms, background 160ms; }
+.os-dock-item.running::before { content: ""; position: absolute; bottom: -6px; left: 50%; width: 5px; height: 5px; border-radius: 50%; background: var(--text-2); transform: translateX(-50%); transition: width 420ms var(--spring), background 160ms; }
 .os-dock-item.active::before { width: 16px; border-radius: 3px; background: var(--accent-hover); }
 .os-dock.no-ind .os-dock-item::before { display: none; }
 .os-dock-sep { align-self: stretch; width: 1px; margin: 6px 2px; background: var(--border-strong); }
@@ -41,8 +47,8 @@
   .os-dock-item { width: 40px; height: 40px; border-radius: 6px; transition: background 120ms; }
   .os-dock-item:hover, .os-dock-item.active { background: var(--glass-hover); }
   .os-dock-item:active { transform: none; }
-  .os-dock-item .app-tile { width: 26px !important; height: 26px !important; border-radius: 7px !important; box-shadow: none; transition: transform 120ms var(--ease); }
-  .os-dock-item:active .app-tile { transform: scale(0.85); }
+  .os-dock-item .app-tile { width: 26px !important; height: 26px !important; border-radius: 7px !important; box-shadow: none; transition: transform 460ms var(--spring); }
+  .os-dock-item:active .app-tile { transform: scale(0.8); transition-duration: 80ms; transition-timing-function: ease-out; }
   .os-dock-item .app-tile .icon { width: 62% !important; height: 62% !important; }
   .os-dock-item.running::before { bottom: 2px; width: 6px; height: 3px; border-radius: 2px; background: var(--text-3); }
   .os-dock-item.active::before { width: 16px; background: var(--accent); }

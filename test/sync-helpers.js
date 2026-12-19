@@ -9,7 +9,7 @@ const OS_PROFILE = { deviceName: 'T', displayName: 'Sam', avatarColor: 10, mode:
 async function setup(t) {
   const puppeteer = require('puppeteer-core');
   const srv = await startTestServer();
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await srv.stop(); });
   const account = async (username) => {
     const c = client(srv.base);

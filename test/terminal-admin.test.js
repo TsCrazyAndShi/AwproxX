@@ -10,7 +10,7 @@ test('terminal admin', { skip: chrome ? false : 'no Chrome found', timeout: 1800
   const puppeteer = require('puppeteer-core');
   const { srv, db, people, make, role } = await staffServer(t);
   for (const [n, r] of [['olive', 'owner'], ['adam', 'admin'], ['mira', 'user'], ['tess', 'user']]) await make(n, r);
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(() => browser.close());
 
   const terminal = async (who) => {

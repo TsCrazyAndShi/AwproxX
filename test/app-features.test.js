@@ -8,7 +8,7 @@ const { chrome, sleep, opener } = require('./panic-helpers');
 test('notes and calculator features', { skip: chrome ? false : 'no Chrome found', timeout: 150000 }, async (t) => {
   const puppeteer = require('puppeteer-core');
   const srv = await startTestServer();
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await srv.stop(); });
   const page = await opener(browser, srv.base)('/os', null, { seedOs: true });
   await page.waitForSelector('.os-dock', { timeout: 20000 });

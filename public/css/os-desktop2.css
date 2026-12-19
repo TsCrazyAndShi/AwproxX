@@ -9,6 +9,15 @@
 .dicon-game { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
 .dicon-site { display: grid; place-items: center; width: 52px; height: 52px; }
 .dicon-site > * { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3)); }
+/* Motion: icons pop in one after another as the desktop first shows (desktop-icons.js sets --i and --intro-age), lift
+   under the pointer, squash when pressed and hop as they open. */
+:root:not(.reduce-motion) .os-icons.intro .dicon { animation: icon-pop 560ms var(--spring) backwards; animation-delay: calc(var(--intro-age, 0ms) + min(var(--i, 0), 24) * 32ms); }
+.dicon > :first-child { transition: transform 420ms var(--spring); }
+@media (hover: hover) { .dicon:hover > :first-child { transform: translateY(-4px) scale(1.06); } }
+.dicon:active > :first-child { transform: scale(0.88); transition-duration: 90ms; transition-timing-function: ease-out; }
+.dicon.launch > :first-child { animation: icon-launch 640ms ease-in-out; }
+@keyframes icon-pop { from { opacity: 0; transform: translateY(14px) scale(0.5); } }
+@keyframes icon-launch { 18% { transform: scale(1.14, 0.86); } 42% { transform: translateY(-16px) scale(0.92, 1.1); } 64% { transform: translateY(0) scale(1.1, 0.9); } 80% { transform: translateY(-3px) scale(0.98, 1.02); } }
 
 .term { height: 100%; padding: 0.7rem 0.9rem; overflow: auto; background: #070c12; color: #d9f3ee; font: 0.86rem/1.5 var(--font-mono); cursor: text; }
 .term-out { white-space: pre-wrap; overflow-wrap: anywhere; }

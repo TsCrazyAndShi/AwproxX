@@ -47,7 +47,7 @@ test('movies, soundboard and system sounds in AWprox OS', { skip: chrome ? false
   const puppeteer = require('puppeteer-core');
   // archive.org is refused here, so a film cannot load (the app must say so) and nothing leaves this machine.
   const srv = await startTestServer({ PROXY_BLOCKED_HOSTNAMES: 'archive\\.org$' });
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--autoplay-policy=no-user-gesture-required'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion', '--autoplay-policy=no-user-gesture-required'] });
   t.after(async () => { await browser.close(); await srv.stop(); });
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 800 });

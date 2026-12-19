@@ -12,7 +12,7 @@ const look = (page) => page.evaluate(() => ({ title: document.title, icon: docum
 test('tab cloak', { skip: chrome ? false : 'no Chrome found', timeout: 150000 }, async (t) => {
   const puppeteer = require('puppeteer-core');
   const srv = await startTestServer();
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await srv.stop(); });
   const open = async (path, cloak) => {
     const page = await browser.newPage();

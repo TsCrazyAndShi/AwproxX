@@ -51,7 +51,7 @@ test('the entry phrase runs AWprox OS in the same page as XDS Global', { skip: c
   const site = http.createServer((_q, s) => { s.writeHead(200, { 'content-type': 'text/html' }); s.end('<!doctype html><title>Target</title><p>hello from the target site</p>'); });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   const srv = await startTestServer({ PROXY_ALLOW_LOOPBACK: 'true', PROXY_ALLOW_PRIVATE: 'true', PROXY_CONNECTIONS_PER_IP: '200' });
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await srv.stop(); site.close(); });
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 800 });
@@ -185,7 +185,7 @@ test('the entry phrase runs AWprox OS in the same page as XDS Global', { skip: c
 test('in the about:blank tab cloak the OS comes up, and the panic key covers the whole OS from inside a window', { skip: chrome ? false : 'no Chrome found', timeout: 120000 }, async (t) => {
   const puppeteer = require('puppeteer-core');
   const srv = await startTestServer();
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await srv.stop(); });
   const page = await browser.newPage();
   await page.evaluateOnNewDocument(() => {
@@ -215,7 +215,7 @@ test('in the about:blank tab cloak the OS comes up, and the panic key covers the
 test('a CDN that adds its own script to every page does not stop the OS opening, or make it reload', { skip: chrome ? false : 'no Chrome found', timeout: 120000 }, async (t) => {
   const puppeteer = require('puppeteer-core');
   const srv = await startTestServer();
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await srv.stop(); });
   const BEACON = '<script defer type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v1" data-cf-beacon="{}" crossorigin="anonymous"></script>';
   const open = async ({ answerWithLanding = false } = {}) => {

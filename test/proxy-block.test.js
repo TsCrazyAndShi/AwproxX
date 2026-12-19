@@ -31,7 +31,7 @@ test('blocking in a real browser', { skip: chrome ? false : 'no Chrome found', t
   const puppeteer = require('puppeteer-core');
   const target = await createTarget();
   const srv = await startTestServer({ PROXY_ALLOW_LOOPBACK: 'true', PROXY_ALLOW_PRIVATE: 'true', PROXY_BLOCKED_HOSTNAMES: 'doubleclick' });
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await srv.stop(); target.close(); });
   const page = await browser.newPage();
   const problems = [];

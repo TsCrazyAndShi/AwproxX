@@ -13,7 +13,7 @@ test('ai ui: guest session, free models, streamed reply, OS app', { skip: chrome
   const puppeteer = require('puppeteer-core');
   const fake = await fakeOpenRouter();
   const srv = await startTestServer({ OPENROUTER_API_KEY: KEY, OPENROUTER_BASE_URL: fake.base });
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await srv.stop(); fake.close(); });
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 800 });

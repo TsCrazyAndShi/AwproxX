@@ -23,7 +23,7 @@ test('the game screen shows only the game', { skip: chrome ? false : 'no Chrome 
   const site = http.createServer((q, s) => { s.writeHead(200, { 'content-type': 'text/html' }); s.end(q.url === '/other' ? OTHER : q.url === '/web' ? WEB : NOWGG); });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   const srv = await startTestServer({ PROXY_ALLOW_LOOPBACK: 'true', PROXY_ALLOW_PRIVATE: 'true' });
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await srv.stop(); site.close(); });
   const page = await browser.newPage();
   await page.setViewport({ width: 1200, height: 800 });

@@ -30,7 +30,7 @@ test('the Glass browser: loading feedback and incognito tabs', { skip: chrome ? 
   const puppeteer = require('puppeteer-core');
   const [a, b] = await Promise.all([site(), site()]);
   const srv = await startTestServer({ PROXY_ALLOW_LOOPBACK: 'true', PROXY_ALLOW_PRIVATE: 'true', PROXY_CONNECTIONS_PER_IP: '200' });
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await srv.stop(); a.close(); b.close(); });
   const origin = (s) => `http://127.0.0.1:${s.address().port}`;
   const page = await browser.newPage();

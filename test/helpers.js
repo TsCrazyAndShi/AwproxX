@@ -4,6 +4,9 @@ const os = require('node:os');
 const path = require('node:path');
 const { createApp } = require('../server/app');
 
+// Browser tests launch Chrome with --force-prefers-reduced-motion, so the computer's own animation setting (Windows
+// "Show animations") cannot change what they see, such as boot screens or windows still springing open. animations.test.js turns motion on itself.
+
 /** Boots an isolated server (temp database, fast password hashing, random port). */
 async function startTestServer(env = {}, overrides = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'awx-test-'));

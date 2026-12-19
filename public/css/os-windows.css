@@ -1,5 +1,5 @@
 /* AWprox OS: window chrome. */
-.wm-win { position: absolute; display: flex; flex-direction: column; min-width: 0; border-radius: 8px; background: none; border: 1px solid var(--border-strong); box-shadow: var(--shadow-m); opacity: 0; transform: scale(0.97); transition: opacity 160ms var(--ease), transform 160ms var(--ease), box-shadow 200ms; }
+.wm-win { position: absolute; display: flex; flex-direction: column; min-width: 0; border-radius: 8px; background: none; border: 1px solid var(--border-strong); box-shadow: var(--shadow-m); opacity: 0; transform: translateY(18px) scale(0.86); transition: opacity 200ms var(--ease), transform 520ms var(--spring), box-shadow 200ms; }
 /* Glass: the blur sits on a layer behind the window, because blur on the window itself would pin apps' fixed popups to it. */
 .wm-win::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
 /* Over the window: its lit edge and sheen. Never takes clicks. */
@@ -9,11 +9,15 @@
 :root:not(.no-glass) .wm-body :is(.notes, .calc, .movies, .soundboard, .fm, .msgr, .ai) { background: transparent; }
 :root:not(.no-glass) .wm-body :is(.notes-side, .fm-side, .msgr-side, .ai-side) { background: color-mix(in srgb, var(--bg-2) 40%, transparent); }
 .wm-win.shown { opacity: 1; transform: none; }
-.wm-win.closing { opacity: 0; transform: scale(0.96); pointer-events: none; }
-.wm-win.minimizing { opacity: 0; transform: translateY(46px) scale(0.9); pointer-events: none; }
+/* Closing winds up (grows a little), then shrinks away. Minimizing winds up, then swoops into its taskbar button (wm.js sets --to-x/--to-y). */
+/* transition: none, or the transitions started by losing .shown would override these animations (transitions win the cascade). */
+.wm-win.closing { pointer-events: none; transition: none; animation: win-close 260ms forwards; }
+.wm-win.minimizing { pointer-events: none; transition: none; animation: win-minimize 400ms forwards; }
+@keyframes win-close { from { transform: none; opacity: 1; } 30% { transform: scale(1.04); opacity: 1; animation-timing-function: ease-in; } to { transform: scale(0.8); opacity: 0; } }
+@keyframes win-minimize { from { transform: none; opacity: 1; } 20% { transform: translateY(-10px) scale(1.04); animation-timing-function: ease-in; } 65% { opacity: 1; } to { transform: translate(var(--to-x, 0px), var(--to-y, 46px)) scale(0.12); opacity: 0; } }
 .wm-win.min { display: none; }
 .wm-win.active { box-shadow: var(--shadow-l); }
-.wm-win.maximized { border-radius: 0; border-left-width: 0; border-right-width: 0; transition: none; }
+.wm-win.maximized { border-radius: 0; border-left-width: 0; border-right-width: 0; }
 .wm-win:focus { outline: none; }
 .wm-bar { display: flex; align-items: center; gap: 0.5rem; flex: none; height: 32px; padding: 0 0 0 0.75rem; border-radius: 7px 7px 0 0; background: var(--win-bar); user-select: none; touch-action: none; }
 .wm-win.maximized .wm-bar { border-radius: 0; }

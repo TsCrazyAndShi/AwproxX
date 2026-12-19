@@ -1,6 +1,6 @@
 /* Window manager: movable, resizable, snappable windows with focus ordering and session snapshots. */
 import { Emitter } from '../core/emitter.js';
-import { h, uid, clamp } from '../core/dom.js';
+import { h, uid, clamp, motionOn } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 
 const HANDLES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
@@ -9,6 +9,8 @@ const SNAP_EDGE = 8;
 export const PHONE = matchMedia('(max-width: 700px)');
 /** A window in full screen: the browser's own, or covering the whole page where the browser refuses it. */
 const isFull = (win) => document.fullscreenElement === win.el || win.el.classList.contains('fs-page');
+/** A spring from ui.css (--spring, --spring-soft) for script animations. */
+const spring = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease-out';
 
 export class WindowManager extends Emitter {
   /**
@@ -22,6 +24,8 @@ export class WindowManager extends Emitter {
     this.windows = new Map();
     this.z = 100;
     this.activeId = null;
+    /** Set by the desktop: an app's taskbar button, where its minimized windows fly to and come back from. */
+    this.buttonFor = () => null;
     this.shield = h('div', { class: 'wm-shield', hidden: true });
     this.preview = h('div', { class: 'wm-snap', hidden: true });
     layer.append(this.shield, this.preview);
@@ -131,9 +135,10 @@ export class WindowManager extends Emitter {
     if (document.fullscreenElement === win.el) document.exitFullscreen().catch(() => {});
     for (const fn of win.closers) { try { fn(); } catch (e) { console.error(e); } }
     try { win.app?.destroy?.(); } catch (e) { console.error(e); }
+    win.el.getAnimations().forEach((a) => a.id && a.cancel()); // a restore or maximize spring still playing would hide the closing
     win.el.classList.remove('shown');
     win.el.classList.add('closing');
-    setTimeout(() => win.el.remove(), 160);
+    setTimeout(() => win.el.remove(), motionOn() ? 300 : 160);
     this.windows.delete(id);
     if (this.activeId === id) {
       this.activeId = null;
@@ -162,8 +167,10 @@ export class WindowManager extends Emitter {
     if (!win || win.state.minimized) return;
     if (isFull(win)) this.fullscreen(id, false);
     win.state.minimized = true;
+    win.el.getAnimations().forEach((a) => a.id && a.cancel()); // as in close(); also so the aim below measures the real box, not a mid-spring one
+    this.aimAtTaskbar(win);
     win.el.classList.add('minimizing');
-    setTimeout(() => { if (win.state.minimized) { win.el.classList.add('min'); win.el.classList.remove('minimizing'); } }, 180);
+    setTimeout(() => { if (win.state.minimized) { win.el.classList.add('min'); win.el.classList.remove('minimizing'); } }, motionOn() ? 440 : 180);
     if (this.activeId === id) {
       this.activeId = null;
       for (const w of this.windows.values()) w.el.classList.remove('active');
@@ -176,9 +183,32 @@ export class WindowManager extends Emitter {
   restoreMin(id) {
     const win = this.windows.get(id);
     if (!win) return;
+    const away = win.el.classList.contains('min'); // all the way in the taskbar
+    const flying = win.el.classList.contains('minimizing');
+    const { transform, opacity } = getComputedStyle(win.el); // where one still flying there is now, so it turns back from there
     win.state.minimized = false;
     win.el.classList.remove('min', 'minimizing');
+    if ((away || flying) && motionOn()) win.el.animate([away ? { transform: this.aimAtTaskbar(win), opacity: 0 } : { transform, opacity }, { transform: 'none', opacity: 1 }], { id: 'win-restore', duration: 520, easing: spring('--spring') });
     this.emit('change');
+  }
+
+  /** Points --to-x/--to-y (os-windows.css) from the window's middle to its taskbar button's. Returns that move as a transform. */
+  aimAtTaskbar(win) {
+    const b = this.buttonFor(win.appId)?.getBoundingClientRect();
+    const r = win.el.getBoundingClientRect();
+    const x = b ? b.left + b.width / 2 - (r.left + r.width / 2) : 0;
+    const y = b ? b.top + b.height / 2 - (r.top + r.height / 2) : 46;
+    win.el.style.setProperty('--to-x', `${x}px`);
+    win.el.style.setProperty('--to-y', `${y}px`);
+    return `translate(${x}px, ${y}px) scale(0.12)`;
+  }
+
+  /** Springs a window from its old box into its new one (maximize, restore, snap) by moving and scaling it, so its app is not re-laid out every frame. */
+  springFrom(win, from) {
+    const to = win.el.getBoundingClientRect();
+    if (!motionOn() || !win.el.classList.contains('shown') || !to.width || !to.height) return;
+    const start = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`;
+    win.el.animate([{ transformOrigin: '0 0', transform: start }, { transformOrigin: '0 0', transform: 'none' }], { id: 'win-flip', duration: 480, easing: spring('--spring-soft') });
   }
 
   /** Dock click: focus, minimise when already active, or restore. */
@@ -195,9 +225,11 @@ export class WindowManager extends Emitter {
     if (!win || !win.resizable) return;
     const on = force !== undefined ? force : !win.state.maximized;
     if (on === win.state.maximized) return;
+    const from = win.el.getBoundingClientRect();
     if (on) { win.restore = { ...win.state }; win.state.maximized = true; }
     else { Object.assign(win.state, win.restore || {}, { maximized: false }); }
     this.applyRect(win);
+    this.springFrom(win, from);
     this.emit('change');
   }
 
@@ -235,6 +267,7 @@ export class WindowManager extends Emitter {
   snap(win, side) {
     if (!win.resizable) return;
     const b = this.getBounds();
+    const from = win.el.getBoundingClientRect();
     if (!win.state.maximized) win.restore = { ...win.state, maximized: false };
     const halfW = Math.floor((b.right - b.left) / 2);
     win.state.maximized = false;
@@ -243,6 +276,7 @@ export class WindowManager extends Emitter {
     win.state.w = halfW;
     win.state.x = side === 'left' ? b.left : b.right - halfW;
     this.applyRect(win);
+    this.springFrom(win, from);
   }
 
   applyRect(win) {

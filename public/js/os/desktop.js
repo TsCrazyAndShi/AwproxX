@@ -1,6 +1,6 @@
 /* The desktop shell: wallpaper, taskbar (a status bar and dock on phones), Start menu, notifications, quick settings and windows. */
 import { Emitter } from '../core/emitter.js';
-import { h, mount, clamp, debounce, uid } from '../core/dom.js';
+import { h, mount, clamp, debounce, uid, motionOn } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { logoEl } from '../core/brand.js';
 import { prefs } from '../core/prefs.js';
@@ -59,7 +59,8 @@ export class Desktop extends Emitter {
 
     this.wm = new WindowManager(this.layer, () => this.bounds());
     this.wm.on('change', () => { this.renderDock(); this.renderStatusLeft(); this.saveSessionSoon(); });
-    this.wm.on('open', () => playSound('open'));
+    this.wm.buttonFor = (id) => this.dockItems?.get(id) || null;
+    this.wm.on('open', (win) => { playSound('open'); this.hopDock(win.appId); });
     this.wm.on('close', () => playSound('close'));
 
     this.bindPrefs();
@@ -244,7 +245,7 @@ export class Desktop extends Emitter {
     playSound('notify');
     const el = h('button', { class: 'os-toast', type: 'button', onclick: () => { el.remove(); onClick?.(); } }, app ? appTile(app, 34) : icon('bell'), h('div', { class: 'grow' }, h('div', { class: 'os-n-title' }, title), body ? h('div', { class: 'dim os-n-body' }, body) : null));
     this.toasts.prepend(el);
-    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 250); }, 5200);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), motionOn() ? 340 : 250); }, 5200);
     return n;
   }
 
@@ -264,20 +265,56 @@ export class Desktop extends Emitter {
     const running = new Set(this.wm.list.map((w) => w.appId));
     const extra = [...running].filter((id) => !pinned.includes(id));
     const items = [...pinned, ...(extra.length ? ['|', ...extra] : [])];
-    const launcherBtn = h('button', { class: 'os-dock-item os-dock-launcher', type: 'button', 'aria-label': 'Start', 'data-name': 'Start', onclick: () => this.toggleLauncher() }, h('span', { class: 'app-tile launcher-tile' }, logoEl(24)));
-    const searchBtn = h('button', { class: 'os-dock-item os-dock-search', type: 'button', 'aria-label': 'Search', 'data-name': 'Search', onclick: () => this.openLauncher() }, icon('search'));
-    mount(this.dock, launcherBtn, searchBtn, h('span', { class: 'os-dock-sep' }), items.map((id) => {
-      if (id === '|') return h('span', { class: 'os-dock-sep' });
+    // Buttons stay between paints (by app id), so the running mark can glide and an opening app can hop. This taskbar's
+    // first paint pops every button in, one after another (--i, os-dock.css); a button added later pops in on its own.
+    const fresh = this.dockHead?.parentNode !== this.dock;
+    const old = fresh ? new Map() : this.dockItems;
+    if (fresh) {
+      const launcherBtn = h('button', { class: 'os-dock-item os-dock-launcher', type: 'button', 'aria-label': 'Start', 'data-name': 'Start', style: { '--i': 0 }, onclick: () => this.toggleLauncher() }, h('span', { class: 'app-tile launcher-tile' }, logoEl(24)));
+      const searchBtn = h('button', { class: 'os-dock-item os-dock-search', type: 'button', 'aria-label': 'Search', 'data-name': 'Search', style: { '--i': 1 }, onclick: () => this.openLauncher() }, icon('search'));
+      this.dockHead = h('span', { class: 'os-dock-sep' });
+      mount(this.dock, launcherBtn, searchBtn, this.dockHead);
+    }
+    this.dockItems = new Map(items.map((id) => {
       const app = APP_BY_ID.get(id);
-      const wins = this.wm.byApp(id);
-      const active = wins.some((w) => w.id === this.wm.activeId);
-      const badge = this.badges.get(id);
-      const el = h('button', { class: `os-dock-item ${wins.length ? 'running' : ''} ${active ? 'active' : ''}`, type: 'button', 'aria-label': app.name, 'data-name': app.name, 'data-app': id },
-        appTile(app, 100), badge ? h('span', { class: 'os-badge' }, badge > 99 ? '99+' : String(badge)) : null);
-      el.addEventListener('click', () => { if (!wins.length) this.launch(id); else if (wins.length === 1) this.wm.toggle(wins[0].id); else this.dockMenu(el, id); });
-      el.addEventListener('contextmenu', (e) => { e.preventDefault(); this.dockMenu(el, id, e); });
-      return el;
+      const el = old.get(id);
+      if (id === '|') return [id, el || h('span', { class: 'os-dock-sep' })];
+      return [id, el?.app === app ? el : this.dockItem(id, app)]; // a changed app (a renamed staff panel) gets a new button
     }));
+    const keep = new Set(this.dockItems.values());
+    for (const el of old.values()) if (!keep.has(el)) el.remove();
+    let prev = this.dockHead;
+    [...this.dockItems].forEach(([id, el], i) => {
+      if (prev.nextSibling !== el) prev.after(el); // moves only what changed places, so the rest keep their animations
+      prev = el;
+      if (fresh) el.style.setProperty('--i', String(i + 2));
+      if (id === '|') return;
+      const wins = this.wm.byApp(id);
+      el.classList.toggle('running', wins.length > 0);
+      el.classList.toggle('active', wins.some((w) => w.id === this.wm.activeId));
+      const badge = this.badges.get(id);
+      el.querySelector('.os-badge')?.remove();
+      if (badge) el.append(h('span', { class: 'os-badge' }, badge > 99 ? '99+' : String(badge)));
+    });
+  }
+
+  /** A taskbar button for an app. Whether it runs, is active or has a badge is painted by renderDock. */
+  dockItem(id, app) {
+    const el = h('button', { class: 'os-dock-item', type: 'button', 'aria-label': app.name, 'data-name': app.name, 'data-app': id }, appTile(app, 100));
+    el.app = app;
+    el.addEventListener('click', () => { const wins = this.wm.byApp(id); if (!wins.length) this.launch(id); else if (wins.length === 1) this.wm.toggle(wins[0].id); else this.dockMenu(el, id); });
+    el.addEventListener('contextmenu', (e) => { e.preventDefault(); this.dockMenu(el, id, e); });
+    el.addEventListener('animationend', (e) => { if (e.animationName === 'dock-bounce') el.classList.remove('bounce'); });
+    return el;
+  }
+
+  /** An app's taskbar button hops when the app opens a window. */
+  hopDock(id) {
+    const el = this.dockItems?.get(id);
+    if (!el) return;
+    el.classList.remove('bounce');
+    void el.offsetWidth; // starts the hop again when it is already hopping
+    el.classList.add('bounce');
   }
 
   dockMenu(el, id, ev) {
@@ -309,12 +346,17 @@ export class Desktop extends Emitter {
 
   closeLauncher() {
     this.launcherOpen = false;
-    this.launcher.hidden = true;
     this.root.classList.remove('launcher-open');
+    clearTimeout(this.launcherShut);
+    if (!motionOn() || this.launcher.hidden) { this.launcher.hidden = true; return; }
+    this.launcher.classList.add('closing'); // slides away first (os-launcher.css)
+    this.launcherShut = setTimeout(() => { this.launcher.hidden = true; this.launcher.classList.remove('closing'); }, 240);
   }
 
   openLauncher() {
     this.closePopover();
+    clearTimeout(this.launcherShut);
+    this.launcher.classList.remove('closing');
     this.launcherOpen = true;
     this.root.classList.add('launcher-open');
     const input = h('input', { class: 'os-l-search', type: 'search', placeholder: 'Search apps, files and settings', 'aria-label': 'Search', autocomplete: 'off' });
@@ -329,7 +371,7 @@ export class Desktop extends Emitter {
     // Games installed from the Games hub are listed with the apps, as on the desktop; they open in the Games app.
     const allApps = [...APPS, ...lib.apps.map((g) => ({ ...APP_BY_ID.get('store'), name: g.name, keywords: 'game', args: { game: g.id, play: true }, img: g.icon || APP_BY_ID.get('store').img }))];
     const rowTile = (a) => (a.img ? h('img', { class: 'os-l-img', src: a.img, alt: '', width: 30, height: 30, decoding: 'async' }) : appTile(a, 30));
-    const tile = (app, i) => h('button', { class: `os-l-app ${i === sel ? 'sel' : ''}`, type: 'button', onclick: () => startApp(app) }, appTile(app, 52), h('span', { class: 'truncate' }, app.name));
+    const tile = (app, i) => h('button', { class: `os-l-app ${i === sel ? 'sel' : ''}`, type: 'button', style: { '--i': i }, onclick: () => startApp(app) }, appTile(app, 52), h('span', { class: 'truncate' }, app.name));
 
     const paint = () => {
       const q = input.value.trim().toLowerCase();
@@ -363,7 +405,9 @@ export class Desktop extends Emitter {
       else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); paint(); }
       else if (e.key === 'Enter') { e.preventDefault(); activate(); }
     });
-    mount(this.launcher, h('div', { class: 'os-l-panel', onclick: (e) => e.stopPropagation() }, h('div', { class: 'os-l-searchwrap' }, icon('search'), input), body, power));
+    const panel = h('div', { class: 'os-l-panel intro', onclick: (e) => e.stopPropagation() }, h('div', { class: 'os-l-searchwrap' }, icon('search'), input), body, power);
+    mount(this.launcher, panel);
+    setTimeout(() => panel.classList.remove('intro'), 1100); // the tiles pop in as Start opens, not again on every repaint (typing, arrow keys)
     this.launcher.hidden = false;
     this.launcher.onclick = () => this.closeLauncher();
     paint();

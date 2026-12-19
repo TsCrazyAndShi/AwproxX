@@ -46,6 +46,10 @@
   --font-scale: 1;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --dur: 180ms;
+  /* Bouncy motion: a damped spring that overshoots about 16% (soft: 5%) and settles by the end, and an ease that winds up before it goes. */
+  --spring: linear(0, 0.032, 0.116, 0.234, 0.372, 0.517, 0.657, 0.786, 0.898, 0.99, 1.061, 1.112, 1.144, 1.16, 1.163, 1.154, 1.139, 1.118, 1.095, 1.072, 1.049, 1.029, 1.012, 0.998, 0.987, 0.98, 0.975, 0.974, 0.974, 0.976, 0.978, 0.982, 0.986, 0.989, 0.993, 0.996, 0.999, 1.001, 1.003, 1.004, 1);
+  --spring-soft: linear(0, 0.016, 0.06, 0.123, 0.198, 0.282, 0.368, 0.454, 0.537, 0.616, 0.688, 0.753, 0.811, 0.861, 0.904, 0.94, 0.969, 0.993, 1.011, 1.025, 1.035, 1.041, 1.045, 1.046, 1.046, 1.044, 1.041, 1.038, 1.034, 1.03, 1.026, 1.022, 1.019, 1.015, 1.012, 1.009, 1.007, 1.005, 1.003, 1.002, 1);
+  --anticipate: cubic-bezier(0.36, 0, 0.66, -0.56);
 }
 
 :root[data-theme="amoled"] {
@@ -262,13 +266,14 @@ kbd { background: var(--bg-3); border: 1px solid var(--border-strong); border-bo
 
 /* ---------- Toasts ---------- */
 .toasts { position: fixed; right: 1rem; bottom: 1rem; z-index: 9500; display: flex; flex-direction: column; gap: 0.5rem; max-width: min(24rem, calc(100vw - 2rem)); pointer-events: none; }
-.toast { pointer-events: auto; display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.75rem 0.95rem; border-radius: var(--radius-m); background: var(--surface-strong); border: 1px solid var(--border-strong); box-shadow: var(--shadow-m); font-size: 0.88rem; animation: toast-in 240ms var(--ease); }
+.toast { pointer-events: auto; display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.75rem 0.95rem; border-radius: var(--radius-m); background: var(--surface-strong); border: 1px solid var(--border-strong); box-shadow: var(--shadow-m); font-size: 0.88rem; animation: toast-in 520ms var(--spring); }
 .toast.ok .icon { color: var(--ok); } .toast.err .icon { color: var(--err); } .toast.warn .icon { color: var(--warn); } .toast.info .icon { color: var(--info); }
 .toast .t-title { font-weight: 620; } .toast .t-body { color: var(--text-2); font-size: 0.82rem; }
-@keyframes toast-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(18px) scale(0.9); } }
 
 /* ---------- Menus ---------- */
-.menu { position: fixed; z-index: 9200; min-width: 12rem; padding: 0.35rem; background: var(--surface-strong); border: 1px solid var(--border-strong); border-radius: var(--radius-m); box-shadow: var(--glass-edge), var(--shadow-l); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); animation: pop-in 140ms var(--ease); }
+.menu { position: fixed; z-index: 9200; min-width: 12rem; padding: 0.35rem; background: var(--surface-strong); border: 1px solid var(--border-strong); border-radius: var(--radius-m); box-shadow: var(--glass-edge), var(--shadow-l); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); animation: menu-pop 420ms var(--spring); } /* springs out of the pointer (contextMenu sets transform-origin) */
+@keyframes menu-pop { from { opacity: 0; transform: scale(0.8); } }
 .menu button, .menu a { display: flex; width: 100%; align-items: center; gap: 0.65rem; padding: 0.5rem 0.7rem; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 0.88rem; text-align: left; text-decoration: none; }
 .menu button:hover, .menu a:hover { background: var(--glass-hover); text-decoration: none; }
 .menu .sep { height: 1px; background: var(--border); margin: 0.3rem 0.2rem; }

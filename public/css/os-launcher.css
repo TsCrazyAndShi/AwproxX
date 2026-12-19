@@ -1,6 +1,6 @@
 /* AWprox OS: Start menu (a full-screen launcher on phones). */
 .os-launcher { position: absolute; inset: 34px 0 0 0; z-index: 4800; display: grid; place-items: center; padding: 1rem 1rem 6.5rem; background: rgba(0, 0, 0, 0.42); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: fade-in 160ms; }
-.os-l-panel { width: min(46rem, 100%); max-height: 100%; display: flex; flex-direction: column; overflow: hidden; border-radius: 26px; background: var(--surface-strong); border: 1px solid var(--border-strong); box-shadow: var(--shadow-l); animation: pop-in 200ms var(--ease); }
+.os-l-panel { width: min(46rem, 100%); max-height: 100%; display: flex; flex-direction: column; overflow: hidden; border-radius: 26px; background: var(--surface-strong); border: 1px solid var(--border-strong); box-shadow: var(--shadow-l); animation: start-pop 520ms var(--spring); }
 .os-l-searchwrap { display: flex; align-items: center; gap: 0.7rem; padding: 0.9rem 1.2rem; border-bottom: 1px solid var(--border); color: var(--text-3); }
 .os-l-search { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 1.05rem; }
 .os-l-body { flex: 1; min-height: 14rem; overflow: auto; padding: 0.4rem 1rem 1rem; }
@@ -17,7 +17,7 @@
 /* Wider than a phone: a Start menu above the taskbar instead of a full-screen launcher. */
 @media (min-width: 701px) {
   .os-launcher { inset: 0 0 48px 0; place-items: end center; padding: 0 1rem 12px; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
-  .os-l-panel { width: min(40rem, 100%); height: min(44rem, 100%); border-radius: 8px; background: color-mix(in srgb, var(--surface-strong) 90%, var(--panel-under)); box-shadow: var(--glass-edge), var(--shadow-l); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); animation: start-up 200ms var(--ease); }
+  .os-l-panel { width: min(40rem, 100%); height: min(44rem, 100%); border-radius: 8px; background: color-mix(in srgb, var(--surface-strong) 90%, var(--panel-under)); box-shadow: var(--glass-edge), var(--shadow-l); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); animation: start-up 560ms var(--spring); }
   .os-l-searchwrap { margin: 1.4rem 2rem 0.3rem; padding: 0.45rem 1rem; border: 1px solid var(--border-strong); border-radius: 999px; background: color-mix(in srgb, var(--bg-0) 55%, transparent); }
   .os-l-searchwrap:focus-within { border-color: var(--accent); }
   .os-l-search { font-size: 0.9rem; }
@@ -32,4 +32,11 @@
 .os-l-img { border-radius: 8px; object-fit: cover; flex: none; }
 /* With the taskbar left-aligned (tablet widths), Start opens on the left like it. */
 @media (min-width: 701px) and (max-width: 1100px) { .os-launcher { place-items: end start; } }
-@keyframes start-up { from { opacity: 0; transform: translateY(24px); } }
+@keyframes start-up { from { opacity: 0; transform: translateY(70px); } }
+@keyframes start-pop { from { opacity: 0; transform: translateY(40px) scale(0.9); } }
+/* Motion: as Start opens its pinned apps pop in one after another (desktop.js sets --i and drops .intro after); it slides away when it closes. */
+:root:not(.reduce-motion) .os-l-panel.intro .os-l-app { animation: tile-pop 520ms var(--spring) backwards; animation-delay: calc(min(var(--i, 0), 18) * 28ms + 90ms); }
+.os-launcher.closing { pointer-events: none; }
+.os-launcher.closing .os-l-panel { animation: start-down 240ms var(--anticipate) forwards; }
+@keyframes tile-pop { from { opacity: 0; transform: translateY(18px) scale(0.5); } }
+@keyframes start-down { to { opacity: 0; transform: translateY(60px) scale(0.97); } }

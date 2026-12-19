@@ -12,7 +12,7 @@ const { chrome } = require('./panic-helpers');
 test('a reset link leads through XDS Global and the entry phrase to a new password', { skip: chrome ? false : 'no Chrome found', timeout: 120000 }, async (t) => {
   const puppeteer = require('puppeteer-core');
   const srv = await startTestServer();
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await srv.stop(); });
   const mails = [];
   srv.app.ctx.auth.mailer.send = async (m) => { mails.push(m); return { delivered: true, channel: 'test' }; };

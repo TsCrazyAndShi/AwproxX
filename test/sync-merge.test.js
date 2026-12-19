@@ -8,7 +8,7 @@ const { chrome } = require('./panic-helpers');
 test('sync merge rules and unit converter', { skip: chrome ? false : 'no Chrome found', timeout: 90000 }, async (t) => {
   const puppeteer = require('puppeteer-core');
   const srv = await startTestServer();
-  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
   t.after(async () => { await browser.close(); await srv.stop(); });
   const page = await browser.newPage();
   await gotoApp(page, srv.base, `/home`, { waitUntil: 'networkidle2' });

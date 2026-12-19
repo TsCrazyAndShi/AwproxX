@@ -29,6 +29,7 @@ test('accounts: signup, session, login, lockout, guests, reset', async (t) => {
     assert.equal(r.status, 201);
     assert.equal(r.json.user.username, 'alice');
     assert.equal(r.json.user.isGuest, false);
+    assert.equal(r.json.user.og, true, 'made while the version is 1.0.0 - 1.1.0');
     assert.equal(r.json.user.password_hash, undefined, 'never expose the hash');
     const setCookie = r.headers.getSetCookie().join(';');
     assert.match(setCookie, /HttpOnly/i);
@@ -99,12 +100,14 @@ test('accounts: signup, session, login, lockout, guests, reset', async (t) => {
     let r = await g.post('/api/auth/guest', {});
     assert.equal(r.status, 201);
     assert.equal(r.json.user.isGuest, true);
+    assert.equal(r.json.user.og, false, 'guests get no tags');
     const guestId = r.json.user.id;
     r = await g.post('/api/auth/signup', { username: 'carol', password: 'a long upgraded passphrase' });
     assert.equal(r.status, 200);
     assert.equal(r.json.upgraded, true);
     assert.equal(r.json.user.id, guestId);
     assert.equal(r.json.user.isGuest, false);
+    assert.equal(r.json.user.og, true, 'the upgraded account is OG');
   });
 
   await t.test('password reset: generic response, single use, old sessions revoked', async () => {

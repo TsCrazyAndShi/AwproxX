@@ -9,7 +9,8 @@
  * makes the page's address show the site's own path (client-side routers read location.pathname), but location.host is
  * still AWprox's.
  * /axt/ is the same engine through Tor (server/tor.js), for signed-in accounts only: Tor looks every name up, and nothing
- * on those addresses ever goes out directly. Its cookies live under /axt/, apart from the direct ones.
+ * on those addresses ever goes out directly. Its cookies live under /axt/, apart from the direct ones. /axi/ is the same
+ * through I2P (server/i2p.js), on the same terms.
  * Destinations pass a guard (server/net-guard.js): no private, local or blocked addresses.
  */
 const http = require('node:http');
@@ -18,13 +19,14 @@ const net = require('node:net');
 const tls = require('node:tls');
 const zlib = require('node:zlib');
 const { Transform, pipeline } = require('node:stream');
-const { createGuard } = require('./net-guard');
-const { clientIp } = require('./client-ip');
+const { createGuard } = require('./net-guard.js');
+const { clientIp } = require('./client-ip.js');
 const { AwxCookies } = require('../public/ax/cookies.js'); // the same file every proxied page runs
 
-const ADDRESS = /^\/(axt?)\/([A-Za-z0-9_-]+)(\/[^?]*)?(\?.*)?$/;
-const SOCKET = /^\/(axt?)\/ws\/([A-Za-z0-9_-]+)(?:\/([A-Za-z0-9_-]+))?$/;
+const ADDRESS = /^\/(ax[ti]?)\/([A-Za-z0-9_-]+)(\/[^?]*)?(\?.*)?$/;
+const SOCKET = /^\/(ax[ti]?)\/ws\/([A-Za-z0-9_-]+)(?:\/([A-Za-z0-9_-]+))?$/;
 const MAX_BUSY = 256; // requests one visitor may have in flight; a heavy page makes 100-200 at once
+const NETWORK = { axt: 'Tor', axi: 'I2P' }; // the addresses that only go out through one of them
 const TAG = '<script src="/ax/cookies.js"></script><script src="/ax/rt.js"></script>';
 
 const enc = (origin) => Buffer.from(origin).toString('base64url');
@@ -50,12 +52,12 @@ function realOf(href) {
   } catch { return null; }
 }
 
-/** Keep-alive agents whose connections go through Tor: no lookup here, the name goes to Tor (server/tor.js). */
-function torAgents(tor) {
+/** Keep-alive agents whose connections go through Tor or I2P (`network`): no lookup here, the name goes to that network. */
+function tunnelAgents(network) {
   const via = (Agent, secure) => {
     const agent = new Agent({ keepAlive: true });
     agent.createConnection = (o, done) => {
-      tor.connect(o.host, Number(o.port)).then((socket) => done(null, secure
+      network.connect(o.host, Number(o.port)).then((socket) => done(null, secure
         ? tls.connect({ socket, host: o.host, servername: net.isIP(o.host) ? undefined : o.servername || o.host, ALPNProtocols: ['http/1.1'] })
         : socket), done);
     };
@@ -110,26 +112,28 @@ function fail(res, status, message) {
 }
 
 /**
- * `tor`: server/tor.js (its connect() is null when Tor is off). `signedIn(req)`: whether the request comes from a signed-in
- * account (not a guest), which Tor requires.
+ * `tor`, `i2p`: server/tor.js and server/i2p.js (connect() is null when off). `signedIn(req)`: whether the request comes
+ * from a signed-in account (not a guest), which both require.
  */
-function createAwxEngine({ config, log = console, tor = null, signedIn = async () => false }) {
+function createAwxEngine({ config, log = console, tor = null, i2p = null, signedIn = async () => false }) {
   const pc = config.proxy;
   const enabled = Boolean(pc.enabled);
   const guard = createGuard({ allowPrivate: pc.allowPrivate, allowLoopback: pc.allowLoopback, allowDirectIp: pc.allowDirectIp, blockedPorts: pc.blockedPorts, blockedHostnames: pc.blockedHostnames, dnsTtlSeconds: pc.dnsTtlSeconds });
   const agents = {
     ax: { 'http:': new http.Agent({ keepAlive: true, lookup: guard.lookup }), 'https:': new https.Agent({ keepAlive: true, lookup: guard.lookup }) },
-    axt: tor?.connect ? torAgents(tor) : null,
+    axt: tor?.connect ? tunnelAgents(tor) : null,
+    axi: i2p?.connect ? tunnelAgents(i2p) : null,
   };
+  const backends = { axt: tor, axi: i2p };
   const busy = new Map();
   const sockets = new Map();
   const portOf = (u) => Number(u.port) || (/^(https|wss):$/.test(u.protocol) ? 443 : 80);
   const ipOf = (req) => clientIp(req.socket.remoteAddress, req.headers['x-forwarded-for'], config.trustProxy);
 
-  /** Why a Tor address may not be used for this request ([status, text]), or null. */
-  async function torRefusal(req) {
-    if (!agents.axt) return [503, 'Tor is not set up on this server.'];
-    return (await signedIn(req).catch(() => false)) ? null : [403, 'Sign in to use Tor.'];
+  /** Why a Tor or I2P address may not be used for this request ([status, text]), or null. */
+  async function tunnelRefusal(req, root) {
+    if (!agents[root]) return [503, `${NETWORK[root]} is not set up on this server.`];
+    return (await signedIn(req).catch(() => false)) ? null : [403, `Sign in to use ${NETWORK[root]}.`];
   }
 
   /** At most PROXY_CONNECTIONS_PER_IP open WebSockets per visitor. */
@@ -161,7 +165,7 @@ function createAwxEngine({ config, log = console, tor = null, signedIn = async (
     res.once('close', () => { const left = (busy.get(ip) || 1) - 1; if (left > 0) busy.set(ip, left); else busy.delete(ip); });
 
     if (root === 'ax') send();
-    else torRefusal(req).then((no) => (no ? fail(res, ...no) : send()));
+    else tunnelRefusal(req, root).then((no) => (no ? fail(res, ...no) : send()));
     return true;
 
     function send() {
@@ -188,7 +192,7 @@ function createAwxEngine({ config, log = console, tor = null, signedIn = async (
       out.on('error', (err) => {
         if (err.code === 'EAWXBLOCKED') fail(res, 403, `Refused: ${err.message}.`);
         else if (err.code === 'ETIMEDOUT') fail(res, 504, `${target.host}: ${err.message}.`);
-        else fail(res, 502, `${target.host} could not be reached${root === 'axt' ? ' through Tor' : ''} (${err.code || err.message}).`);
+        else fail(res, 502, `${target.host} could not be reached${NETWORK[root] ? ` through ${NETWORK[root]}` : ''} (${err.code || err.message}).`);
       });
       out.on('response', (up) => {
         out.setTimeout(0); // headers are here; a slow stream (video, long polling) is not an error
@@ -225,7 +229,7 @@ function createAwxEngine({ config, log = console, tor = null, signedIn = async (
     }
   }
 
-  /** WebSockets: /ax/ws/<base64url of the ws(s) URL>/<base64url of the page's origin> (or /axt/ws/ through Tor), relayed byte for byte. */
+  /** WebSockets: /ax/ws/<base64url of the ws(s) URL>/<base64url of the page's origin> (or /axt/ws/, /axi/ws/ through Tor or I2P), relayed byte for byte. */
   function handleUpgrade(req, socket, head) {
     const m = enabled && SOCKET.exec(req.url || '');
     if (!m) return false;
@@ -263,12 +267,12 @@ function createAwxEngine({ config, log = console, tor = null, signedIn = async (
       relay(secure ? tls.connect({ ...options, servername }) : net.connect(options));
       return true;
     }
-    torRefusal(req).then(async (no) => {
+    tunnelRefusal(req, root).then(async (no) => {
       if (no) return deny(`${no[0]} ${no[0] === 403 ? 'Forbidden' : 'Service Unavailable'}`);
       if (!limitConnections(req, socket)) return deny('429 Too Many Requests');
       socket.on('error', () => {});
       let raw;
-      try { raw = await tor.connect(host, port); } catch (err) { log.debug?.('[awx] websocket through Tor', err.message); return socket.destroy(); }
+      try { raw = await backends[root].connect(host, port); } catch (err) { log.debug?.(`[awx] websocket through ${NETWORK[root]}`, err.message); return socket.destroy(); }
       if (socket.destroyed) return raw.destroy();
       return secure ? relay(tls.connect({ socket: raw, servername })) : relay(raw, true);
     });

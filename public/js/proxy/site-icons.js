@@ -10,7 +10,7 @@ import { createIdbStore } from '../core/storage.js';
 import { Emitter } from '../core/emitter.js';
 import { prefs } from '../core/prefs.js';
 import { awxEncode, awxDecode } from './awx.js';
-import { TOR_ID } from './profiles.js';
+import { BUILTIN_ID } from './profiles.js';
 
 const SIZE = 32;
 const store = createIdbStore('site-icons');
@@ -74,7 +74,9 @@ export async function captureIcon(pageUrl, href) {
   if (!origin || !href || memory.has(origin) || pending.has(origin)) return;
   pending.add(origin);
   try {
-    const res = await fetch(href, { credentials: 'omit', priority: 'high' });
+    // Tor and I2P addresses (/axt/, /axi/) need the sign-in cookie; the engine never passes AWprox's own cookies on.
+    const tunneled = /^\/ax[ti]\//.test(new URL(href, location.href).pathname);
+    const res = await fetch(href, { credentials: tunneled ? 'same-origin' : 'omit', priority: 'high' });
     if (!res.ok) return;
     const blob = await res.blob();
     if (blob.size > 400_000 || (blob.type && !/^image\//.test(blob.type))) return;
@@ -96,11 +98,11 @@ let queue = Promise.resolve();
 /**
  * Gets the icon of a site that was never opened here (a new shortcut, a bookmark from another device) through the proxy:
  * the site's /favicon.ico, else the icon its page names. Once per site in each page session, one site at a time. Not
- * while the connection is Tor, which this would go around: the icon then comes when the site is opened.
+ * while the connection is Tor or I2P, which this would go around: the icon then comes when the site is opened.
  */
 export function fetchSiteIcon(url) {
   const origin = originOf(url);
-  const tor = () => prefs.get('proxy.profile') === TOR_ID;
+  const tor = () => (prefs.get('proxy.profile') || BUILTIN_ID) !== BUILTIN_ID; // Tor or I2P
   if (!/^https?:/.test(origin) || memory.has(origin) || tried.has(origin) || tor()) return;
   tried.add(origin);
   queue = queue.then(async () => {

@@ -43,11 +43,11 @@ function normalizeOrigin(value) {
   }
 }
 
-/** TOR_SOCKS as { host, port }; null when empty. A value that is not host:port stops the server with a clear message. */
-function torSocks(value) {
+/** A host:port setting as { host, port }; null when empty. Anything else stops the server with a clear message (`form`). */
+function hostPort(name, value, form) {
   if (!value) return null;
   const m = /^\[?([^\]\s]+?)\]?:(\d{1,5})$/.exec(value);
-  if (!m || Number(m[2]) < 1 || Number(m[2]) > 65535) throw new Error(`TOR_SOCKS must be npm or host:port, for example 127.0.0.1:9050 (it is "${value}")`);
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 65535) throw new Error(`${name} must be ${form} (it is "${value}")`);
   return { host: m[1], port: Number(m[2]) };
 }
 
@@ -115,8 +115,15 @@ function loadConfig(env = process.env) {
     // 127.0.0.1:9050) uses a tor service you run yourself. Empty turns Tor off. TOR_CHECK_URL is only changed by tests.
     tor: {
       npm: r.str('TOR_SOCKS') === 'npm',
-      socks: r.str('TOR_SOCKS') === 'npm' ? null : torSocks(r.str('TOR_SOCKS')),
+      socks: r.str('TOR_SOCKS') === 'npm' ? null : hostPort('TOR_SOCKS', r.str('TOR_SOCKS'), 'npm or host:port, for example 127.0.0.1:9050'),
       checkUrl: r.str('TOR_CHECK_URL', 'https://check.torproject.org/api/ip'),
+    },
+
+    // I2P (server/i2p.js): an I2P router's SAM bridge (i2pd has it at 127.0.0.1:7656). Empty turns I2P off. Sites that
+    // are not .i2p go through the I2P outproxy, an I2P name that forwards HTTP CONNECT tunnels to the normal web.
+    i2p: {
+      sam: hostPort('I2P_SAM', r.str('I2P_SAM'), 'host:port, for example 127.0.0.1:7656'),
+      outproxy: r.str('I2P_OUTPROXY', 'exit.stormycloud.i2p'),
     },
 
     data: {

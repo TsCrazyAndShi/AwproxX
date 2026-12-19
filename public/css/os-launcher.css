@@ -17,7 +17,7 @@
 /* Wider than a phone: a Start menu above the taskbar instead of a full-screen launcher. */
 @media (min-width: 701px) {
   .os-launcher { inset: 0 0 48px 0; place-items: end center; padding: 0 1rem 12px; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
-  .os-l-panel { width: min(40rem, 100%); height: min(44rem, 100%); border-radius: 8px; background: color-mix(in srgb, var(--surface-strong) 90%, transparent); -webkit-backdrop-filter: blur(var(--blur)) saturate(1.6); backdrop-filter: blur(var(--blur)) saturate(1.6); animation: start-up 200ms var(--ease); }
+  .os-l-panel { width: min(40rem, 100%); height: min(44rem, 100%); border-radius: 8px; background: color-mix(in srgb, var(--surface-strong) 90%, var(--panel-under)); box-shadow: var(--glass-edge), var(--shadow-l); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); animation: start-up 200ms var(--ease); }
   .os-l-searchwrap { margin: 1.4rem 2rem 0.3rem; padding: 0.45rem 1rem; border: 1px solid var(--border-strong); border-radius: 999px; background: color-mix(in srgb, var(--bg-0) 55%, transparent); }
   .os-l-searchwrap:focus-within { border-color: var(--accent); }
   .os-l-search { font-size: 0.9rem; }

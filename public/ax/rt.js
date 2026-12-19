@@ -1,6 +1,6 @@
 /* AWprox engine, inside every proxied page (put first in <head> by server/awx-engine.js). Keeps the page inside the engine:
- * links, forms, window.open, history, frames, workers and WebSockets get engine addresses (/ax/<origin>/..., or /axt/...
- * on a page through Tor, which keeps everything it opens on Tor), document.cookie shows only this site's cookies, and
+ * links, forms, window.open, history, frames, workers and WebSockets get engine addresses (/ax/<origin>/..., or /axt/... and
+ * /axi/... on a page through Tor or I2P, which keeps everything it opens there), document.cookie shows only this site's cookies, and
  * messages from other engine pages report their real origin. The page's own scripts are not rewritten: inside a frame
  * the page's address shows the site's own path (see "Address" below), but location.host is still AWprox's. */
 (() => {
@@ -8,10 +8,10 @@
   window.__awxEngine = true;
   const enc = (s) => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const dec = (s) => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
-  const ADDRESS = /^\/(axt?)\/([A-Za-z0-9_-]+)(\/[^?]*)?/;
+  const ADDRESS = /^\/(ax[ti]?)\/([A-Za-z0-9_-]+)(\/[^?]*)?/;
   const here = ADDRESS.exec(location.pathname);
   if (!here) return;
-  const root = `/${here[1]}/`; // "/ax/", or "/axt/" through Tor
+  const root = `/${here[1]}/`; // "/ax/", or "/axt/" and "/axi/" through Tor and I2P
   const origin = dec(here[2]);
   window.__awxEngine = origin; // the site, for AWprox's browser and other engine pages: inside a frame the address does not say
   const base = `${root}${here[2]}/`;
@@ -115,7 +115,7 @@
   }
   if (window.ServiceWorkerContainer) ServiceWorkerContainer.prototype.register = () => Promise.reject(new DOMException('Sites cannot add service workers inside the AWprox engine.', 'SecurityError'));
 
-  // WebSockets go through /ax/ws/<the real ws(s) URL>/<this page's origin> (/axt/ws/... through Tor) on the server.
+  // WebSockets go through /ax/ws/<the real ws(s) URL>/<this page's origin> (/axt/ws/..., /axi/ws/... through Tor or I2P) on the server.
   window.WebSocket = new Proxy(window.WebSocket, {
     construct(T, [url, protocols]) {
       let u = new URL(String(url), document.baseURI);

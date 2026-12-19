@@ -20,6 +20,7 @@
     "set-role": "node scripts/set-role.js"
   },
   "dependencies": {
+    "@diva.exchange/i2p-sam": "5.5.2",
     "better-sqlite3": "^12.11.1",
     "compression": "^1.8.0",
     "cors": "^2.8.5",

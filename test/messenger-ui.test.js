@@ -10,6 +10,8 @@ const { startTestServer, gotoApp } = require('./helpers');
 
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && fs.existsSync(p));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Presence updates redraw parts of Messenger, so a click can land on a button that was just replaced: find it again and retry.
+const click = async (page, sel) => { for (let i = 0; ; i++) { try { return await page.click(sel); } catch (e) { if (i >= 4 || !/detached|not clickable/i.test(e.message)) throw e; await sleep(100); } } };
 const PASS = 'correct horse battery staple 9';
 
 test('messenger UI: two users chat and call', { skip: chrome ? false : 'no Chrome found', timeout: 180000 }, async (t) => {
@@ -51,20 +53,25 @@ test('messenger UI: two users chat and call', { skip: chrome ? false : 'no Chrom
     await launch(u);
     await u.page.waitForSelector('.msgr .msgr-side', { timeout: 15000 });
   }
+  await srv.app.ctx.db.run("UPDATE users SET role = 'owner' WHERE username_lc = 'alice_ui'");
+  const tags = (u, sel) => u.page.$$eval(`${sel} .utag`, (els) => els.map((e) => e.textContent));
 
   await t.test('alice starts a chat with bob and messages arrive live', async () => {
-    await alice.page.click('.msgr-head .btn-primary');
+    await click(alice.page, '.msgr-head .btn-primary');
     await alice.page.waitForSelector('.modal .input[type=search]');
     await alice.page.type('.modal .input[type=search]', 'bob_ui');
     await alice.page.waitForSelector('.modal .person.pick');
-    await alice.page.click('.modal .person.pick');
+    assert.deepEqual(await tags(alice, '.modal .person.pick'), ['OG'], 'a member made in 1.0.0 - 1.1.0 is OG');
+    await click(alice.page, '.modal .person.pick');
     await alice.page.waitForSelector('.thread.has-conv .composer-input');
     await alice.page.type('.composer-input', 'Hello Bob!');
     await alice.page.keyboard.press('Enter');
     await bob.page.waitForSelector('.conv .unread', { timeout: 10000 });
     assert.equal(await bob.page.$eval('.conv .unread', (e) => e.textContent), '1');
-    await bob.page.click('.conv');
+    assert.deepEqual(await tags(bob, '.conv'), ['Owner', 'OG'], 'the chat list shows her tags');
+    await click(bob.page, '.conv');
     await bob.page.waitForFunction(() => document.querySelector('.thread-scroll')?.innerText.includes('Hello Bob!'));
+    assert.deepEqual(await tags(bob, '.thread-head'), ['Owner', 'OG'], 'so does the chat header');
     await alice.page.waitForFunction(() => document.querySelector('.thread-scroll')?.innerText.includes('Seen'), { timeout: 10000 });
   });
 
@@ -78,28 +85,28 @@ test('messenger UI: two users chat and call', { skip: chrome ? false : 'no Chrom
   await t.test('people you chat with show under Online now, and Appear offline hides you in one click', async () => {
     const hide = '.msgr-head [aria-label="Appear offline"]';
     await alice.page.waitForFunction(() => document.querySelector('.msgr-online .online-person')?.innerText.includes('bob_ui'), { timeout: 8000 });
-    await bob.page.click(hide);
+    await click(bob.page, hide);
     await bob.page.waitForFunction((s) => document.querySelector(s)?.getAttribute('aria-pressed') === 'true', {}, hide);
     await alice.page.waitForFunction(() => !document.querySelector('.msgr-online .online-person') && /Offline/.test(document.querySelector('.thread-head')?.innerText || ''), { timeout: 8000 });
-    await bob.page.click(hide);
+    await click(bob.page, hide);
     await alice.page.waitForFunction(() => document.querySelector('.msgr-online .online-person')?.innerText.includes('bob_ui'), { timeout: 8000 });
     await bob.page.waitForSelector('.msgr-online .online-person');
-    await bob.page.click('.msgr-online .online-person');
+    await click(bob.page, '.msgr-online .online-person');
     await bob.page.waitForFunction(() => document.querySelector('.thread.has-conv .thread-head')?.innerText.includes('alice_ui'));
   });
 
   await t.test('video call connects both ways and the camera toggle is shared', async () => {
-    await alice.page.click('.thread-head [aria-label="Video call"]');
+    await click(alice.page, '.thread-head [aria-label="Video call"]');
     await bob.page.waitForSelector('.call-prompt:not([hidden]) [aria-label="Answer"]', { timeout: 10000 });
-    await bob.page.click('.call-prompt [aria-label="Answer"]');
+    await click(bob.page, '.call-prompt [aria-label="Answer"]');
     for (const u of [alice, bob]) {
       await u.page.waitForFunction(() => [...document.querySelectorAll('.call-tile video')].some((v) => v.srcObject && v.videoWidth > 0 && !v.closest('.call-tile').querySelector('.call-name')?.innerText.includes('You')), { timeout: 20000 });
     }
-    await alice.page.click('.call-bar [aria-label="Turn camera off"]');
+    await click(alice.page, '.call-bar [aria-label="Turn camera off"]');
     await bob.page.waitForFunction(() => document.querySelector('.call-tile.no-video'), { timeout: 8000 });
-    await alice.page.click('.call-bar [aria-label="Leave call"]');
+    await click(alice.page, '.call-bar [aria-label="Leave call"]');
     await bob.page.waitForFunction(() => document.querySelector('.call-screen')?.hidden || document.querySelectorAll('.call-tile').length <= 1, { timeout: 8000 });
-    await bob.page.click('.call-bar [aria-label="Leave call"]').catch(() => {});
+    await click(bob.page, '.call-bar [aria-label="Leave call"]').catch(() => {});
   });
 
   assert.deepEqual(problems, []);

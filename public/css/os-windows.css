@@ -1,5 +1,13 @@
 /* AWprox OS: window chrome. */
-.wm-win { position: absolute; display: flex; flex-direction: column; min-width: 0; border-radius: 8px; background: var(--bg-1); border: 1px solid var(--border-strong); box-shadow: var(--shadow-m); opacity: 0; transform: scale(0.97); transition: opacity 160ms var(--ease), transform 160ms var(--ease), box-shadow 200ms; }
+.wm-win { position: absolute; display: flex; flex-direction: column; min-width: 0; border-radius: 8px; background: none; border: 1px solid var(--border-strong); box-shadow: var(--shadow-m); opacity: 0; transform: scale(0.97); transition: opacity 160ms var(--ease), transform 160ms var(--ease), box-shadow 200ms; }
+/* Glass: the blur sits on a layer behind the window, because blur on the window itself would pin apps' fixed popups to it. */
+.wm-win::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
+/* Over the window: its lit edge and sheen. Never takes clicks. */
+.wm-win::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; box-shadow: var(--glass-edge); background: var(--glass-sheen); }
+:root.no-glass .wm-win::before, :root.no-glass .wm-win::after { display: none; }
+/* Apps' own backgrounds step aside so the window's glass shows; sidebars keep a light tint. */
+:root:not(.no-glass) .wm-body :is(.notes, .calc, .movies, .soundboard, .fm, .msgr, .ai) { background: transparent; }
+:root:not(.no-glass) .wm-body :is(.notes-side, .fm-side, .msgr-side, .ai-side) { background: color-mix(in srgb, var(--bg-2) 40%, transparent); }
 .wm-win.shown { opacity: 1; transform: none; }
 .wm-win.closing { opacity: 0; transform: scale(0.96); pointer-events: none; }
 .wm-win.minimizing { opacity: 0; transform: translateY(46px) scale(0.9); pointer-events: none; }
@@ -7,7 +15,7 @@
 .wm-win.active { box-shadow: var(--shadow-l); }
 .wm-win.maximized { border-radius: 0; border-left-width: 0; border-right-width: 0; transition: none; }
 .wm-win:focus { outline: none; }
-.wm-bar { display: flex; align-items: center; gap: 0.5rem; flex: none; height: 32px; padding: 0 0 0 0.75rem; border-radius: 7px 7px 0 0; background: var(--bg-2); user-select: none; touch-action: none; }
+.wm-bar { display: flex; align-items: center; gap: 0.5rem; flex: none; height: 32px; padding: 0 0 0 0.75rem; border-radius: 7px 7px 0 0; background: var(--win-bar); user-select: none; touch-action: none; }
 .wm-win.maximized .wm-bar { border-radius: 0; }
 .wm-icon { display: grid; place-items: center; }
 .wm-icon .icon { width: 16px; height: 16px; color: var(--text-2); }
@@ -21,7 +29,7 @@
 .wm-btn:hover { background: var(--glass-hover); color: var(--text); }
 .wm-btn.close:hover { background: #c42b1c; color: #fff; }
 .wm-btn .icon { width: 14px; height: 14px; stroke-width: 1.6; }
-.wm-body { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 0 0 7px 7px; background: var(--bg-1); }
+.wm-body { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 0 0 7px 7px; background: var(--win-bg); }
 .wm-win.maximized .wm-body { border-radius: 0; }
 .wm-rs { position: absolute; z-index: 3; touch-action: none; }
 .wm-rs-n { top: -3px; left: 10px; right: 10px; height: 8px; cursor: ns-resize; }

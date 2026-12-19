@@ -14,7 +14,7 @@ const { hashPassword, verifyPassword, needsRehash, dummyVerify } = require('./pa
 const { createSessions } = require('./sessions');
 const { createMailer } = require('./mail');
 const v = require('../util/validate');
-const { isStaff } = require('../roles');
+const { isStaff, OG_NOW } = require('../roles');
 const { HttpError } = v;
 const { token: makeToken, sha256, safeEqual, timeId, shortCode } = require('../util/ids');
 const { createLimiter } = require('../util/rate');
@@ -75,6 +75,7 @@ async function createAuth(ctx) {
     status: u.status,
     isGuest: Boolean(u.is_guest),
     role: u.role,
+    og: Boolean(u.og) && !u.is_guest, // guests get no tags; an upgraded guest keeps the mark from when it arrived
     createdAt: u.created_at,
   });
   const selfUser = (u) => ({ ...publicUser(u), email: u.email || '', settingsUpdatedAt: u.settings_updated_at });
@@ -187,7 +188,7 @@ async function createAuth(ctx) {
         return res.status(200).json({ user: selfUser(user), upgraded: true });
       }
       const id = timeId();
-      await db.run('INSERT INTO users (id, username, username_lc, email, email_lc, password_hash, display_name, avatar_color, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [id, name, name.toLowerCase(), mail || null, mail ? mail.toLowerCase() : null, hash, display, Math.floor(Math.random() * 360), now, now]);
+      await db.run('INSERT INTO users (id, username, username_lc, email, email_lc, password_hash, display_name, avatar_color, created_at, last_seen_at, og) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [id, name, name.toLowerCase(), mail || null, mail ? mail.toLowerCase() : null, hash, display, Math.floor(Math.random() * 360), now, now, OG_NOW]);
       const user = await db.get('SELECT * FROM users WHERE id = ?', [id]);
       const s = await sessions.create(user, req);
       setCookie(req, res, s.token, s.expiresAt);
@@ -241,7 +242,7 @@ async function createAuth(ctx) {
     const now = Date.now();
     const id = timeId();
     const code = shortCode(6).toLowerCase();
-    await db.run('INSERT INTO users (id, username, username_lc, is_guest, display_name, avatar_color, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)', [id, `guest-${code}`, `guest-${code}`, `Guest ${code.slice(0, 4).toUpperCase()}`, Math.floor(Math.random() * 360), now, now, now + config.auth.guestHours * 3600_000]);
+    await db.run('INSERT INTO users (id, username, username_lc, is_guest, display_name, avatar_color, created_at, last_seen_at, expires_at, og) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)', [id, `guest-${code}`, `guest-${code}`, `Guest ${code.slice(0, 4).toUpperCase()}`, Math.floor(Math.random() * 360), now, now, now + config.auth.guestHours * 3600_000, OG_NOW]);
     const user = await db.get('SELECT * FROM users WHERE id = ?', [id]);
     const s = await sessions.create(user, req);
     setCookie(req, res, s.token, s.expiresAt);

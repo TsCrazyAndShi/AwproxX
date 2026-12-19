@@ -1,5 +1,5 @@
 /* AWprox OS: popovers, quick settings, notifications and toasts. */
-.os-popover { position: absolute; top: 40px; z-index: 5200; width: 21rem; max-width: calc(100vw - 16px); max-height: calc(100vh - 60px); overflow: auto; padding: 1rem; border-radius: 18px; background: var(--surface-strong); border: 1px solid var(--border-strong); box-shadow: var(--shadow-l); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); animation: pop-in 160ms var(--ease); }
+.os-popover { position: absolute; top: 40px; z-index: 5200; width: 21rem; max-width: calc(100vw - 16px); max-height: calc(100vh - 60px); overflow: auto; padding: 1rem; border-radius: 18px; background: var(--surface-strong); border: 1px solid var(--border-strong); box-shadow: var(--glass-edge), var(--shadow-l); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); animation: pop-in 160ms var(--ease); }
 .os-cal-big { padding: 0.2rem 0.2rem 0.8rem; }
 .os-cal-time { font-size: 2.2rem; font-weight: 300; letter-spacing: -0.03em; }
 .os-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }

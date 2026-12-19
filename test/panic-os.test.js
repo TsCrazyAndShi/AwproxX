@@ -68,6 +68,15 @@ test('panic key: OS apps, close, leave and the recorder', { skip: chrome ? false
     await sleep(250);
     assert.equal((await state(page)).cover, true, 'the new shortcut works');
     await chord(page, ['Control', 'KeyJ']);
+    const backup = () => page.evaluate(() => JSON.parse(localStorage.getItem('awx.prefs.v1'))['panic.config'].backupCombo);
+    await page.click('#panel .panic-backup-combo');
+    await chord(page, ['Control', 'KeyJ']);
+    await sleep(150);
+    assert.equal(await backup(), 'Alt+Shift+KeyC', "the panic key's shortcut is not taken twice");
+    await chord(page, ['Control', 'KeyK']);
+    await sleep(200);
+    assert.equal(await backup(), 'Ctrl+KeyK');
+    assert.equal(await page.$eval('#panel .panic-backup-combo', (e) => e.textContent), 'Ctrl+K');
     assert.deepEqual(page.problems, []);
     await page.close();
   });

@@ -14,7 +14,7 @@ const { createLogger } = require('../server/util/log');
 const { openDatabase } = require('../server/db');
 const { hashPassword } = require('../server/auth/passwords');
 const { timeId } = require('../server/util/ids');
-const { ROLES, LABELS } = require('../server/roles');
+const { ROLES, LABELS, OG_NOW } = require('../server/roles');
 const v = require('../server/util/validate');
 
 async function main() {
@@ -41,7 +41,7 @@ async function main() {
     v.password(password, { min: config.auth.minPasswordLength, userHints: [name] });
     const hash = await hashPassword(password, { N: config.auth.scryptN });
     const now = Date.now();
-    await db.run('INSERT INTO users (id, username, username_lc, email, email_lc, password_hash, role, display_name, avatar_color, created_at, last_seen_at) VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?)', [timeId(), name, name.toLowerCase(), hash, role, name, Math.floor(Math.random() * 360), now, now]);
+    await db.run('INSERT INTO users (id, username, username_lc, email, email_lc, password_hash, role, display_name, avatar_color, created_at, last_seen_at, og) VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?)', [timeId(), name, name.toLowerCase(), hash, role, name, Math.floor(Math.random() * 360), now, now, OG_NOW]);
     console.log(`Created ${LABELS[role]} account "${name}" with no email.`);
     if (!given) console.log(`Password (shown once): ${password}`);
   } finally {

@@ -6,6 +6,7 @@ const { gotoApp } = require('./helpers');
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && fs.existsSync(p));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const COMBO = ['Alt', 'Shift', 'KeyX'];
+const BACKUP = ['Alt', 'Shift', 'KeyC'];
 
 async function chord(page, keys) {
   const mods = keys.slice(0, -1);
@@ -33,4 +34,4 @@ function opener(browser, base) {
   };
 }
 
-module.exports = { chrome, sleep, COMBO, chord, state, panic, opener };
+module.exports = { chrome, sleep, COMBO, BACKUP, chord, state, panic, opener };

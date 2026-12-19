@@ -134,6 +134,18 @@ AWprox can send browsing through the Tor network, so websites see a Tor exit ins
 - **"Is Tor working?"** The server asks `https://check.torproject.org/api/ip` through Tor at start and every 5 minutes (the `tor-request` package), and the browser shows the answer. A single request over Tor fails now and then (a circuit dies, or the PC just woke from sleep), so a failed check is tried twice more, 3 seconds apart, before Tor shows as not reachable; the log says "Tor is working again" when it recovers. That is the only thing `tor-request` does: one fixed address, never anything a user typed. It brings the old `request` library, so `npm audit` reports it and its helpers (form-data, qs, tough-cookie, uuid, ip); this is known and accepted.
 - Tor is slower than direct browsing. It hides your address from websites, not your use of this site from your network.
 
+## I2P
+
+AWprox can also send browsing through the I2P network: `.i2p` sites open, and other sites go through an I2P outproxy.
+
+- **Setup:** install an I2P router on the server, then set `I2P_SAM` in `.env` to its SAM bridge and restart AWprox. With i2pd (`sudo apt install i2pd`), SAM is on at `127.0.0.1:7656` by default; with Java I2P, turn on the SAM application bridge first. Empty, the default, turns I2P off. No npm package ships an I2P router (unlike Tor), so it has to be installed separately.
+- **How it works:** the AWprox engine's third address space, `/axi/` (`server/awx-engine.js` with `server/i2p.js`), through the `@diva.exchange/i2p-sam` package (pinned in `package.json`). `.i2p` names go to the router as names. Every other site goes through the outproxy (`I2P_OUTPROXY`, default `exit.stormycloud.i2p`) as an HTTP CONNECT tunnel. Nothing is looked up on this server, and cookies of I2P pages are kept under `/axi/`.
+- **Slow by design of the library:** `@diva.exchange/i2p-sam` builds a new I2P session, with new tunnels, for every connection. That takes about 5 to 60 seconds each time, so pages through I2P load slowly (one page opens many connections). Expect minutes, not seconds, for a full page.
+- **In the browser:** open the connection panel and turn on **Through I2P**. Every tab then goes through I2P, and the chip starts with "I2P". When I2P cannot be used, the switch says why.
+- **The same terms as Tor:** signed-in accounts only (checked on every request and connection), never falls back to direct, the same destination rules, and the same per-address limits.
+- **"Is I2P working?"** The server opens a session to the outproxy at start and every 5 minutes (every minute while it fails, since a router that just started needs a few minutes to join the network), and the browser shows the answer.
+- Outproxies are run by volunteers: few, slow, and sometimes down. `.i2p` sites do not need one.
+
 ## AI: free OpenRouter models
 
 Set `OPENROUTER_API_KEY` in `.env` (see `.env.example`) and restart. The page then lists the free chat models your OpenRouter account can use at that moment. The number changes; when this was added it was 12, not 50.
@@ -161,6 +173,8 @@ Roles, lowest to highest: **user, admin, co-owner, owner**. No email is needed f
 - Co-owners and owners can also change roles in `/admin` on the Users and Staff tabs. `ADMIN_API_KEY` still works and counts as owner level. (The old `ADMIN_EMAILS` setting is gone: it made anyone who signed up with a listed address an admin, without checking the address.)
 - An account with no email cannot receive a password-reset email. A co-owner or owner can make a reset link for it in `/admin` (Users tab).
 - A reset link opens XDS Global (`/#reset=...`). Open AWprox from there the usual way and it asks for the new password.
+
+**Name tags.** Next to people's names in Messenger (chat list, chat header, group messages, people search, group members, incoming calls) and on your own account card in Settings: **Owner**, **Co-owner** or **Admin** in the staff panel's colours, and **OG** for accounts made while the app version (`version` in `package.json`) is 1.0.0 to 1.1.0. Members get no role tag, and guests get no tags. The OG mark is saved on each account when it is made (every account from before the tags existed has it), so raising the version past 1.1.0 ends OG for new sign-ups only. The About app's version number is a separate constant (`public/js/os/apps/about.js`): raise both together.
 
 **Terminal.** Staff also get an `admin` command in the OS Terminal (members see "command not found", exactly as for any unknown command): `admin whoami`, `overview`, `users [text]`, `staff`, `ban <user> [hours] [reason]`, `unban <user>`, `role <user> <user|admin|coowner>`, `updates`, `post <type> "Title" "Details"`, `unpost <id>`, `server` (owner) and `panel`. Each one calls the same API as the Admin Panel, and the server checks your role every time.
 
@@ -289,6 +303,8 @@ Settings, **Tab cloak**: change what this browser tab shows, on every page (the 
 - **Go to another page:** replaces the tab with an https:// address you choose (or about:blank).
 
 It works from inside OS apps (the whole desktop goes blank, not just one window) and is attached to proxied pages in the AWprox browser. It cannot reach pages from other sites that are not running through AWprox, such as a site opened in its own tab. "Try it" in Settings hides the screen for three seconds so you can test it safely.
+
+**Backup key** (same section, off until you turn it on). A second shortcut, default Alt+Shift+C, that covers the screen with a Chromebook-style desktop instead of a blank one: wallpaper, shelf, launcher, date, clock, Wi-Fi and battery, in full screen so the browser's own bars disappear. It is drawn from AWprox's own icons and wallpaper, with no Google logos or artwork. The launcher opens and closes; the apps do nothing. Press the key again to come back. While one key's screen is up, the other key switches to its own screen without showing the page in between. The two keys cannot share a shortcut. The browser shows its own "Press Esc to exit full screen" note for a few seconds, and Esc leaves full screen (the desktop stays until you press the key).
 
 **What the cloak and panic key do not do:** they only change what is on your own screen. It does not hide your traffic, the proxy does not guarantee anonymity, and a school, workplace or network operator can still see which sites your device connects to. Browsers may also keep the real address in history. Follow the rules of any network you use. No real company logos or lookalike sites are included.
 

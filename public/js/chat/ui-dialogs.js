@@ -2,7 +2,7 @@
 import { h, mount, debounce } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { modal, toast } from '../core/ui.js';
-import { avatarEl } from '../ui/account.js';
+import { avatarEl, userTags } from '../ui/account.js';
 
 const REASONS = [['spam', 'Spam'], ['harassment', 'Harassment or bullying'], ['inappropriate', 'Inappropriate content'], ['other', 'Something else']];
 
@@ -19,7 +19,7 @@ export function reportDialog(chat, target) {
 }
 
 export function personRow(u, right) {
-  return h('div', { class: 'person' }, avatarEl(u, { size: 'sm' }), h('div', { class: 'grow' }, h('strong', {}, u.displayName), h('div', { class: 'dim' }, `@${u.username}`)), right);
+  return h('div', { class: 'person' }, avatarEl(u, { size: 'sm' }), h('div', { class: 'grow' }, h('strong', {}, u.displayName, userTags(u)), h('div', { class: 'dim' }, `@${u.username}`)), right);
 }
 
 /** Search for people. `onPick(user)` is called when one is chosen. */
@@ -31,7 +31,7 @@ export function peoplePicker(chat, { onPick, exclude = new Set() }) {
     if (q.length < 2) { mount(results, h('p', { class: 'dim' }, 'Type at least two letters.')); return; }
     try {
       const users = (await chat.searchUsers(q)).filter((u) => !exclude.has(u.id));
-      mount(results, users.length ? users.map((u) => h('button', { class: 'person pick', type: 'button', onclick: () => onPick(u) }, avatarEl(u, { size: 'sm' }), h('div', { class: 'grow' }, h('strong', {}, u.displayName), h('div', { class: 'dim' }, `@${u.username}`)), icon('plus'))) : h('p', { class: 'dim' }, 'Nobody found. Guests cannot be messaged.'));
+      mount(results, users.length ? users.map((u) => h('button', { class: 'person pick', type: 'button', onclick: () => onPick(u) }, avatarEl(u, { size: 'sm' }), h('div', { class: 'grow' }, h('strong', {}, u.displayName, userTags(u)), h('div', { class: 'dim' }, `@${u.username}`)), icon('plus'))) : h('p', { class: 'dim' }, 'Nobody found. Guests cannot be messaged.'));
     } catch (e) { mount(results, h('p', { class: 'error-text' }, e.message)); }
   }, 250);
   input.addEventListener('input', run);

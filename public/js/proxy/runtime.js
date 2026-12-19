@@ -3,8 +3,11 @@
 import { Emitter } from '../core/emitter.js';
 import { prefs } from '../core/prefs.js';
 import { awxEncode, awxDecode, pingAwx } from './awx.js';
-import { profiles, TOR_ID } from './profiles.js';
+import { profiles, BUILTIN_ID } from './profiles.js';
 import { auth } from '../core/auth.js';
+
+const ROUTE = { direct: 'ax', tor: 'axt', i2p: 'axi' }; // each mode's engine addresses
+const VIA = { direct: '', tor: ' through Tor', i2p: ' through I2P' };
 
 /** What a proxied page may use, shared by the browser tabs and the game screen. */
 export const FRAME_ALLOW = 'fullscreen; autoplay; clipboard-read; clipboard-write; encrypted-media; picture-in-picture; geolocation; microphone; camera; gamepad';
@@ -33,16 +36,16 @@ async function waitActive(reg, timeoutMs = 15000) {
   return reg.active;
 }
 
-/** One frame showing proxied pages: straight from this server, or through Tor (`tor`). */
+/** One frame showing proxied pages: straight from this server, or through Tor or I2P (`route`: "ax", "axt" or "axi"). */
 class ProxyFrame {
-  constructor(runtime, iframe, tor = false) {
+  constructor(runtime, iframe, route = 'ax') {
     this.runtime = runtime;
     this.iframe = iframe;
-    this.tor = tor;
+    this.route = route;
     this.generation = runtime.generation;
   }
 
-  go(url) { this.iframe.src = awxEncode(url, this.tor); }
+  go(url) { this.iframe.src = awxEncode(url, this.route); }
   back() { this.traverse('back'); }
   forward() { this.traverse('forward'); }
 
@@ -95,7 +98,7 @@ class ProxyFrame {
   }
 
   /** Build the proxied (same-origin, service-worker routed) URL for a real address. */
-  proxify(realUrl) { return awxEncode(realUrl, this.tor); }
+  proxify(realUrl) { return awxEncode(realUrl, this.route); }
 
   destroy() {
     try { this.iframe.src = 'about:blank'; } catch { /* ignore */ }
@@ -107,7 +110,7 @@ class ProxyRuntime extends Emitter {
     super();
     this.status = 'idle'; // idle | starting | ready | degraded | error
     this.error = '';
-    this.mode = null; // 'direct' | 'tor' once started
+    this.mode = null; // 'direct' | 'tor' | 'i2p' once started
     this.profile = null;
     this.generation = 0;
     this.latencyMs = null;
@@ -121,8 +124,8 @@ class ProxyRuntime extends Emitter {
     this.logs = [];
   }
 
-  /** What is running, for people: "AWprox" or "AWprox through Tor". */
-  get label() { return this.mode === 'tor' ? 'AWprox through Tor' : 'AWprox'; }
+  /** What is running, for people: "AWprox", or "AWprox through Tor" or "through I2P". */
+  get label() { return `AWprox${VIA[this.mode] || ''}`; }
 
   log(message) {
     this.logs.push({ t: Date.now(), message });
@@ -137,11 +140,11 @@ class ProxyRuntime extends Emitter {
   }
 
   // ------------------------------------------------------------- service workers
-  /** The engine's service worker: /ax/sw.js for direct pages, /axt/sw.js (the same file) for pages through Tor. */
-  async startWorker(tor = false) {
+  /** The engine's service worker: /ax/sw.js for direct pages, /axt/sw.js and /axi/sw.js (the same file) through Tor and I2P. */
+  async startWorker(route = 'ax') {
     if (!('serviceWorker' in navigator)) throw new Error('This browser does not support service workers, which the proxy needs.');
     if (!window.isSecureContext) throw new Error('The proxy needs a secure page (https:// or http://localhost). Open AWprox over https.');
-    const scope = tor ? '/axt/' : '/ax/';
+    const scope = `/${route}/`;
     this._workers[scope] ||= navigator.serviceWorker.register(`${scope}sw.js`, { scope, updateViaCache: 'none' }).catch((err) => { delete this._workers[scope]; throw err; });
     return waitActive(await this._workers[scope]);
   }
@@ -167,18 +170,18 @@ class ProxyRuntime extends Emitter {
   async _start(profile) {
     clearTimeout(this._reconnectTimer);
     clearInterval(this._latencyTimer);
-    if (profile?.tor) this.profile = profile; // from here on even a reconnect means Tor
+    if (profile?.tor || profile?.i2p) this.profile = profile; // from here on even a reconnect stays on Tor or I2P
     if (!profile?.available) {
       this._set('error', profile?.unavailableReason || 'The proxy is not available on this server.');
       throw new Error(this.error);
     }
-    const mode = profile.tor ? 'tor' : 'direct';
-    const modeChanged = this.mode !== mode; // Tor pages live at other addresses (/axt/), so open pages load again
+    const mode = profile.tor ? 'tor' : profile.i2p ? 'i2p' : 'direct';
+    const modeChanged = this.mode !== mode; // Tor and I2P pages live at other addresses (/axt/, /axi/), so open pages load again
     this.syncBlocking(); // the switch may have changed in another page (Settings in the OS)
     this._set('starting');
-    this.log(profile.tor ? 'Starting the AWprox engine through Tor' : 'Starting the AWprox engine');
+    this.log(`Starting the AWprox engine${VIA[mode]}`);
     try {
-      await withTimeout(this.startWorker(profile.tor), 15000, 'Starting the AWprox engine');
+      await withTimeout(this.startWorker(ROUTE[mode]), 15000, 'Starting the AWprox engine');
       if (modeChanged) this.generation++;
       this.mode = mode;
       this.profile = profile;
@@ -211,15 +214,15 @@ class ProxyRuntime extends Emitter {
 
   createFrame(iframe) {
     if (this.status !== 'ready' && this.status !== 'degraded') throw new Error('The proxy is not connected.');
-    return new ProxyFrame(this, iframe, this.mode === 'tor');
+    return new ProxyFrame(this, iframe, ROUTE[this.mode] || 'ax');
   }
 
   /** A frame for a Tor tab, whatever the other tabs use. Throws, and nothing loads, when Tor cannot be used. */
   async createTorFrame(iframe) {
     const t = profiles.tor();
     if (!t.available) throw new Error(t.unavailableReason);
-    await withTimeout(this.startWorker(true), 15000, 'Starting the AWprox engine through Tor');
-    return new ProxyFrame(this, iframe, true);
+    await withTimeout(this.startWorker('axt'), 15000, 'Starting the AWprox engine through Tor');
+    return new ProxyFrame(this, iframe, 'axt');
   }
 
   // ------------------------------------------------------------- latency + auto reconnect
@@ -305,8 +308,8 @@ class ProxyRuntime extends Emitter {
     }
     if (ok2) {
       const testUrl = (prefs.get('proxy.testUrl') || 'https://example.com/').trim();
-      await run('request', `Request through the proxy${profile.tor ? ' and Tor' : ''} (${(() => { try { return new URL(testUrl).host; } catch { return 'test URL'; } })()})`, async () => {
-        const res = await fetch(awxEncode(testUrl, profile.tor), { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(profile.tor ? 45000 : 20000) });
+      await run('request', `Request through the proxy${profile.tor ? ' and Tor' : profile.i2p ? ' and I2P' : ''} (${(() => { try { return new URL(testUrl).host; } catch { return 'test URL'; } })()})`, async () => {
+        const res = await fetch(awxEncode(testUrl, profile.route), { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(profile.i2p ? 150000 : profile.tor ? 45000 : 20000) }); // I2P builds new tunnels first
         res.body?.cancel().catch(() => {});
         if (res.type === 'opaqueredirect') return 'a redirect';
         if (res.status >= 500) throw new Error(`The destination could not be reached (HTTP ${res.status}).`);
@@ -371,7 +374,7 @@ class ProxyRuntime extends Emitter {
 export const runtime = new ProxyRuntime();
 
 // Every page with a running proxy (browser windows, game screens) follows the chosen connection, also when another window
-// changed it (prefs fire on storage events), and re-checks Tor when the sign-in changes.
+// changed it (prefs fire on storage events), and re-checks Tor and I2P when the sign-in changes.
 const follow = () => { if (runtime.status !== 'idle') runtime.start({ profile: profiles.active() }).catch(() => {}); };
 prefs.on('change:proxy.profile', follow);
-auth.on('change', () => { if (profiles.activeId() === TOR_ID) follow(); });
+auth.on('change', () => { if (profiles.activeId() !== BUILTIN_ID) follow(); });

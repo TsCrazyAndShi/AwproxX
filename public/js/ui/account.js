@@ -5,8 +5,14 @@ import { auth } from '../core/auth.js';
 import { toast, modal, confirmDialog, selectInput } from '../core/ui.js';
 import { registerSettingRenderer, registerSettingAction } from './settings-panel.js';
 import { viewUrl, setViewUrl } from '../core/views.js';
+import { PANELS } from '../admin/menu.js';
 
 /** Round avatar: uploaded image when there is one, otherwise a coloured tile with initials. */
+const OG_TAG = { tag: 'OG', colors: ['#38bdf8', '#0369a1'], title: 'Here since versions 1.0.0 - 1.1.0' };
+/** Tags after a person's name: their staff role (label and colors from the staff panel) and OG. */
+export const userTags = (u) => [PANELS[u?.role], u?.og && OG_TAG].filter(Boolean)
+  .map((t) => h('span', { class: 'utag', title: t.title, style: { '--tag': t.colors[0], '--tag-dark': t.colors[1] } }, t.tag));
+
 export function avatarEl(user, { size = '' } = {}) {
   const el = h('span', { class: `avatar ${size}`, 'aria-hidden': 'true' });
   if (user?.avatarUrl) el.appendChild(h('img', { src: user.avatarUrl, alt: '' }));
@@ -182,7 +188,7 @@ registerSettingRenderer('account', () => {
         h('button', { class: 'btn btn-primary', type: 'button', onclick: () => openAuthDialog() }, 'Sign in or create account')));
     }
     return mount(root,
-      h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '1rem' } }, avatarEl(u, { size: 'lg' }), h('div', { class: 'grow' }, h('div', { style: { fontWeight: 650, fontSize: '1.05rem' } }, u.displayName), h('div', { class: 'muted' }, u.isGuest ? 'Guest session (expires after a few days)' : `@${u.username}${u.email ? ` · ${u.email}` : ''}`), h('div', { class: 'row', style: { marginTop: '0.4rem' } }, u.isGuest ? h('span', { class: 'chip warn' }, 'Guest') : h('span', { class: 'chip ok' }, 'Account'), u.role === 'admin' ? h('span', { class: 'chip accent' }, 'Administrator') : null))),
+      h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '1rem' } }, avatarEl(u, { size: 'lg' }), h('div', { class: 'grow' }, h('div', { style: { fontWeight: 650, fontSize: '1.05rem' } }, u.displayName, userTags(u)), h('div', { class: 'muted' }, u.isGuest ? 'Guest session (expires after a few days)' : `@${u.username}${u.email ? ` · ${u.email}` : ''}`), h('div', { class: 'row', style: { marginTop: '0.4rem' } }, u.isGuest ? h('span', { class: 'chip warn' }, 'Guest') : h('span', { class: 'chip ok' }, 'Account'), u.role === 'admin' ? h('span', { class: 'chip accent' }, 'Administrator') : null))),
       h('div', { class: 'row', style: { flexWrap: 'wrap' } },
         h('button', { class: 'btn', type: 'button', onclick: openProfileEditor }, icon('edit'), 'Edit profile'),
         u.isGuest ? h('button', { class: 'btn btn-primary', type: 'button', onclick: () => openAuthDialog({ tab: 'signup' }) }, icon('user-plus'), 'Create account') : h('button', { class: 'btn', type: 'button', onclick: openPasswordDialog }, icon('key'), 'Change password'),

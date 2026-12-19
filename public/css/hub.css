@@ -1,7 +1,7 @@
 /* Cloud Gaming hub (/cloud): now.gg games, cards, details and the game screen. */
 
 .hub { position: relative; display: grid; grid-template-columns: 17rem minmax(0, 1fr); height: 100%; background: radial-gradient(1200px 600px at 70% -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%), var(--bg-1); }
-.hub-side { display: flex; flex-direction: column; gap: 0.5rem; padding: 1.1rem 0.8rem; border-right: 1px solid var(--border); background: var(--surface); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); min-height: 0; overflow: hidden; }
+.hub-side { display: flex; flex-direction: column; gap: 0.5rem; padding: 1.1rem 0.8rem; border-right: 1px solid var(--border); background: var(--surface); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); min-height: 0; overflow: hidden; }
 .hub-brand { display: flex; align-items: center; gap: 0.6rem; padding: 0.2rem 0.5rem 0.9rem; font-weight: 750; font-size: 1.1rem; color: var(--text); letter-spacing: -0.02em; }
 .hub-brand:hover { text-decoration: none; }
 .hub-brand b { color: var(--accent-hover); }

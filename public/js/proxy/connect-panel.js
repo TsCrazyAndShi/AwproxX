@@ -1,15 +1,18 @@
-/* The connection panel: the AWprox engine on this server, straight or through Tor. Shows real status only. */
+/* The connection panel: the AWprox engine on this server, straight or through Tor or I2P. Shows real status only. */
 import { h, mount } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { toast, toggle } from '../core/ui.js';
 import { runtime } from './runtime.js';
-import { profiles, BUILTIN_ID, TOR_ID } from './profiles.js';
+import { profiles, BUILTIN_ID } from './profiles.js';
 
 export function statusInfo() {
   const s = runtime.status;
   const lat = runtime.latencyMs != null ? ` · ${runtime.latencyMs} ms` : '';
   switch (s) {
-    case 'ready': return runtime.profile?.tor ? { tone: 'ok', label: `Connected through Tor${lat}`, short: 'Tor' } : { tone: 'ok', label: `Connected${lat}`, short: 'Connected' };
+    case 'ready': {
+      const via = runtime.profile?.tor ? 'Tor' : runtime.profile?.i2p ? 'I2P' : '';
+      return via ? { tone: 'ok', label: `Connected through ${via}${lat}`, short: via } : { tone: 'ok', label: `Connected${lat}`, short: 'Connected' };
+    }
     case 'starting': return { tone: 'busy', label: 'Connecting...', short: 'Connecting' };
     case 'degraded': return { tone: 'warn', label: 'Connection lost, retrying...', short: 'Reconnecting' };
     case 'error': return { tone: 'err', label: 'Not connected', short: 'Not connected' };
@@ -97,18 +100,17 @@ export function createConnectPanel({ compact = false, onConnected } = {}) {
     );
   }
 
-  /** "Through Tor": on sends every tab through Tor, off goes back to this server straight. */
-  function torRow() {
-    const t = profiles.tor();
-    const on = profiles.activeId() === TOR_ID;
-    const sw = toggle({ checked: on, disabled: !on && !t.available, label: 'Through Tor', onChange: (v) => (v ? connect(t) : connect(profiles.builtin())) });
+  /** "Through Tor" or "Through I2P" (profile `p`): on sends every tab through that network, off goes back to this server straight. */
+  function networkRow(p, iconName, hint) {
+    const on = profiles.activeId() === p.id;
+    const sw = toggle({ checked: on, disabled: !on && !p.available, label: p.name, onChange: (v) => (v ? connect(p) : connect(profiles.builtin())) });
     sw.input.setAttribute('role', 'switch');
-    return h('div', { class: `cp-row cp-tor ${on ? 'active' : ''}` },
+    return h('div', { class: `cp-row cp-${p.id} ${on ? 'active' : ''}` },
       h('div', { class: 'cp-row-main' },
-        h('div', { class: 'cp-icon' }, icon('shield')),
+        h('div', { class: 'cp-icon' }, icon(iconName)),
         h('div', { class: 'grow' },
-          h('strong', {}, 'Through Tor'),
-          h('div', { class: 'hint' }, t.available ? 'Every tab goes through the Tor network, and .onion sites open. Slower than direct.' : t.unavailableReason)),
+          h('strong', {}, p.name),
+          h('div', { class: 'hint' }, p.available ? hint : p.unavailableReason)),
         sw));
   }
 
@@ -135,7 +137,10 @@ export function createConnectPanel({ compact = false, onConnected } = {}) {
       explain,
       err ? h('div', { class: 'notice err' }, icon('alert'), h('div', {}, h('strong', {}, 'Could not connect. '), err)) : null,
       state.connecting || runtime.status === 'starting' ? h('div', { class: 'notice' }, h('span', { class: 'spinner' }), h('div', {}, 'Starting the proxy engine...')) : null,
-      h('div', { class: 'cp-list' }, torRow(), serverRow(profiles.builtin())),
+      h('div', { class: 'cp-list' },
+        networkRow(profiles.tor(), 'shield', 'Every tab goes through the Tor network, and .onion sites open. Slower than direct.'),
+        networkRow(profiles.i2p(), 'globe', 'Every tab goes through the I2P network, and .i2p sites open; other sites use an I2P outproxy. Each new connection builds I2P tunnels first, so pages are slow.'),
+        serverRow(profiles.builtin())),
     );
   }
 

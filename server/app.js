@@ -23,6 +23,7 @@ const { createLogger } = require('./util/log');
 const { HttpError } = require('./util/validate');
 const { createAwxEngine } = require('./awx-engine');
 const { createTorBackend } = require('./tor');
+const { createI2pBackend } = require('./i2p');
 const { createPreloader } = require('./preload');
 const { createAssets } = require('./assets');
 const { compileTrust, createAddressCheck } = require('./client-ip');
@@ -80,9 +81,10 @@ async function createApp(overrides = {}) {
   const addresses = createAddressCheck({ setting: config.trustProxy, log });
 
   const tor = await createTorBackend(config, log);
+  const i2p = createI2pBackend(config, log);
   const signedInUser = async (req) => (await ctx.auth?.fromCookieHeader(req.headers.cookie).catch(() => null))?.user;
-  // Tor is for signed-in accounts only, checked by the engine on every Tor request (not only by hiding the switch).
-  const awx = createAwxEngine({ config, log, tor, signedIn: async (req) => { const u = await signedInUser(req); return Boolean(u && !u.is_guest); } });
+  // Tor and I2P are for signed-in accounts only, checked by the engine on every such request (not only by hiding the switch).
+  const awx = createAwxEngine({ config, log, tor, i2p, signedIn: async (req) => { const u = await signedInUser(req); return Boolean(u && !u.is_guest); } });
 
   // The raw server dispatches AWprox engine requests before Express touches (and consumes) the body.
   const route = (req, res) => { if (!awx.handleRequest(req, res)) app(req, res); };
@@ -135,8 +137,8 @@ async function createApp(overrides = {}) {
   app.use('/api', (req, res, next) => (req.path.startsWith('/sync') || req.path === '/chat/uploads' || req.path === '/ai/chat' ? next() : smallJson(req, res, next)));
 
   assets.mount(app);
-  // The engine's worker for Tor pages: the same file as /ax/sw.js, served under /axt/ so it can take that scope.
-  app.get('/axt/sw.js', (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(config.publicDir, 'ax', 'sw.js')));
+  // The engine's worker for Tor and I2P pages: the same file as /ax/sw.js, served under /axt/ and /axi/ for those scopes.
+  app.get(['/axt/sw.js', '/axi/sw.js'], (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(config.publicDir, 'ax', 'sw.js')));
   // index.html is the template the page routes fill in; on its own it is an empty page. However its name is spelled
   // (/%69ndex.html, /./index.html, INDEX.HTML, or Windows' index.html. and index.html::$DATA), it leads to "/".
   app.use((req, res, next) => {
@@ -159,7 +161,7 @@ async function createApp(overrides = {}) {
     res.set('Cache-Control', 'no-store').json({ ok: true, time: Date.now() });
   });
   app.get('/api/proxy/info', (_req, res) => {
-    res.set('Cache-Control', 'no-store').json({ enabled: config.proxy.enabled, awprox: awx.info(), tor: tor.info() });
+    res.set('Cache-Control', 'no-store').json({ enabled: config.proxy.enabled, awprox: awx.info(), tor: tor.info(), i2p: i2p.info() });
   });
 
   // ---- page routes ---------------------------------------------------------------
@@ -263,6 +265,7 @@ async function createApp(overrides = {}) {
       }
     }
     tor.close();
+    i2p.close();
     server.closeAllConnections?.();
     await new Promise((resolve) => server.close(() => resolve()));
   }

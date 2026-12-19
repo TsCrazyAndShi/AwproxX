@@ -3,7 +3,7 @@
 .os-dock-wrap.autohide { transform: translateY(calc(100% + 12px)); opacity: 0; }
 .os-dock-wrap.autohide.reveal { transform: none; opacity: 1; }
 .os-dock-hot { position: absolute; left: 20%; right: 20%; bottom: 0; height: 8px; z-index: 4400; }
-.os-dock { pointer-events: auto; display: flex; align-items: flex-end; gap: 0.4rem; padding: 0.4rem 0.6rem; max-width: 100%; border-radius: 22px; background: color-mix(in srgb, var(--bg-1) 58%, transparent); border: 1px solid var(--border-strong); box-shadow: var(--shadow-l); -webkit-backdrop-filter: blur(var(--blur)) saturate(1.4); backdrop-filter: blur(var(--blur)) saturate(1.4); }
+.os-dock { pointer-events: auto; display: flex; align-items: flex-end; gap: 0.4rem; padding: 0.4rem 0.6rem; max-width: 100%; border-radius: 22px; background: color-mix(in srgb, var(--bg-1) 58%, var(--panel-under)); border: 1px solid var(--border-strong); box-shadow: var(--glass-edge), var(--shadow-l); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
 .os-dock-item { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 14px; background: transparent; transition: transform 150ms var(--ease); }
 .os-dock-item:active { transform: scale(0.94); }
 .os-dock-item .app-tile { width: 100% !important; height: 100% !important; border-radius: 26% !important; }
@@ -34,7 +34,7 @@
 }
 /* Wider than a phone: a full-width taskbar. Start and the apps sit in the middle, the status icons and clock at the right end. */
 @media (min-width: 701px) {
-  .os-dock-wrap { height: 48px; padding: 0; align-items: center; pointer-events: auto; background: color-mix(in srgb, var(--bg-0) 80%, transparent); border-top: 1px solid var(--border); -webkit-backdrop-filter: blur(var(--blur)) saturate(1.6); backdrop-filter: blur(var(--blur)) saturate(1.6); }
+  .os-dock-wrap { height: 48px; padding: 0; align-items: center; pointer-events: auto; background: color-mix(in srgb, var(--bg-0) 80%, var(--panel-under)); border-top: 1px solid var(--border); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
   .os-dock-wrap.autohide { transform: translateY(100%); }
   .os-dock-hot { left: 0; right: 0; }
   .os-dock { align-items: center; gap: 4px; max-width: calc(100% - 34rem); padding: 0; overflow-x: auto; scrollbar-width: none; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }

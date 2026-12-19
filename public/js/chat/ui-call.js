@@ -2,7 +2,7 @@
 import { h, mount, formatDuration } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { toast } from '../core/ui.js';
-import { avatarEl } from '../ui/account.js';
+import { avatarEl, userTags } from '../ui/account.js';
 
 function makeTile(user, self) {
   const video = h('video', { autoplay: true, playsinline: true }); video.muted = self;
@@ -63,7 +63,7 @@ export function createCallUI(chat, calls, root) {
     const inc = calls.incoming;
     prompt.hidden = !inc;
     if (!inc) return;
-    mount(prompt, avatarEl(inc.from, { size: 'lg' }), h('div', { class: 'grow' }, h('strong', {}, inc.from.displayName), h('div', { class: 'dim' }, inc.video ? 'Incoming video call' : 'Incoming voice call')),
+    mount(prompt, avatarEl(inc.from, { size: 'lg' }), h('div', { class: 'grow' }, h('strong', {}, inc.from.displayName, userTags(inc.from)), h('div', { class: 'dim' }, inc.video ? 'Incoming video call' : 'Incoming voice call')),
       h('button', { class: 'btn btn-icon btn-danger', type: 'button', 'aria-label': 'Decline', onclick: () => calls.decline() }, icon('phone-off')),
       h('button', { class: 'btn btn-icon btn-primary', type: 'button', 'aria-label': 'Answer', onclick: () => calls.accept(inc.video).catch((e) => toast('Could not join', { body: e.message, type: 'err' })) }, icon('phone')));
   }

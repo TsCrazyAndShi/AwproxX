@@ -16,6 +16,14 @@ const isStaff = (role) => rankOf(role) >= RANK.admin;
 /** Roles this rank may hand out: always below their own, never owner. */
 const grantable = (actorRank) => ROLES.filter((r) => RANK[r] < actorRank && r !== 'owner');
 /** Who is acting: the signed-in account, or the server admin key (owner level, no account). */
+/** OG tag: accounts made while the app version (package.json) is in 1.0.0 - 1.1.0. A pre-release counts as its version. */
+function isOgVersion(version) {
+  const [a, b, c] = String(version).split('-')[0].split('.').map(Number);
+  const vs = (x, y, z) => a - x || b - y || c - z; // below 0: older than x.y.z, 0: the same, above 0: newer
+  return vs(1, 0, 0) >= 0 && vs(1, 1, 0) <= 0;
+}
+/** Saved on each new account (0/1), so raising the version past 1.1.0 ends OG for newcomers only. */
+const OG_NOW = isOgVersion(require('../package.json').version) ? 1 : 0;
 const actorOf = (req) => ({ id: req.user?.id || null, rank: req.adminKey ? RANK.owner : rankOf(req.user?.role), name: req.user?.display_name || (req.adminKey ? 'Server admin key' : '') });
 
-module.exports = { RANK, ROLES, LABELS, rankOf, isStaff, grantable, actorOf };
+module.exports = { RANK, ROLES, LABELS, rankOf, isStaff, grantable, actorOf, isOgVersion, OG_NOW };

@@ -6,7 +6,7 @@ import { logoEl } from '../core/brand.js';
 import { prefs } from '../core/prefs.js';
 import { toast, contextMenu, promptDialog } from '../core/ui.js';
 import { runtime, FRAME_ALLOW, FRAME_SANDBOX } from './runtime.js';
-import { profiles, TOR_ID } from './profiles.js';
+import { profiles, TOR_ID, I2P_ID } from './profiles.js';
 import { resolveInput, displayUrl, hostOf, searchEngine, searchUrl, fallbackFavicon } from './search.js';
 import { bookmarks, history, downloads, sessionStore } from './library.js';
 import { siteIcon, captureIcon, cachedIcon, siteIconEvents } from './site-icons.js';
@@ -451,7 +451,7 @@ export class ProxyBrowser {
       this.bootStep = h('div', { class: 'pb-boot-step' });
       this.bootEl = h('div', { class: 'pb-boot awl-fade', role: 'status', 'aria-live': 'polite' },
         h('div', { class: 'pb-boot-logo' }, h('span', { class: 'awl-ripple' }), h('span', { class: 'awl-ripple r2' }), h('span', { class: 'awl-pop' }, logoEl(60))),
-        h('div', { class: 'pb-boot-title' }, 'Starting ', h('b', {}, profiles.active()?.tor ? 'AWprox through Tor' : 'AWprox')),
+        h('div', { class: 'pb-boot-title' }, 'Starting ', h('b', {}, profiles.active()?.tor ? 'AWprox through Tor' : profiles.active()?.i2p ? 'AWprox through I2P' : 'AWprox')),
         h('div', { class: 'pb-boot-bar' }, h('span', { class: 'awl-bootbar' })),
         this.bootStep);
       this.setBootStep(runtime.logs.at(-1)?.message || 'Starting');
@@ -520,7 +520,7 @@ export class ProxyBrowser {
   renderStatus() {
     const info = statusInfo();
     this.statusPill.className = `pb-status ${info.tone}`;
-    mount(this.statusPill, h('span', { class: `dot ${info.tone}` }), h('span', { class: 'pb-status-text' }, runtime.status === 'ready' ? [runtime.mode === 'tor' ? 'Tor' : '', 'AWprox', runtime.latencyMs != null ? `${runtime.latencyMs} ms` : ''].filter(Boolean).join(' · ') : info.short));
+    mount(this.statusPill, h('span', { class: `dot ${info.tone}` }), h('span', { class: 'pb-status-text' }, runtime.status === 'ready' ? [{ tor: 'Tor', i2p: 'I2P' }[runtime.mode] || '', 'AWprox', runtime.latencyMs != null ? `${runtime.latencyMs} ms` : ''].filter(Boolean).join(' · ') : info.short));
     this.statusPill.title = `${info.label}${runtime.profile ? ` - ${runtime.profile.name}` : ''}. Click for connection details.`;
   }
 
@@ -666,9 +666,9 @@ export class ProxyBrowser {
   bindPrefs() {
     this.offs.push(
       prefs.on('change:proxy.blockAds', () => runtime.syncBlocking()),
-      // The runtime follows the chosen connection by itself (runtime.js). Turning Tor on also unloads every open page at
-      // once: none may keep going out directly while Tor starts.
-      prefs.on('change:proxy.profile', (id) => { if (id === TOR_ID) this.unloadPages(); }),
+      // The runtime follows the chosen connection by itself (runtime.js). Turning Tor or I2P on also unloads every open page
+      // at once: none may keep going out directly while that network starts.
+      prefs.on('change:proxy.profile', (id) => { if (id === TOR_ID || id === I2P_ID) this.unloadPages(); }),
       prefs.on('change:proxy.latencyInterval', () => runtime.rescheduleLatency()),
       prefs.on('change:browser.showBookmarksBar', () => this.renderBookmarksBar()),
       prefs.on('change:browser.urlDisplay', () => this.syncChrome()),

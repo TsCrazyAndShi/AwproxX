@@ -1,15 +1,15 @@
-/* AWprox engine service worker, registered by public/js/proxy/runtime.js twice: as /ax/sw.js (scope /ax/, direct pages) and
- * as /axt/sw.js (the same file, scope /axt/, pages through Tor). A page at /ax/<origin>/ also asks for other addresses:
+/* AWprox engine service worker, registered by public/js/proxy/runtime.js as /ax/sw.js (scope /ax/, direct pages), and as
+ * /axt/sw.js and /axi/sw.js (the same file, scopes /axt/ and /axi/, pages through Tor and I2P). A page at /ax/<origin>/ also asks for other addresses:
  * absolute ones on other sites, and site-root ones like /api/x, which the browser resolves against AWprox's own address.
  * Each of those is sent to <this worker's scope><the right origin>/... instead, so it goes through the engine on the
- * server (server/awx-engine.js), and a Tor page's requests all stay on Tor. Known ad and tracker hosts are answered here
+ * server (server/awx-engine.js), and a Tor or I2P page's requests all stay there. Known ad and tracker hosts are answered here
  * when ad blocking is on (public/sw-block.js). */
 importScripts('/sw-block.js'); // defines AwxBlock
 
 const enc = (s) => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const dec = (s) => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
-const ROOT = new URL(self.registration.scope).pathname; // "/ax/" or "/axt/"
-const ADDRESS = /^\/axt?\/([A-Za-z0-9_-]+)(\/[^?]*)?/;
+const ROOT = new URL(self.registration.scope).pathname; // "/ax/", "/axt/" or "/axi/"
+const ADDRESS = /^\/ax[ti]?\/([A-Za-z0-9_-]+)(\/[^?]*)?/;
 const FILES = /^\/ax\/(?:rt|cookies)\.js$/; // the engine's own scripts, which every engine page loads
 
 /** The real URL behind an engine address on this site (direct or through Tor), or null. */

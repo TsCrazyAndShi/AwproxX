@@ -6,6 +6,7 @@ import { createComposer } from './composer.js';
 import { messageEl, dayLabel } from './ui-message.js';
 import { groupDialog } from './ui-group.js';
 import { reportDialog } from './ui-dialogs.js';
+import { userTags } from '../ui/account.js';
 
 export function createThread(chat, calls, { onBack }) {
   const composer = createComposer(chat, () => chat.convs.get(chat.activeId));
@@ -37,7 +38,7 @@ export function createThread(chat, calls, { onBack }) {
     const canCall = !calls.active && !(conv.perms?.call === 'admins' && conv.role === 'member');
     const infoBtn = h('button', { class: 'btn btn-icon btn-ghost', type: 'button', 'aria-label': 'Conversation options', onclick: (e) => menu(conv, e.currentTarget) }, icon('more-v'));
     mount(head, h('button', { class: 'btn btn-icon btn-ghost thread-back', type: 'button', 'aria-label': 'Back to conversations', onclick: onBack }, icon('arrow-left')),
-      h('div', { class: 'grow' }, h('strong', { class: 'truncate' }, conv.name), h('div', { class: 'dim thread-sub' }, typers.length ? `${typers.join(', ')} typing...` : sub)),
+      h('div', { class: 'grow' }, h('strong', { class: 'truncate' }, conv.name, userTags(other?.user)), h('div', { class: 'dim thread-sub' }, typers.length ? `${typers.join(', ')} typing...` : sub)),
       h('button', { class: 'btn btn-icon btn-ghost', type: 'button', disabled: !canCall, 'aria-label': 'Voice call', 'data-tip': 'Voice call', onclick: () => startCall(false) }, icon('phone')),
       h('button', { class: 'btn btn-icon btn-ghost', type: 'button', disabled: !canCall, 'aria-label': 'Video call', 'data-tip': 'Video call', onclick: () => startCall(true) }, icon('video')), infoBtn);
     typingEl.textContent = typers.length ? `${typers.join(', ')} ${typers.length > 1 ? 'are' : 'is'} typing...` : '';

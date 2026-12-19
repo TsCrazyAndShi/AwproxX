@@ -5,6 +5,7 @@ import { formatBytes, formatDuration, copyText } from '../core/dom.js';
 import { contextMenu, toast, confirmDialog, promptDialog } from '../core/ui.js';
 import { locale } from '../core/theme.js';
 import { reportDialog } from './ui-dialogs.js';
+import { userTags } from '../ui/account.js';
 
 export const clock = (ts) => new Date(ts).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 export const dayLabel = (ts) => { const d = new Date(ts); const t = new Date(); const y = new Date(t.getTime() - 864e5); const same = (a, b) => a.toDateString() === b.toDateString(); return same(d, t) ? 'Today' : same(d, y) ? 'Yesterday' : d.toLocaleDateString(locale(), { weekday: 'long', month: 'short', day: 'numeric' }); };
@@ -22,7 +23,7 @@ export function messageEl(m, { chat, conv, seen, showName }) {
   const deleted = m.deleted || m.type === 'deleted';
   const body = deleted ? h('em', { class: 'dim' }, 'This message was deleted') : [m.body ? h('div', { class: 'msg-text' }, m.body) : null, attachmentEl(m.attachment)];
   const el = h('div', { class: `msg ${mine ? 'mine' : ''}`, 'data-id': m.id },
-    h('div', { class: 'bubble' }, showName && !mine ? h('div', { class: 'msg-name' }, chat.nameOf(m.senderId)) : null, body,
+    h('div', { class: 'bubble' }, showName && !mine ? h('div', { class: 'msg-name' }, chat.nameOf(m.senderId), userTags(chat.userOf(m.senderId))) : null, body,
       h('div', { class: 'msg-meta' }, clock(m.createdAt), m.editedAt && !deleted ? ' · edited' : '', mine && seen ? ' · Seen' : '')));
   if (!deleted) el.addEventListener('contextmenu', (e) => { e.preventDefault(); menu(e.clientX, e.clientY); });
   const more = h('button', { class: 'msg-more', type: 'button', 'aria-label': 'Message actions', onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); menu(r.left, r.bottom); } }, icon('more-v'));

@@ -4,7 +4,7 @@ import { icon } from '../core/icons.js';
 import { toast } from '../core/ui.js';
 import { prefs } from '../core/prefs.js';
 import { auth } from '../core/auth.js';
-import { avatarEl } from '../ui/account.js';
+import { avatarEl, userTags } from '../ui/account.js';
 import { ChatClient } from './client.js';
 import './client-people.js';
 import { CallManager } from './calls.js';
@@ -65,7 +65,7 @@ export async function createMessenger(root, { me, onUnread, notify }) {
       const other = c.type === 'dm' ? c.members.find((m) => m.userId !== me.id) : null;
       return h('button', { class: `conv ${c.id === chat.activeId ? 'on' : ''}`, type: 'button', role: 'listitem', onclick: () => openConv(c.id) },
         avatarEl(other?.user || { displayName: c.name }, { size: '' }), other && chat.isOnline(other.userId) ? h('span', { class: 'dot ok conv-dot', title: 'Online' }) : null,
-        h('div', { class: 'grow' }, h('div', { class: 'conv-top' }, h('strong', { class: 'truncate' }, c.name), h('span', { class: 'dim conv-time' }, c.lastMessage ? clock(c.lastMessage.createdAt) : '')),
+        h('div', { class: 'grow' }, h('div', { class: 'conv-top' }, h('strong', { class: 'truncate' }, c.name, userTags(other?.user)), h('span', { class: 'dim conv-time' }, c.lastMessage ? clock(c.lastMessage.createdAt) : '')),
           h('div', { class: 'conv-sub' }, h('span', { class: 'dim truncate' }, chat.typingIn(c.id).length ? 'typing...' : preview(c, me.id)), c.muted ? icon('bell-off') : null, c.unread && !c.muted ? h('span', { class: 'unread' }, c.unread > 99 ? '99+' : c.unread) : null)));
     }) : h('div', { class: 'pb-empty' }, icon('message'), h('p', {}, q ? 'No matching conversations.' : 'No conversations yet. Start one with the + button.')));
     status.hidden = chat.status === 'online';

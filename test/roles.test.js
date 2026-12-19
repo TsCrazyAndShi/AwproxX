@@ -8,6 +8,12 @@ test('roles', async (t) => {
   const { srv, db, people, make, role } = await staffServer(t);
   for (const [n, r] of [['olive', 'owner'], ['cody', 'coowner'], ['adam', 'admin'], ['adele', 'admin'], ['mira', 'user'], ['moe', 'user']]) await make(n, r);
 
+  await t.test('OG covers accounts made in versions 1.0.0 - 1.1.0', () => {
+    const { isOgVersion } = require('../server/roles');
+    const versions = ['0.9.9', '1.0.0', '1.0.7', '1.1.0', '1.1.0-beta.1', '1.1.1', '1.2.0', '2.0.0'];
+    assert.deepEqual(versions.map(isOgVersion), [false, true, true, true, true, false, false, false]);
+  });
+
   await t.test('accounts and staff need no email', async () => {
     assert.equal((await db.get('SELECT email FROM users WHERE id = ?', [people.olive.id])).email, null);
     const login = await client(srv.base).post('/api/auth/login', { identifier: 'olive', password: PASSWORD });

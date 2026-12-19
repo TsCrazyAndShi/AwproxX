@@ -30,7 +30,7 @@ export function mergeCalc(mine, theirs) {
 }
 
 const CLOAK_OFF = { on: false, title: '', icon: 'default', href: '' };
-const PANIC_OFF = { on: false, combo: 'Alt+Shift+KeyX', action: 'hide', url: '', silence: true };
+const PANIC_OFF = { on: false, combo: 'Alt+Shift+KeyX', action: 'hide', url: '', silence: true, backup: false, backupCombo: 'Alt+Shift+KeyC' };
 const isDefault = (v, base) => !v || JSON.stringify({ ...base, ...v }) === JSON.stringify(base);
 /** The device with real choices wins; a fresh device (all defaults) takes the account's. */
 export function mergeCloak(mine, theirs) {

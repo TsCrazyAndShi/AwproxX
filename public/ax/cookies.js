@@ -3,7 +3,7 @@
  * Every proxied site shares AWprox's own address, so a site's cookie is kept under an AWprox name:
  *   axc<g>_<name>, Path=/ax/<origin>/<path>   one site only (the browser sends it to that site's addresses);
  *   axd<g>.<base64url domain>.<name>, Path=/ax/   a domain and its subdomains (sent with every engine request, sorted here).
- * Pages through Tor live under /axt/ instead of /ax/, so their cookies are never sent to direct pages, nor the other way.
+ * Pages through Tor and I2P live under /axt/ and /axi/ instead of /ax/, so their cookies are never sent to direct pages, nor the other way.
  * <g> is the visitor's cookie generation (cookie awx_axg, changed by "Clear proxy data"): a new one drops all older cookies.
  * Proxied sites share one origin, so they can read each other's storage anyway: this sorts cookies, it does not guard them. */
 (function (out) {
@@ -18,7 +18,7 @@
   const within = (host, domain) => host === domain || host.endsWith(`.${domain}`);
   const list = (all) => String(all || '').split(/;\s*/).filter(Boolean);
   const names = (all) => { const g = GEN.exec(all || '')?.[1] || ''; return { host: `axc${g}_`, domain: `axd${g}.` }; };
-  const rootOf = (base) => base.slice(0, base.indexOf('/', 1) + 1); // "/ax/" or "/axt/"
+  const rootOf = (base) => base.slice(0, base.indexOf('/', 1) + 1); // "/ax/", "/axt/" or "/axi/"
 
   /** The cookies a site would see, out of everything AWprox keeps (a Cookie header or the page's own document.cookie). */
   function visible(all, hostname) {

@@ -1,19 +1,20 @@
-/* The AWprox engine in the AWprox browser: page addresses (/ax/<base64url of the site's origin>/<path>, or /axt/... through
- * Tor; the same form as server/awx-engine.js and public/ax/) and a latency check. Its service workers are registered by
+/* The AWprox engine in the AWprox browser: page addresses (/ax/<base64url of the site's origin>/<path>, or /axt/... and
+ * /axi/... through Tor and I2P; the same form as server/awx-engine.js and public/ax/) and a latency check. Its service workers are registered by
  * runtime.js. */
 const enc = (s) => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const dec = (s) => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
 
-export function awxEncode(url, tor = false) {
+/** `route`: "ax" straight from this server, "axt" through Tor, "axi" through I2P. */
+export function awxEncode(url, route = 'ax') {
   const u = new URL(url);
-  return `/${tor ? 'axt' : 'ax'}/${enc(u.origin)}${u.pathname}${u.search}${u.hash}`;
+  return `/${route}/${enc(u.origin)}${u.pathname}${u.search}${u.hash}`;
 }
 
-/** The real address behind an engine address (direct or through Tor), or null. */
+/** The real address behind an engine address (direct, or through Tor or I2P), or null. */
 export function awxDecode(href) {
   try {
     const u = new URL(href, location.href);
-    const m = u.origin === location.origin && /^\/axt?\/([A-Za-z0-9_-]+)(\/[^?]*)?/.exec(u.pathname);
+    const m = u.origin === location.origin && /^\/ax[ti]?\/([A-Za-z0-9_-]+)(\/[^?]*)?/.exec(u.pathname);
     return m ? new URL((m[2] || '/') + u.search + u.hash, dec(m[1])).href : null;
   } catch { return null; }
 }

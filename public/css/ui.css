@@ -30,6 +30,14 @@
   --radius-l: 18px;
   --radius-xl: 26px;
   --blur: 22px;
+  /* App windows: see-through with glass on (.no-glass below swaps in solid colors). 78% keeps grey text at WCAG AA even over a white or black wallpaper. */
+  --win-bg: color-mix(in srgb, var(--bg-1) 78%, transparent);
+  --win-bar: color-mix(in srgb, var(--bg-2) 78%, transparent);
+  --panel-under: transparent;
+  /* Real glass: light catches the top edge, a faint sheen crosses the pane, and colors behind look richer than blur alone. */
+  --glass-filter: blur(var(--blur)) saturate(1.8);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --glass-sheen: linear-gradient(165deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.03) 30%, transparent 48%);
   --shadow-s: 0 2px 8px rgba(0, 0, 0, 0.35);
   --shadow-m: 0 10px 30px rgba(0, 0, 0, 0.45);
   --shadow-l: 0 24px 70px rgba(0, 0, 0, 0.6);
@@ -62,6 +70,7 @@
   --surface-strong: rgba(255, 255, 255, 0.96);
   --glass: rgba(255, 255, 255, 0.6);
   --glass-hover: rgba(255, 255, 255, 0.85);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(10, 10, 30, 0.06);
   --border: rgba(10, 10, 30, 0.1);
   --border-strong: rgba(10, 10, 30, 0.2);
   --text: #14141c;
@@ -84,7 +93,7 @@
 :root[data-accent="pink"] { --accent: #db2777; --accent-hover: #ec4899; }
 :root[data-accent="mono"] { --accent: #e7e7ee; --accent-hover: #ffffff; --accent-fg: #0b0b0f; }
 
-:root.no-glass { --blur: 0px; --surface: var(--bg-2); --glass: var(--bg-3); }
+:root.no-glass { --blur: 0px; --surface: var(--bg-2); --glass: var(--bg-3); --win-bg: var(--bg-1); --win-bar: var(--bg-2); --panel-under: var(--bg-0); --glass-filter: none; --glass-edge: 0 0 #0000; --glass-sheen: none; }
 /* Admin events are left out: everyone gets them, and Epilepsy mode blocks them instead of slowing them down. */
 :root.reduce-motion :not([class*="awx-fx"]):not([class*="awl-"]), :root.reduce-motion :not([class*="awx-fx"]):not([class*="awl-"])::before, :root.reduce-motion :not([class*="awx-fx"]):not([class*="awl-"])::after {
   animation-duration: 0.001ms !important;
@@ -143,7 +152,7 @@ kbd { background: var(--bg-3); border: 1px solid var(--border-strong); border-bo
   background: var(--glass); color: var(--text);
   font-weight: 560; font-size: 0.9rem; line-height: 1.1; white-space: nowrap;
   transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
-  -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur));
+  -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
   user-select: none;
 }
 .btn:hover { background: var(--glass-hover); border-color: color-mix(in srgb, var(--text) 28%, transparent); text-decoration: none; }
@@ -200,9 +209,9 @@ kbd { background: var(--bg-3); border: 1px solid var(--border-strong); border-bo
 /* ---------- Surfaces ---------- */
 .card {
   background: var(--glass); border: 1px solid var(--border); border-radius: var(--radius-l);
-  -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); padding: 1.1rem 1.2rem;
+  -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); padding: 1.1rem 1.2rem;
 }
-.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); box-shadow: var(--shadow-m); }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--shadow-m); }
 .divider { height: 1px; background: var(--border); border: 0; margin: 0.8rem 0; }
 .chip {
   display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.15rem 0.6rem; border-radius: 999px;
@@ -212,6 +221,9 @@ kbd { background: var(--bg-3); border: 1px solid var(--border-strong); border-bo
 .chip.ok { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
 .chip.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
 .chip.err { background: color-mix(in srgb, var(--err) 14%, transparent); color: var(--err); border-color: color-mix(in srgb, var(--err) 35%, transparent); }
+/* Name tags (userTags in js/ui/account.js): staff role and OG. Outlined with no fill, so the text keeps AA contrast. */
+.utag { display: inline-block; margin-left: 0.4em; padding: 0 0.4em; border: 1px solid; border-radius: 999px; color: var(--tag); font-size: 0.66rem; font-weight: 700; line-height: 1.5; letter-spacing: 0.02em; vertical-align: 0.12em; white-space: nowrap; }
+:root[data-theme="light"] .utag { color: var(--tag-dark); }
 .chip.info { background: color-mix(in srgb, var(--info) 14%, transparent); color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, transparent); }
 .dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--text-3); flex: none; }
 .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
@@ -256,7 +268,7 @@ kbd { background: var(--bg-3); border: 1px solid var(--border-strong); border-bo
 @keyframes toast-in { from { opacity: 0; transform: translateY(10px); } }
 
 /* ---------- Menus ---------- */
-.menu { position: fixed; z-index: 9200; min-width: 12rem; padding: 0.35rem; background: var(--surface-strong); border: 1px solid var(--border-strong); border-radius: var(--radius-m); box-shadow: var(--shadow-l); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); animation: pop-in 140ms var(--ease); }
+.menu { position: fixed; z-index: 9200; min-width: 12rem; padding: 0.35rem; background: var(--surface-strong); border: 1px solid var(--border-strong); border-radius: var(--radius-m); box-shadow: var(--glass-edge), var(--shadow-l); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); animation: pop-in 140ms var(--ease); }
 .menu button, .menu a { display: flex; width: 100%; align-items: center; gap: 0.65rem; padding: 0.5rem 0.7rem; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 0.88rem; text-align: left; text-decoration: none; }
 .menu button:hover, .menu a:hover { background: var(--glass-hover); text-decoration: none; }
 .menu .sep { height: 1px; background: var(--border); margin: 0.3rem 0.2rem; }

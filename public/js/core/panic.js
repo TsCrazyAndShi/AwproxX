@@ -1,15 +1,17 @@
-/* Panic key: one keystroke that hides the screen, closes the tab, or leaves for a page you choose.
- * It also swaps the real tab title and icon for neutral ones while hidden. Cosmetic and local: it is not a security feature. */
+/* Panic key: one keystroke that hides the screen, closes the tab, or leaves for a page you choose. The backup key covers
+ * the screen with a Chromebook-style desktop instead. Both swap the real tab title and icon for neutral ones while
+ * hidden. Cosmetic and local: it is not a security feature. */
 import { prefs } from './prefs.js';
 import { cloakConfig, setCloakOverride } from './cloak.js';
 import { forgetView, isTop } from './views.js';
+import { crosDesktop } from './cros-screen.js';
 
 export const PANIC_ACTIONS = [
   { id: 'hide', label: 'Hide the screen', desc: 'Covers the page with a blank screen, silences media and swaps the tab title and icon. Press the key again to come back.' },
   { id: 'close', label: 'Close the tab', desc: 'Closes this tab. Browsers only let a page close a tab that a page opened (such as the about:blank or blob: tab); otherwise the tab is blanked instead.' },
   { id: 'leave', label: 'Go to another page', desc: 'Replaces this tab with the page you choose below.' },
 ];
-export const DEFAULT_PANIC = Object.freeze({ on: false, combo: 'Alt+Shift+KeyX', action: 'hide', url: '', silence: true });
+export const DEFAULT_PANIC = Object.freeze({ on: false, combo: 'Alt+Shift+KeyX', action: 'hide', url: '', silence: true, backup: false, backupCombo: 'Alt+Shift+KeyC' });
 export const panicRecording = { on: false }; // true while Settings is capturing a new shortcut
 
 const MODS = ['Ctrl', 'Alt', 'Shift', 'Meta'];
@@ -47,6 +49,8 @@ export function normalizePanic(raw) {
     action: PANIC_ACTIONS.some((a) => a.id === c.action) ? c.action : 'hide',
     url: validLeaveUrl(c.url) ? c.url.trim() : '',
     silence: c.silence !== false,
+    backup: Boolean(c.backup),
+    backupCombo: validCombo(c.backupCombo) ? c.backupCombo : DEFAULT_PANIC.backupCombo,
   };
 }
 export const panicConfig = () => normalizePanic(prefs.get('panic.config'));
@@ -65,14 +69,14 @@ function mediaIn(win, out, depth = 0) {
 
 export const isHidden = () => Boolean(cover);
 
-export function hideScreen({ silence = true } = {}) {
-  if (cover) return;
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); // full screen shows above any z-index
+/** Covers the page: look 'blank' is a white screen, 'cros' the backup key's Chromebook-style desktop. */
+export function hideScreen({ silence = true, look = 'blank' } = {}) {
+  if (cover) { if (cover.dataset.look !== look) setLook(look); return; } // the other key's screen swaps in place, so the page never shows
   cover = document.createElement('div');
   cover.id = 'awx-panic';
-  cover.setAttribute('aria-hidden', 'true');
   cover.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#fff;cursor:default';
   document.documentElement.appendChild(cover);
+  setLook(look);
   if (document.body) document.body.inert = true;
   window.dispatchEvent(new CustomEvent('awx:panic', { detail: { hidden: true } })); // live events stop at once
   if (silence) { paused = mediaIn(window, []).filter((m) => !m.paused); for (const m of paused) { try { m.pause(); } catch { /* ignore */ } } }
@@ -80,9 +84,22 @@ export function hideScreen({ silence = true } = {}) {
   setCloakOverride({ title: (c.on && c.title) || 'New Tab', href: (c.on && c.href) || BLANK_ICON });
 }
 
+function setLook(look) {
+  cover.dataset.look = look;
+  if (look === 'cros') {
+    cover.removeAttribute('aria-hidden'); // its launcher can be used
+    cover.replaceChildren(crosDesktop());
+    Promise.resolve(cover.requestFullscreen?.()).catch(() => {}); // hides the browser's bars, even over a full-screen game; refused without a key press
+  } else {
+    cover.setAttribute('aria-hidden', 'true');
+    cover.replaceChildren();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); // full screen shows above any z-index
+  }
+}
+
 export function showScreen() {
   if (!cover) return;
-  cover.remove();
+  cover.remove(); // leaves full screen too, when the cover had it
   cover = null;
   if (document.body) document.body.inert = false;
   window.dispatchEvent(new CustomEvent('awx:panic', { detail: { hidden: false } }));
@@ -91,11 +108,15 @@ export function showScreen() {
   setCloakOverride(null);
 }
 
-/** What the key does. Runs in the page in charge of the tab; frames hand over to it. */
-export function runPanic() {
+/** The key whose screen is up brings the page back; the other key swaps screens. */
+const toggleScreen = (look, silence) => (cover?.dataset.look === look ? showScreen() : hideScreen({ silence, look }));
+
+/** What a key ('panic' or 'backup') does. Runs in the page in charge of the tab; frames hand over to it. */
+export function runPanic(key = 'panic') {
   const cfg = panicConfig();
+  if (key === 'backup') { if (cfg.backup) toggleScreen('cros', cfg.silence); return; }
   if (!cfg.on) return;
-  if (cfg.action === 'hide') { if (isHidden()) showScreen(); else hideScreen({ silence: cfg.silence }); return; }
+  if (cfg.action === 'hide') { toggleScreen('blank', cfg.silence); return; }
   hideScreen({ silence: cfg.silence }); // blank the screen at once, whatever happens next
   forgetView(); // an OS opened in place at the XDS address must not come back if this tab returns there
   // Close or leave the tab itself: inside the about:blank or blob: tab cloak that is the page around this one.
@@ -107,21 +128,23 @@ export function runPanic() {
 }
 
 /** Called from any frame: the page in charge of the tab does the work, so the whole OS goes blank, not one app. */
-export function triggerPanic() {
+export function triggerPanic(key) {
   for (let w = window; w !== w.parent;) {
-    try { w = w.parent; if (typeof w.__awxPanic === 'function') { w.__awxPanic(); return; } } catch { break; /* cross-origin parent */ }
+    try { w = w.parent; if (typeof w.__awxPanic === 'function') { w.__awxPanic(key); return; } } catch { break; /* cross-origin parent */ }
   }
-  runPanic();
+  runPanic(key);
 }
 
 /** Keydown handler. Also attached to proxied page documents, which do not run our scripts. */
 export function panicKeyHandler(e) {
   if (panicRecording.on || e.repeat) return;
   const cfg = panicConfig();
-  if (!cfg.on || comboFromEvent(e) !== cfg.combo) return;
+  const combo = comboFromEvent(e);
+  const key = cfg.on && combo === cfg.combo ? 'panic' : cfg.backup && combo === cfg.backupCombo ? 'backup' : null;
+  if (!key) return;
   e.preventDefault();
   e.stopPropagation();
-  triggerPanic();
+  triggerPanic(key);
 }
 
 let started = false;

@@ -121,10 +121,10 @@ export const SETTINGS = [
   c('cloak.config', 'cloak', 'Tab cloak', 'Change the title and icon this browser tab shows, or open the page in an about:blank or blob: tab.', 'tab-cloak', { on: false, title: '', icon: 'default', href: '' }, { device: true, // synced through account sync instead (it can be bigger than the settings blob)
      keywords: 'cloak disguise hide tab title favicon icon about:blank blob address url rename' }),
 
-  c('panic.config', 'cloak', 'Panic key', 'One keystroke that hides the screen, closes the tab, or leaves for another page.', 'panic-key', { on: false, combo: 'Alt+Shift+KeyX', action: 'hide', url: '', silence: true }, { device: true, keywords: 'panic key hotkey shortcut hide boss close tab quick' }),
+  c('panic.config', 'cloak', 'Panic key', 'One keystroke that hides the screen, closes the tab, or leaves for another page, and a backup key that shows a Chromebook-style desktop.', 'panic-key', { on: false, combo: 'Alt+Shift+KeyX', action: 'hide', url: '', silence: true, backup: false, backupCombo: 'Alt+Shift+KeyC' }, { device: true, keywords: 'panic key hotkey shortcut hide boss close tab quick backup chromebook chrome os decoy desktop' }),
 
   // ---- proxy
-  c('proxy.profile', 'proxy', 'Connection', 'Browse straight from this server, or through Tor (signed-in accounts only).', 'proxy-profiles', 'builtin', { device: true, keywords: 'server connect tor onion' }),
+  c('proxy.profile', 'proxy', 'Connection', 'Browse straight from this server, or through Tor or I2P (signed-in accounts only).', 'proxy-profiles', 'builtin', { device: true, keywords: 'server connect tor onion i2p eepsite' }),
   t('proxy.blockAds', 'proxy', 'Block ads and trackers', 'Stops proxied pages from loading known ad and tracking addresses, so pages load with far fewer requests. A site that needs one of them may show a gap or ask you to turn this off. It pauses while a game screen is open, because now.gg will not start a game when its ads are blocked.', true, { keywords: 'ad block adblock trackers fast speed privacy' }),
   t('proxy.autoConnect', 'proxy', 'Connect automatically', 'Start the proxy when the browser opens.', true),
   t('proxy.autoReconnect', 'proxy', 'Reconnect automatically', 'Try to reconnect when the server stops responding.', true),

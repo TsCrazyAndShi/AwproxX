@@ -226,6 +226,15 @@ const MIGRATIONS = [
         WHERE is_guest = 0 AND settings_updated_at > 0 AND settings_json <> '{}'`,
     ],
   },
+  {
+    version: 7,
+    name: 'og_tag',
+    // The OG tag (server/roles.js): accounts made while the app version is 1.0.0 - 1.1.0. Every account so far was made under 1.0.0.
+    statements: [
+      'ALTER TABLE users ADD COLUMN og INTEGER NOT NULL DEFAULT 0',
+      'UPDATE users SET og = 1',
+    ],
+  },
 ];
 
 module.exports = { MIGRATIONS };

@@ -2,6 +2,7 @@
 import { h, timeAgo } from '../core/dom.js';
 import { modal, confirmDialog } from '../core/ui.js';
 import { openUserTools } from './user-tools.js';
+import { userTags } from '../ui/account.js';
 import { openUpdateLog } from './app.js';
 
 const LABEL = { user: 'Member', admin: 'Admin', coowner: 'Co-owner', owner: 'Owner' };
@@ -24,11 +25,11 @@ function roleCell(u, you, call, done) {
 }
 
 const peopleRows = (users, you, call, done) => table([
-  ['User', (u) => h('div', {}, h('strong', {}, u.displayName || u.username), h('div', { class: 'dim' }, `@${u.username}${u.isGuest ? ' (guest)' : ''}`))],
+  ['User', (u) => h('div', {}, h('strong', {}, u.displayName || u.username), ...userTags({ tags: u.tags }), h('div', { class: 'dim' }, `@${u.username}${u.isGuest ? ' (guest)' : ''}`))],
   ['Email', (u) => (u.email ? u.email : h('span', { class: 'dim' }, 'none'))],
   ['Role', (u) => roleCell(u, you, call, done)],
   ['Status', (u) => (u.bannedUntil > Date.now() ? h('span', { class: 'chip err' }, 'Suspended') : Number(u.mutedUntil) > Date.now() ? h('span', { class: 'chip warn' }, 'Muted') : h('span', { class: 'chip ok' }, 'Active'))],
-  ['', (u) => (!u.manageable ? btn('Notes', () => openUserTools(u, you, call, done)) : h('div', { class: 'row-actions' }, btn('Manage', () => openUserTools(u, you, call, done)), u.bannedUntil > Date.now()
+  ['', (u) => (!u.manageable ? btn(u.taggable ? 'Tags and notes' : 'Notes', () => openUserTools(u, you, call, done)) : h('div', { class: 'row-actions' }, btn('Manage', () => openUserTools(u, you, call, done)), u.bannedUntil > Date.now()
     ? btn('Unsuspend', () => done(call(`/users/${u.id}/ban`, { method: 'DELETE' }), 'Unsuspended'))
     : btn('Suspend 24h', () => done(call(`/users/${u.id}/ban`, { method: 'POST', body: { hours: 24, reason: 'Suspended by staff' } }), 'Suspended'), 'btn-danger')))],
 ], users, 'No accounts yet.');

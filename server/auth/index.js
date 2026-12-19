@@ -76,6 +76,7 @@ async function createAuth(ctx) {
     isGuest: Boolean(u.is_guest),
     role: u.role,
     og: Boolean(u.og) && !u.is_guest, // guests get no tags; an upgraded guest keeps the mark from when it arrived
+    tags: u.is_guest ? [] : ctx.tags?.of(u.tags) || [], // custom name tags (server/user-tags.js)
     createdAt: u.created_at,
   });
   const selfUser = (u) => ({ ...publicUser(u), email: u.email || '', settingsUpdatedAt: u.settings_updated_at });

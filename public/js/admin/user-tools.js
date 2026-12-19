@@ -1,4 +1,4 @@
-/* The "Manage" dialog for one person: sign out, warn, mute, reset link and private staff notes. */
+/* The "Manage" dialog for one person: sign out, warn, mute, reset link, name tags and private staff notes. */
 import { h, timeAgo, copyText } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { modal, toast, promptDialog } from '../core/ui.js';
@@ -12,6 +12,26 @@ export async function openUserTools(u, you, call, done) {
   } }, label);
   const linkBox = h('div', { class: 'stack-sm', hidden: true });
   const notes = h('div', { class: 'stack-sm' });
+  const tagBox = h('div', { class: 'um-tools' });
+
+  /** Name tags from the owner's list (server/user-tags.js): ticking one gives it at once, up to the limit. */
+  async function paintTags() {
+    const { tags, colors, perUser } = await call('/tags');
+    const have = new Set((u.tags || []).map((t) => t.id));
+    const boxes = tags.map((t) => h('input', { type: 'checkbox', value: t.id, checked: have.has(t.id), onchange: save }));
+    const limit = () => { const full = boxes.filter((b) => b.checked).length >= perUser; boxes.forEach((b) => { b.disabled = full && !b.checked; }); };
+    async function save() {
+      limit();
+      try {
+        u.tags = (await call(`/users/${u.id}/tags`, { method: 'PUT', body: { tags: boxes.filter((b) => b.checked).map((b) => b.value) } })).tags;
+        done(Promise.resolve(), 'Tags saved');
+      } catch (err) { toast('Could not change the tags', { body: err.message, type: 'err' }); paintTags(); }
+    }
+    tagBox.replaceChildren(...(tags.length
+      ? tags.map((t, i) => { const [light, dark] = colors[t.color] || colors.gray; return h('label', { class: 'um-tag' }, boxes[i], h('span', { class: 'utag', style: { '--tag': light, '--tag-dark': dark } }, t.name)); })
+      : [h('p', { class: 'dim' }, you.role === 'owner' ? 'No tags yet. Make them on User tags.' : 'No tags yet: the owner makes them.')]));
+    limit();
+  }
   const noteInput = h('textarea', { class: 'input', rows: 2, maxlength: 500, placeholder: 'Only staff can read notes.', 'aria-label': 'New staff note' });
 
   async function paintNotes() {
@@ -40,8 +60,10 @@ export async function openUserTools(u, you, call, done) {
   const m = modal(h('div', { class: 'stack-sm' },
     h('div', { class: 'dim' }, `@${u.username}${u.email ? ` · ${u.email}` : ''}${muted ? ` · muted until ${new Date(Number(u.mutedUntil)).toLocaleString()}` : ''}`),
     tools, linkBox,
+    ...(u.taggable ? [h('h3', {}, 'Tags'), tagBox] : []),
     h('h3', {}, 'Staff notes'), noteInput,
     h('div', {}, act('Add note', async () => { if (!noteInput.value.trim()) return; await call(`/users/${u.id}/notes`, { method: 'POST', body: { text: noteInput.value } }); noteInput.value = ''; await paintNotes(); })),
     notes), { title: `Manage ${u.displayName || u.username}`, width: 'min(34rem, 94vw)', actions: [{ label: 'Close' }] });
   paintNotes().catch(() => {});
+  if (u.taggable) paintTags().catch((err) => tagBox.replaceChildren(h('p', { class: 'dim' }, `Could not load the tags: ${err.message}`)));
 }

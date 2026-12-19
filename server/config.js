@@ -119,10 +119,12 @@ function loadConfig(env = process.env) {
       checkUrl: r.str('TOR_CHECK_URL', 'https://check.torproject.org/api/ip'),
     },
 
-    // I2P (server/i2p.js): an I2P router's SAM bridge (i2pd has it at 127.0.0.1:7656). Empty turns I2P off. Sites that
-    // are not .i2p go through the I2P outproxy, an I2P name that forwards HTTP CONNECT tunnels to the normal web.
+    // I2P (server/i2p.js): I2P_SAM=npm runs the i2pd that AWprox downloads itself (server/i2p-process.js, 64-bit Windows);
+    // host:port uses the SAM bridge of an I2P router you run yourself (i2pd has it at 127.0.0.1:7656). Empty turns I2P off.
+    // Sites that are not .i2p go through the I2P outproxy, an I2P name that forwards HTTP CONNECT tunnels to the normal web.
     i2p: {
-      sam: hostPort('I2P_SAM', r.str('I2P_SAM'), 'host:port, for example 127.0.0.1:7656'),
+      npm: r.str('I2P_SAM') === 'npm',
+      sam: r.str('I2P_SAM') === 'npm' ? null : hostPort('I2P_SAM', r.str('I2P_SAM'), 'npm or host:port, for example 127.0.0.1:7656'),
       outproxy: r.str('I2P_OUTPROXY', 'exit.stormycloud.i2p'),
     },
 

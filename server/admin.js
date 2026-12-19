@@ -6,7 +6,7 @@
  */
 const express = require('express');
 const { HttpError, cleanText, int, id: validId } = require('./util/validate');
-const { RANK, ROLES, rankOf, grantable, actorOf } = require('./roles');
+const { RANK, ROLES, rankOf, grantable, actorOf, canTag } = require('./roles');
 
 async function register(ctx) {
   const { app, db, auth, log, config, audit, site } = ctx;
@@ -86,7 +86,7 @@ async function register(ctx) {
     if (q) { where.push("(username_lc LIKE ? ESCAPE '!' OR email_lc LIKE ? ESCAPE '!')"); params.push(like, like); }
     if (staffOnly) where.push("role <> 'user'");
     const rows = await db.all(`SELECT * FROM users ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC LIMIT 50`, params);
-    res.json({ users: rows.map((u) => ({ ...auth.publicUser(u), email: u.email || '', bannedUntil: u.banned_until, banReason: u.ban_reason, mutedUntil: Number(u.muted_until || 0), lastSeenAt: u.last_seen_at, manageable: rankOf(u.role) < req.actor.rank && u.id !== req.actor.id })) });
+    res.json({ users: rows.map((u) => ({ ...auth.publicUser(u), email: u.email || '', bannedUntil: u.banned_until, banReason: u.ban_reason, mutedUntil: Number(u.muted_until || 0), lastSeenAt: u.last_seen_at, manageable: rankOf(u.role) < req.actor.rank && u.id !== req.actor.id, taggable: canTag(req.actor, u) })) });
   }));
 
   router.put('/admin/users/:id/role', wrap(async (req, res) => {

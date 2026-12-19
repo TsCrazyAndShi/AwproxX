@@ -141,8 +141,10 @@ test('desktop animations', { skip: chrome ? false : 'no Chrome found', timeout: 
     await page.waitForSelector('.menu');
     const menu = await page.$eval('.menu', (el) => {
       const s = getComputedStyle(el); // its box from left/top: getBoundingClientRect would measure it mid-spring, scaled
-      return { name: s.animationName, timing: s.animationTimingFunction, origin: s.transformOrigin.split(' ').map(parseFloat), pointer: [1200 - parseFloat(s.left), 700 - parseFloat(s.top)] };
+      return { name: s.animationName, timing: s.animationTimingFunction, origin: s.transformOrigin.split(' ').map(parseFloat), pointer: [1200 - parseFloat(s.left), 700 - parseFloat(s.top)],
+        right: parseFloat(s.left) + el.offsetWidth, bottom: parseFloat(s.top) + el.offsetHeight, screen: [innerWidth, innerHeight] };
     });
+    assert.ok(menu.right <= menu.screen[0] - 7 && menu.bottom <= menu.screen[1] - 7, `fits on screen once it has grown: ${JSON.stringify(menu)}`);
     assert.equal(menu.name, 'menu-pop');
     assert.match(menu.timing, SPRING);
     assert.ok(Math.abs(menu.origin[0] - menu.pointer[0]) < 1 && Math.abs(menu.origin[1] - menu.pointer[1]) < 1, `grows out of the pointer: ${JSON.stringify(menu)}`);

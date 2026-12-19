@@ -75,6 +75,12 @@ html.embed .adm-os-link { display: none; }
 .um-tools { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .um-note { padding: 0.4rem 0.6rem; background: var(--bg-2); border-radius: var(--radius-s); overflow-wrap: anywhere; white-space: pre-wrap; }
 .um-link { width: 100%; font-family: var(--font-mono); font-size: 0.78rem; }
+.um-tag { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.5rem 0.2rem 0.35rem; background: var(--bg-2); border-radius: 999px; cursor: pointer; }
+.um-tag .utag { margin-left: 0; }
+.um-tag:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
+.adm-tag { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.adm-tag .input { width: auto; flex: 1 1 8rem; }
+.adm-tag .utag { min-width: 4rem; margin-left: 0; text-align: center; }
 .fx-btn .fx-note { color: var(--panel); font-size: 0.72rem; font-style: normal; font-weight: 650; }
 .fx-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .fx-btn:disabled:hover { border-color: var(--border); background: var(--bg-2); }

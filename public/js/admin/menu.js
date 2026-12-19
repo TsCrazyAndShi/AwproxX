@@ -17,6 +17,7 @@ const ITEM = {
   audit: { id: 'audit', label: 'Audit log', icon: 'list' },
   staff: { id: 'staff', label: 'Staff and roles', icon: 'shield-check' },
   site: { id: 'site', label: 'Site controls', icon: 'sliders' },
+  tags: { id: 'tags', label: 'User tags', icon: 'tag' },
   server: { id: 'server', label: 'Server', icon: 'server' },
   apps: { id: 'apps', label: 'Admin apps', icon: 'grid' },
 };
@@ -31,7 +32,7 @@ export function menuFor(role) {
   ];
   if (role === 'admin') groups.push({ label: 'You', items: [ITEM.activity] });
   if (role === 'coowner' || role === 'owner') groups.push({ label: 'Team', items: [ITEM.staff, ITEM.audit] });
-  if (role === 'owner') groups.push({ label: 'System', items: [ITEM.site, ITEM.server] }, { label: 'Owner', items: [ITEM.apps] });
+  if (role === 'owner') groups.push({ label: 'System', items: [ITEM.site, ITEM.tags, ITEM.server] }, { label: 'Owner', items: [ITEM.apps] });
   return groups;
 }
 

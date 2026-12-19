@@ -10,7 +10,7 @@ const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Applica
 
 const NAME = { owner: 'olive', coowner: 'cody', admin: 'adam' };
 const EXPECT = {
-  owner: { app: 'Owner Panel', menu: ['Overview', 'Users', 'Reports', 'Updates', 'Home messages', 'Admin abuse', 'Broadcast', 'Staff and roles', 'Audit log', 'Site controls', 'Server', 'Admin apps'] },
+  owner: { app: 'Owner Panel', menu: ['Overview', 'Users', 'Reports', 'Updates', 'Home messages', 'Admin abuse', 'Broadcast', 'Staff and roles', 'Audit log', 'Site controls', 'User tags', 'Server', 'Admin apps'] },
   coowner: { app: 'Co-owner Panel', menu: ['Overview', 'Users', 'Reports', 'Updates', 'Home messages', 'Admin abuse', 'Broadcast', 'Staff and roles', 'Audit log'] },
   admin: { app: 'Admin Panel', menu: ['Overview', 'Users', 'Reports', 'Updates', 'Home messages', 'Admin abuse', 'Broadcast', 'My activity'] },
 };

@@ -80,8 +80,7 @@ async function createApp(overrides = {}) {
   app.set('trust proxy', compileTrust(config.trustProxy));
   const addresses = createAddressCheck({ setting: config.trustProxy, log });
 
-  const tor = await createTorBackend(config, log);
-  const i2p = createI2pBackend(config, log);
+  const [tor, i2p] = await Promise.all([createTorBackend(config, log), createI2pBackend(config, log)]);
   const signedInUser = async (req) => (await ctx.auth?.fromCookieHeader(req.headers.cookie).catch(() => null))?.user;
   // Tor and I2P are for signed-in accounts only, checked by the engine on every such request (not only by hiding the switch).
   const awx = createAwxEngine({ config, log, tor, i2p, signedIn: async (req) => { const u = await signedInUser(req); return Boolean(u && !u.is_guest); } });

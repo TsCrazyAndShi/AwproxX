@@ -6,7 +6,7 @@ import { serverViews } from './views-server.js';
 import { abuseView } from './views-abuse.js';
 import { messagesView } from './views-messages.js';
 import { broadcastView, auditView } from './views-tools.js';
-import { siteView, appsView } from './views-owner.js';
+import { siteView, tagsView, appsView } from './views-owner.js';
 
 const stat = (label, value, sub) => h('div', { class: 'card adm-stat' }, h('span', { class: 'dim' }, label), h('strong', {}, String(value ?? '-')), sub ? h('span', { class: 'dim' }, sub) : null);
 const table = (cols, rows, empty) => (rows.length
@@ -31,6 +31,7 @@ export const VIEWS = {
   broadcast: broadcastView,
   audit: auditView,
   site: siteView,
+  tags: tagsView,
   apps: appsView,
   async reports(call, done) {
     const { reports } = await call('/reports');

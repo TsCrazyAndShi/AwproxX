@@ -9,8 +9,8 @@ import { PANELS } from '../admin/menu.js';
 
 /** Round avatar: uploaded image when there is one, otherwise a coloured tile with initials. */
 const OG_TAG = { tag: 'OG', colors: ['#38bdf8', '#0369a1'], title: 'Here since versions 1.0.0 - 1.1.0' };
-/** Tags after a person's name: their staff role (label and colors from the staff panel) and OG. */
-export const userTags = (u) => [PANELS[u?.role], u?.og && OG_TAG].filter(Boolean)
+/** Tags after a person's name: their staff role (label and colors from the staff panel), OG, and tags the staff gave them. */
+export const userTags = (u) => [PANELS[u?.role], u?.og && OG_TAG, ...(u?.tags || []).map((t) => ({ tag: t.name, colors: t.colors }))].filter(Boolean)
   .map((t) => h('span', { class: 'utag', title: t.title, style: { '--tag': t.colors[0], '--tag-dark': t.colors[1] } }, t.tag));
 
 export function avatarEl(user, { size = '' } = {}) {

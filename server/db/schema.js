@@ -235,6 +235,12 @@ const MIGRATIONS = [
       'UPDATE users SET og = 1',
     ],
   },
+  {
+    version: 8,
+    name: 'user_tags',
+    // Custom name tags (server/user-tags.js): the ids of the owner's tags someone was given, as a JSON list.
+    statements: ["ALTER TABLE users ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'"],
+  },
 ];
 
 module.exports = { MIGRATIONS };

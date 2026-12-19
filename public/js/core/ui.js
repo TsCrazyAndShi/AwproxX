@@ -171,7 +171,7 @@ export function contextMenu(items, { x = 0, y = 0, anchor, align = 'left' } = {}
     el.appendChild(row);
   }
   document.body.appendChild(el);
-  const r = el.getBoundingClientRect();
+  const r = { width: el.offsetWidth, height: el.offsetHeight }; // its real size: a measured box would include the pop-in shrink, and the menu would not fit
   if (anchor) {
     const a = anchor.getBoundingClientRect();
     x = align === 'right' ? a.right - r.width : a.left;

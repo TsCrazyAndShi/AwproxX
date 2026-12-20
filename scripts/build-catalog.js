@@ -6,7 +6,8 @@
  *   npm run build:catalog                 (node scripts/build-catalog.js [--no-images])
  *
  * Sources, all public: now.gg's site-search list (every app: name, icon, page), its front page (trending and featured
- * games with genre and rating) and its game-genre pages (which genre each game is listed under, in now.gg's order).
+ * games with genre and rating), its game-genre pages (which genre each game is listed under, in now.gg's order) and the
+ * page of its Roblox app, which the search list leaves out (see ROBLOX).
  * Only games are kept: apps from non-game categories never appear in a game genre. Android games come first, then the HTML5
  * games that now.gg hosts (labelled "Web"). now.gg's Casino category is left out on purpose. So is any game whose play link
  * leads off now.gg: now.gg sends many HTML5 games to its now.us site, which refuses this server, and players reach now.gg
@@ -62,17 +63,19 @@ const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 const PAGE = /^\/apps\/([a-z0-9-]+)\/(\d+)\/([a-z0-9._-]+?)\.html$/i;
 const isWeb = (pkg) => /\.h5\./i.test(pkg || '');
-// now.gg has no page for the Roblox app itself any more (its old one sends you to the front page): each of its Roblox
-// pages runs the app inside one game. The list keeps one of them, as "Roblox" with the app's own icon (roblox.com's
-// apple-touch-icon; if that address goes, the game's icon is used), and drops the rest; its `was` names them, so old links
-// and saved games find Roblox (public/js/games/catalog.js).
-// shortcut: if now.gg drops this page (Brookhaven), the list has no Roblox; pick another of its Roblox pages then.
-const ROBLOX = { pkg: 'com.roblox.client', via: '19905', icon: 'https://images.rbxcdn.com/905bd722ee0a6ceda3caacde54c0b081.png' };
+// now.gg's page for the Roblox app itself (its search box finds it; its old one, /apps/roblox-corporation/5349, sends you to
+// the front page). now.gg's search list and genre pages leave it out, so the app is read from this page. Every other now.gg
+// Roblox page runs the app inside one game: those are dropped, and Roblox's `was` names them, so old links and saved games
+// find Roblox (public/js/games/catalog.js); `was` always keeps the id Roblox had before (Brookhaven's page, until
+// 2026-12-19), which every Roblox saved before then carries. Its icon is roblox.com's apple-touch-icon (now.gg shows a
+// placeholder). If now.gg drops this page, the build stops; look for Roblox in now.gg's search box then.
+const ROBLOX = { id: '19900', page: 'https://now.gg/apps/a/19900/b.html', pkg: 'com.roblox.client', was: ['19905'], icon: 'https://images.rbxcdn.com/905bd722ee0a6ceda3caacde54c0b081.png' };
+const NEXT_DATA = /<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/;
 
 /** The trending, featured and other games on the front page, with genre, rating and developer. */
 async function frontPage() {
   const html = await get('https://now.gg/');
-  const m = html?.match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/);
+  const m = html?.match(NEXT_DATA);
   if (!m) throw new Error('now.gg changed its front page: the game list was not found.');
   const pp = JSON.parse(m[1]).props?.pageProps || {};
   const g = pp.gamesList || {};
@@ -172,31 +175,44 @@ async function keepImage(cache, shrinker, src, id, kind, w, h) {
     const base = all.get(id) || { id, dev: page[1], slug: page[3], pkg: a.packageName || '' };
     all.set(id, { ...base, name: clean(a.appName) || base.name, iconSrc: a.media?.icon || base.iconSrc, tileSrc: /game-tiles\//.test(a.media?.tile || '') ? a.media.tile : '', genre: clean(a.appGenre), rating: Number(a.appRating) || 0, devName: clean(a.appDeveloperInfo?.name), tag: a.tag, android: a.appType === 'Android' });
   }
+  const app = JSON.parse((await get(ROBLOX.page))?.match(NEXT_DATA)?.[1] || '{}').props?.pageProps?.appInfo;
+  const appPage = String(app?.appPageUrl || '').replace(/^https:\/\/now\.gg/, '').match(PAGE);
+  if (appPage?.[2] === ROBLOX.id && app.packageName === ROBLOX.pkg) {
+    all.set(ROBLOX.id, { ...all.get(ROBLOX.id), id: ROBLOX.id, dev: appPage[1], slug: appPage[3], pkg: ROBLOX.pkg, genre: clean(app.appGenre), rating: Number(app.appRating) || 0 });
+  }
   console.log(`${all.size} apps listed. Reading the game genres ...`);
   const { genreOf, order } = await genrePages();
 
   let games = [];
   const robloxWas = [];
   const robloxTags = new Set();
+  let robloxOrder = Infinity;
   for (const g of all.values()) {
     if (g.pkg === ROBLOX.pkg) {
       robloxTags.add(g.tag);
-      if (g.id !== ROBLOX.via) { robloxWas.push(g.id); continue; }
+      robloxOrder = Math.min(robloxOrder, order.get(g.id) ?? Infinity);
+      if (g.id !== ROBLOX.id) { robloxWas.push(g.id); continue; }
       Object.assign(g, { name: 'Roblox', devName: '', iconSrc: ROBLOX.icon, roblox: true });
     }
     // A front-page game keeps the genre now.gg gives it there; the rest take the first game-genre page that lists them.
-    const genre = (front.has(g.id) && g.genre && g.genre !== 'Other' ? GENRE_ALIASES[g.genre] || g.genre : '') || genreOf.get(g.id) || '';
+    const genre = (front.has(g.id) && g.genre && g.genre !== 'Other' ? GENRE_ALIASES[g.genre] || g.genre : '') || genreOf.get(g.id) || (g.roblox ? GENRE_ALIASES[g.genre] || g.genre : '');
     if (!genre || g.genre === 'Other' || /casino|slots|poker/i.test(g.genre || '')) continue; // not listed as a game
     const web = g.android === false || isWeb(g.pkg);
     games.push({ ...g, genre, web });
   }
+  robloxWas.push(...ROBLOX.was.filter((id) => !robloxWas.includes(id)));
   const roblox = games.find((g) => g.roblox);
-  if (roblox) roblox.tag = ['trending', 'featured'].find((t) => robloxTags.has(t)) || roblox.tag; // Roblox takes its games' place
+  if (roblox) { // Roblox takes its games' place: their best tag, and the first place now.gg's genre pages give any of them
+    roblox.tag = ['trending', 'featured'].find((t) => robloxTags.has(t)) || roblox.tag;
+    if (robloxOrder < Infinity) order.set(roblox.id, robloxOrder);
+  }
   console.log(`${games.length} games. Checking that each one opens on now.gg ...`);
   const opens = await sixAtATime(games, opensOnNowgg);
   const off = games.filter((_, i) => !opens[i]);
   if (off.length > games.length / 2) throw new Error(`${off.length} of ${games.length} games do not open on now.gg (is it down, or changed?). The list was left as it was.`);
   games = games.filter((_, i) => opens[i]);
+  // Without it every saved Roblox would stop opening, so the old list is kept instead.
+  if (!games.some((g) => g.roblox)) throw new Error(`now.gg's Roblox app page (${ROBLOX.page}) was not usable, so the list would have no Roblox. The list was left as it was: look for Roblox in now.gg's search box and update ROBLOX.`);
   console.log(`${games.length} games (${games.filter((g) => !g.web).length} Android, ${games.filter((g) => g.web).length} web); ${off.length} left out (${off.filter((g) => g.web).length} web).`);
   const rankOf = (g) => (g.tag === 'trending' ? 0 : g.tag === 'featured' ? 1 : 2) * 1e6 + (order.has(g.id) ? order.get(g.id) : 5e5) + (g.web ? 1e5 : 0);
   games.sort((a, b) => rankOf(a) - rankOf(b));

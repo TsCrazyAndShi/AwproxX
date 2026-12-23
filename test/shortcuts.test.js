@@ -43,6 +43,8 @@ test('site shortcuts on the new tab page and the AWprox OS desktop', { skip: chr
     page.on('request', (r) => { if (!r.url().startsWith(srv.base) && !/^(data|blob|about):/.test(r.url())) outside.push(r.url()); });
     if (seed) await page.evaluateOnNewDocument(seed);
     await gotoApp(page, srv.base, path);
+    // Until the engine runs, its boot screen covers the new tab page and takes the clicks.
+    if (path === '/awprox') await page.waitForFunction(async () => (await import('/js/proxy/runtime.js')).runtime.status === 'ready', { timeout: 30000, polling: 100 });
     return page;
   };
   const labels = (page) => page.$$eval('.pb-newtab .pb-tile-title', (els) => els.map((e) => e.textContent));

@@ -24,6 +24,9 @@ const SYSTEM32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
 const START_TIMEOUT_MS = 60_000;
 const RESTART_DELAY_MS = 5_000;
 
+/** Windows Defender has flagged the official i2pd.exe and deleted it once unpacked; Windows then reports "spawn UNKNOWN". */
+const removed = (exe) => new Error(`${exe} is gone, most likely removed by Windows Defender or another antivirus (see Windows Security > Virus & threat protection > Protection history). Restore or allow it there and restart AWprox, or set I2P_SAM to an I2P router you run yourself. To download it again, delete ${path.dirname(exe)}.`);
+
 /** Downloads and unpacks i2pd into binDir (again only when the version changes) and returns the program path. */
 async function download(binDir, release = RELEASE) {
   if (process.platform !== 'win32' || process.arch !== 'x64') {
@@ -31,7 +34,10 @@ async function download(binDir, release = RELEASE) {
   }
   const exe = path.join(binDir, 'i2pd.exe');
   const stamp = path.join(binDir, 'version');
-  if (fs.existsSync(exe) && fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === release.version) return exe;
+  if (fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === release.version) {
+    if (fs.existsSync(exe)) return exe;
+    throw removed(exe); // downloading it again only gives the antivirus the same file to delete
+  }
   const res = await fetch(release.url, { signal: AbortSignal.timeout(START_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`could not download i2pd ${release.version}: HTTP ${res.status}`);
   const zip = Buffer.from(await res.arrayBuffer());
@@ -45,6 +51,7 @@ async function download(binDir, release = RELEASE) {
     fs.rmSync(file, { force: true });
   }
   fs.writeFileSync(stamp, release.version);
+  if (!fs.existsSync(exe)) throw removed(exe);
   return exe;
 }
 
@@ -111,7 +118,7 @@ async function startNpmI2p(dataDir, log, program = null) {
     const onLine = (line) => { last = line.replace(/^\S*\/(critical|error|warn) - /, ''); log.warn?.(`[i2p] ${last}`); };
     readline.createInterface({ input: me.stdout }).on('line', onLine);
     readline.createInterface({ input: me.stderr }).on('line', onLine);
-    me.on('error', (err) => { ended = err; });
+    me.on('error', (err) => { ended = fs.existsSync(exe) ? err : removed(exe); });
     me.on('exit', (code) => {
       ended ??= new Error(`i2pd stopped (exit code ${code})${last ? `: ${last}` : ''}`);
       if (closed || !started || child !== me) return;

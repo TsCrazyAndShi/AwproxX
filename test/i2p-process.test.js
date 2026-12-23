@@ -88,6 +88,13 @@ test('the i2pd download is checked against its SHA-512 before it is unpacked, an
   assert.equal(fs.existsSync(path.join(bin, 'i2pd.zip')), false, 'the zip is not kept');
   assert.equal(await download(bin, release), exe);
   assert.equal(hits, 2, 'the next start uses the copy it has');
+
+  // An antivirus (Windows Defender) deletes i2pd.exe after it is unpacked: say so, and do not download it again.
+  fs.rmSync(exe);
+  await assert.rejects(download(bin, release), /antivirus[\s\S]*Protection history[\s\S]*delete .*bin/);
+  assert.equal(hits, 2, 'no new download for the antivirus to delete again');
+  // Windows cannot start a program that is gone: the start says why instead of "spawn UNKNOWN".
+  await assert.rejects(startNpmI2p(dir, quiet, [exe]), /antivirus/);
 });
 
 test('i2pd runs with its own data and only its SAM bridge open, on free local ports, and close() stops it', async (t) => {

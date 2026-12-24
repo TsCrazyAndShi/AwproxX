@@ -2,9 +2,10 @@
 import { h, copyText, downloadBlob } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { prefs } from '../core/prefs.js';
+import { local } from '../core/storage.js';
 import { get } from '../core/api.js';
 import { modal, confirmDialog, toast } from '../core/ui.js';
-import { runtime } from '../proxy/runtime.js';
+import { runtime, CLEAR_FIRST } from '../proxy/runtime.js';
 import { history, downloads } from '../proxy/library.js';
 import { clearIcons } from '../proxy/site-icons.js';
 import { registerSettingAction } from './settings-panel.js';
@@ -32,7 +33,7 @@ registerSettingAction('clear-history', async () => {
 
 registerSettingAction('clear-site-data', async () => {
   if (await confirmDialog({ title: 'Clear proxy site data?', body: 'Cookies and storage kept for proxied sites will be removed. You will be signed out of those sites.', confirmText: 'Clear site data', danger: true })) {
-    await runtime.clearSiteData();
+    try { await runtime.clearSiteData(); } catch (err) { toast('Site data was not cleared', { body: err.message, type: 'err' }); return; }
     await clearIcons();
     toast('Site data cleared', { body: 'Reload open tabs to see the change.', type: 'ok' });
   }
@@ -70,9 +71,10 @@ registerSettingAction('reset-settings', async () => {
 
 /** Best-effort cleanup when the page is closed, if the user asked for it. */
 export function installClearOnExit() {
+  prefs.watch(['privacy.clearOnExit'], (on) => runtime.clearOnExit(on));
   window.addEventListener('pagehide', () => {
     if (!prefs.get('privacy.clearOnExit')) return;
     history.clear();
-    runtime.clearSiteData();
+    local.set(CLEAR_FIRST, true); // a closing page has no time for all of it: the next one does the rest before anything opens
   });
 }

@@ -1,5 +1,5 @@
 /* Messenger: call screen and incoming call prompt. */
-.call-screen { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.8rem; background: #07070a; }
+.call-screen { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.8rem; background: #07070a; color: var(--text); }
 .call-top { display: flex; align-items: center; gap: 0.8rem; }
 .call-grid { display: grid; flex: 1; min-height: 0; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
 .call-tile { position: relative; overflow: hidden; min-height: 8rem; border-radius: 14px; background: var(--bg-3); }

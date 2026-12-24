@@ -5,4 +5,4 @@ body.shell { overflow: hidden; }
 .boot-fallback { height: 100%; display: grid; place-items: center; color: var(--text-3); font-size: 0.9rem; }
 .brand { display: inline-flex; align-items: center; gap: 0.55rem; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
 .brand:hover { text-decoration: none; }
-.brand-text b { color: var(--accent-hover); font-weight: 800; }
+.brand-text b { color: var(--accent-text); font-weight: 800; }

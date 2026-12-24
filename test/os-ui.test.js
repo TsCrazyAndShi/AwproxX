@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { startTestServer, gotoApp } = require('./helpers');
+const { startTestServer, gotoApp, contrastOf } = require('./helpers');
 
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && fs.existsSync(p));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,6 +39,33 @@ test('os: desktop, terminal and task manager', { skip: chrome ? false : 'no Chro
     const l = await labels(page);
     for (const name of ['This device', 'Browser', 'Games', 'Messenger', 'Terminal', 'Notes']) assert.ok(l.includes(name), `${name} icon`);
     assert.equal(await page.evaluate(() => document.documentElement.dataset.accent), 'teal');
+    await page.close();
+  });
+
+  await t.test('links, labels and warnings are readable on light backgrounds, whatever the accent color', async () => {
+    const page = await open('/os');
+    await page.evaluate(`window.contrastOf = ${contrastOf}`);
+    const weak = await page.evaluate(() => {
+      const root = document.documentElement; const out = [];
+      const accents = [...document.styleSheets].flatMap((s) => [...s.cssRules]).map((r) => /data-accent="(\w+)"/.exec(r.selectorText)?.[1]).filter(Boolean);
+      const box = document.body.appendChild(document.createElement('div'));
+      box.innerHTML = '<a>link</a><p style="color:var(--text-2)">second</p><p style="color:var(--text-3)">third</p><span class="set-req">needs</span><button class="btn btn-danger">erase</button><button class="btn btn-primary">go</button><b class="os-badge">3</b><b class="os-cal-d today">22</b>' + ['accent', 'ok', 'warn', 'err', 'info'].map((k) => `<span class="chip ${k}">${k}</span>`).join('');
+      // The button again, as it looks under the mouse.
+      document.head.append(Object.assign(document.createElement('style'), { textContent: [...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => /btn-primary:hover/.test(r.selectorText)).map((r) => r.cssText.replaceAll(':hover', '.hovered')).join('\n') }));
+      box.insertAdjacentHTML('beforeend', '<button class="btn btn-primary hovered">go</button>');
+      root.dataset.theme = 'light';
+      for (const accent of new Set(accents)) for (const ground of ['--bg-1', '--bg-2', '--win-bg']) { // the last: a window, see-through, over a black wallpaper
+        root.dataset.accent = accent; box.style.background = `var(${ground})`;
+        for (const e of box.children) {
+          if (ground === '--win-bg' && !/^[AP]$/.test(e.tagName)) continue;
+          const contrast = window.contrastOf(e, '#000', getComputedStyle(box).backgroundColor);
+          if (contrast < 4.45) out.push(`${e.className || e.textContent} on ${ground} with ${accent}: ${contrast.toFixed(1)}`);
+        }
+      }
+      return { accents: new Set(accents).size, out };
+    });
+    assert.ok(weak.accents >= 10, 'every accent color was tried');
+    assert.deepEqual(weak.out, []);
     await page.close();
   });
 
@@ -123,6 +150,76 @@ test('os: desktop, terminal and task manager', { skip: chrome ? false : 'no Chro
     await page.close();
   });
 
+  await t.test('a name confirmed with Enter is asked for once', async () => {
+    const page = await open('/os');
+    await page.evaluate(() => window.__os.desktop.launch('files'));
+    const names = () => page.$$eval('.wm-win.active .fm-name', (e) => e.map((x) => x.textContent).filter((n) => /^Trip/.test(n)));
+    for (const want of [['Trip'], ['Trip', 'Trip (2)']]) {
+      await page.waitForSelector('.wm-win.active [aria-label="New folder"]', { visible: true });
+      await sleep(300);
+      await page.click('.wm-win.active [aria-label="New folder"]');
+      await page.waitForFunction(() => document.activeElement.matches('.modal input'), { timeout: 5000 });
+      await page.$eval('.modal input', (e) => e.select());
+      await page.keyboard.type('Trip');
+      await page.keyboard.press('Enter');
+      await sleep(500);
+      assert.deepEqual([await names(), await page.$$eval('.modal', (e) => e.length)], [want, 0]);
+    }
+    await page.close();
+  });
+
+  await t.test('Files keeps every file picked at once', async () => {
+    const page = await open('/os');
+    await page.evaluate(() => window.__os.desktop.launch('files'));
+    await (await page.waitForSelector('.wm-win.active .fm input[type=file]')).uploadFile(__filename, require.resolve('./helpers'));
+    await page.waitForFunction(() => ['os-ui.test.js', 'helpers.js'].every((n) => [...document.querySelectorAll('.wm-win.active .fm-name')].some((e) => e.textContent === n)), { timeout: 5000 });
+    await page.close();
+  });
+
+  await t.test('a PDF in Files shows: Chrome has no viewer in a sandboxed frame', async () => {
+    const page = await open('/os');
+    await page.evaluate(async () => {
+      const { vfs } = await import('/js/os/vfs.js'); await vfs.init();
+      window.__os.openFile(await vfs.writeFile('root', 'letter.pdf', new Blob(['%PDF-1.4'], { type: 'application/x-pdf' })));
+    });
+    await page.waitForSelector('.modal iframe', { timeout: 5000 });
+    assert.deepEqual(await page.$eval('.modal iframe', async (f) => [f.hasAttribute('sandbox'), (await fetch(f.src)).headers.get('content-type')]), [false, 'application/pdf'], 'and nothing else than a PDF can be in there');
+    await page.close();
+  });
+
+  await t.test('without your own wallpaper the standard one is back', async () => {
+    const page = await open('/os');
+    const now = await page.evaluate(async () => {
+      const { prefs } = await import('/js/core/prefs.js'); const standard = prefs.get('wallpaper.id');
+      const c = document.createElement('canvas'); c.width = c.height = 9;
+      const { saveCustomWallpaper } = await import('/js/os/wallpapers.js');
+      await saveCustomWallpaper(new File([await new Promise((r) => { c.toBlob(r); })], 'mine.png', { type: 'image/png' }));
+      prefs.set('wallpaper.id', 'custom');
+      window.__os.desktop.launch('settings', { category: 'wallpaper' });
+      const find = () => [...document.querySelectorAll('.wm-win.active button')].find((b) => b.textContent === 'Remove my image');
+      for (let i = 0; i < 100 && !find(); i++) await new Promise((r) => { setTimeout(r, 50); });
+      find().click();
+      for (let i = 0; i < 100 && prefs.get('wallpaper.id') === 'custom'; i++) await new Promise((r) => { setTimeout(r, 50); });
+      return { standard, back: prefs.get('wallpaper.id') };
+    });
+    assert.equal(now.back, now.standard);
+    await page.close();
+  });
+
+  await t.test('a locked desktop does not hear its shortcuts', async () => {
+    const page = await open('/os');
+    const apps = () => page.evaluate(() => [window.__os.desktop.wm.list.map((w) => w.appId).join(), Boolean(document.querySelector('.os-l-panel'))]);
+    await page.evaluate(() => { window.__os.desktop.launch('notes'); });
+    await page.waitForSelector('.wm-win.shown');
+    const before = await apps();
+    await page.evaluate(() => { window.__os.lock(); });
+    await page.waitForSelector('.lock', { visible: true });
+    for (const key of ['Space', 'Digit2', 'KeyW']) { await page.keyboard.down('Alt'); await page.keyboard.press(key); await page.keyboard.up('Alt'); }
+    await sleep(700);
+    assert.deepEqual(await apps(), before);
+    await page.close();
+  });
+
   await t.test('desktop icons open and delete', async () => {
     const page = await open('/os');
     await page.evaluate(async () => { const { vfs } = await import('/js/os/vfs.js'); await vfs.writeFile(vfs.dir('Desktop').id, 'todo.md', '# todo\n'); });
@@ -146,19 +243,19 @@ test('os: desktop, terminal and task manager', { skip: chrome ? false : 'no Chro
     await page.evaluate(() => window.__os.desktop.launch('notes'));
     const win = '.wm-win.shown';
     const bar = (shown) => page.waitForFunction((w, s) => (getComputedStyle(document.querySelector(`${w} .wm-bar`)).transform === 'none') === s, { timeout: 5000 }, win, shown);
-    await page.waitForSelector(`${win} [aria-label="Full screen"]`);
+    const press = async (label) => (await page.waitForSelector(`${win} [aria-label="${label}"]`)).click(); // the label changes a moment after full screen does
     // The window fills the display; its title bar steps aside and comes back when the pointer reaches the top edge.
-    await page.click(`${win} [aria-label="Full screen"]`);
+    await press('Full screen');
     await page.waitForFunction(() => document.fullscreenElement?.classList.contains('wm-win'), { timeout: 5000 });
     assert.deepEqual(await page.evaluate(() => { const r = document.fullscreenElement.getBoundingClientRect(); return [r.width, r.height]; }), [1280, 800]);
     await bar(false);
     await page.mouse.move(640, 2);
     await bar(true);
-    await page.click(`${win} [aria-label="Exit full screen"]`);
+    await press('Exit full screen');
     await page.waitForFunction(() => !document.fullscreenElement, { timeout: 5000 });
     // A browser that refuses full screen (iPhone, some managed devices): the window covers the whole page, taskbar too.
     await page.evaluate(() => { window.realFs = Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('refused')); });
-    await page.click(`${win} [aria-label="Full screen"]`);
+    await press('Full screen');
     const covers = () => page.evaluate((w) => { const el = document.querySelector(w); const r = el.getBoundingClientRect(); return [r.width, r.height, el.contains(document.elementFromPoint(640, 790))]; }, win);
     await page.waitForFunction((w) => document.querySelector(w).classList.contains('fs-page'), { timeout: 5000 }, win);
     assert.deepEqual(await covers(), [1280, 800, true], 'over the taskbar');
@@ -168,7 +265,7 @@ test('os: desktop, terminal and task manager', { skip: chrome ? false : 'no Chro
     // The browser's full screen shows above any page layer, so the panic screen and the lock screen leave it first.
     await page.evaluate(() => { Element.prototype.requestFullscreen = window.realFs; });
     for (const cover of [() => import('/js/core/panic.js').then((m) => m.hideScreen()), () => { window.__os.lock(); }]) {
-      await page.click(`${win} [aria-label="Full screen"]`);
+      await press('Full screen');
       await page.waitForFunction(() => document.fullscreenElement, { timeout: 5000 });
       await page.evaluate(cover);
       await page.waitForFunction(() => !document.fullscreenElement, { timeout: 5000 });

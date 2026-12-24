@@ -37,7 +37,9 @@ const socketStatus = (base, path, cookie) => new Promise((resolve) => {
 test('Tor in the AWprox engine: /axt/ addresses only go out through Tor', { timeout: 60000 }, async (t) => {
   let targetConnections = 0;
   const upgrades = [];
+  const waited = []; // for each time the big script was asked for: was it still wanted at its end?
   const target = http.createServer((q, s) => {
+    if (q.url === '/huge.js') { s.writeHead(200, { 'content-type': 'text/javascript', etag: '"h1"' }); s.write(`${'function a(b){return b/2}\n'.repeat(12000)}`); setTimeout(() => { waited.push(!s.destroyed); s.end('location.host;'); }, 80); return; }
     if (q.url === '/go') { s.writeHead(302, { location: '/page?from=go' }); s.end(); return; }
     s.writeHead(200, { 'content-type': 'text/html', 'set-cookie': 'sid=1; Path=/' });
     s.end('<!doctype html><html><head><title>Onion</title></head><body>hello from onion</body></html>');
@@ -58,16 +60,24 @@ test('Tor in the AWprox engine: /axt/ addresses only go out through Tor', { time
     const guest = client(srv.base);
     assert.equal((await guest.post('/api/auth/guest', {})).status, 201);
     assert.equal((await get(axt(`${onion}/`), cookieOf(guest))).status, 403);
-    assert.equal(await socketStatus(srv.base, `/axt/ws/${b64('ws://hidden.onion/ws')}/${b64(onion)}`, ''), 403);
+    assert.equal(await socketStatus(srv.base, `/axt/~${b64(onion)}/ws?awx-from=${b64(onion)}`, ''), 403);
     assert.equal(fake.requests.length, asked);
   });
 
   await t.test('names go to Tor: a .onion page loads by name, with the engine script, and its cookie kept apart', async () => {
     const r = await get(axt(`${onion}/`));
     assert.equal(r.status, 200);
-    assert.match(await r.text(), /<head><script src="\/ax\/cookies\.js"><\/script><script src="\/ax\/rt\.js"><\/script><title>Onion<\/title>.*hello from onion/s);
+    assert.match(await r.text(), /<head><script src="\/ax\/rt\.js\?[0-9a-f]+" data-awx="full"><\/script><title>Onion<\/title>.*hello from onion/s);
     assert.deepEqual(fake.requests.find((x) => x.host === 'hidden.onion'), { atyp: 3, host: 'hidden.onion', port: 80 });
     assert.deepEqual(r.headers.getSetCookie(), [`axc_sid=1; Path=/axt/${b64(onion)}/; SameSite=Lax`]); // never sent to direct pages
+  });
+
+  await t.test('a site cannot tell what was loaded here before: every download is taken to its end', async () => {
+    for (let i = 0; i < 2; i++) {
+      const r = await fetch(srv.base + axt(`${onion}/huge.js`).replace('/axt/', '/axt/~'), { headers: { cookie, 'x-awx-dest': 'script' } });
+      assert.match(await r.text(), /\$awxL\(location\)\.host;$/);
+    }
+    assert.deepEqual(waited, [true, true]);
   });
 
   await t.test('redirects stay on Tor', async () => {
@@ -78,7 +88,7 @@ test('Tor in the AWprox engine: /axt/ addresses only go out through Tor', { time
 
   await t.test('WebSockets go through Tor too, with the page origin', async () => {
     const asked = fake.requests.length;
-    await socketStatus(srv.base, `/axt/ws/${b64('ws://hidden.onion/ws')}/${b64(onion)}`, cookie);
+    await socketStatus(srv.base, `/axt/~${b64(onion)}/ws?awx-from=${b64(onion)}`, cookie);
     assert.deepEqual(fake.requests.slice(asked), [{ atyp: 3, host: 'hidden.onion', port: 80 }]);
     assert.equal(upgrades.at(-1)?.origin, onion);
   });
@@ -127,7 +137,22 @@ test('Tor is off when TOR_SOCKS is empty: /axt/ says so and goes nowhere', async
   assert.equal(info.json.tor, null);
 });
 
-test('"Is Tor working?" is asked through Tor, with tor-request', { timeout: 60000 }, async (t) => {
+test('through Tor a file that is no page cannot lend its window to the site', { timeout: 60000 }, async (t) => {
+  const site = http.createServer((q, s) => { s.writeHead(200, { 'content-type': q.url === '/doc.pdf' ? 'application/pdf' : q.url === '/page' ? 'text/html' : 'text/plain' }); s.end('x'); });
+  await new Promise((r) => site.listen(0, '127.0.0.1', r));
+  const fake = await startFakeTor({ targets: { 'site.test': site.address().port } });
+  const srv = await startTestServer({ TOR_SOCKS: `127.0.0.1:${fake.port}` });
+  t.after(async () => { await srv.stop(); await fake.close(); site.closeAllConnections(); site.close(); });
+  const c = client(srv.base);
+  await c.post('/api/auth/signup', { username: 'fileuser', email: 'file@example.test', password: 'Tall-Kettle-93-river', displayName: 'File' });
+  const get = async (path, dest = 'iframe') => (await c.get(`/axt/~${Buffer.from('http://site.test').toString('base64url')}${path}`, { headers: { 'sec-fetch-dest': dest } })).headers;
+  const rule = async (path) => (await get(path)).get('content-security-policy');
+  assert.match(await rule('/a.txt'), /^sandbox;/);
+  for (const dest of ['iframe', 'document']) assert.equal((await get('/doc.pdf', dest)).get('content-disposition'), 'attachment', 'a PDF is saved');
+  assert.doesNotMatch(await rule('/page'), /sandbox/);
+});
+
+test('"Is Tor working?" is asked through Tor', { timeout: 60000 }, async (t) => {
   const check = http.createServer((_q, s) => { s.writeHead(200, { 'content-type': 'application/json' }); s.end('{"IsTor":true,"IP":"203.0.113.7"}'); });
   await new Promise((r) => check.listen(0, '127.0.0.1', r));
   const fake = await startFakeTor({ targets: { 'check.tor.test': check.address().port } });

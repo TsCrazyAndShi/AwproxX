@@ -16,7 +16,7 @@ body { overflow-x: hidden; background: radial-gradient(1200px 600px at 80% -10%,
   .hm-links.open { display: flex; }
 }
 .hm-hero { padding: clamp(3rem, 9vw, 6.5rem) 0 2.5rem; }
-.hm-eyebrow { margin-bottom: 0.8rem; color: var(--accent-hover); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.hm-eyebrow { margin-bottom: 0.8rem; color: var(--accent-text); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
 .hm-hero h1 { max-width: 20ch; font-size: clamp(2.2rem, 5.6vw, 4rem); line-height: 1.06; letter-spacing: -0.03em; }
 .hm-lead { max-width: 62ch; margin: 1rem 0 1.4rem; color: var(--text-2); font-size: 1.1rem; line-height: 1.6; }
 .hm-modes { display: flex; flex-wrap: wrap; gap: 0.7rem; }
@@ -32,11 +32,11 @@ body { overflow-x: hidden; background: radial-gradient(1200px 600px at 80% -10%,
 .hm-card p { font-size: 0.92rem; line-height: 1.6; }
 .diagram { width: 100%; height: auto; margin: 0 0 1.4rem; padding: 0.6rem; border-radius: var(--radius-l); background: var(--glass); border: 1px solid var(--border); }
 .hm-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-l); }
-.hm-table { min-width: 40rem; } .hm-table th, .hm-table td { vertical-align: top; line-height: 1.5; } .hm-table tbody th { color: var(--accent-hover); font-weight: 650; white-space: nowrap; }
+.hm-table { min-width: 40rem; } .hm-table th, .hm-table td { vertical-align: top; line-height: 1.5; } .hm-table tbody th { color: var(--accent-text); font-weight: 650; white-space: nowrap; }
 a.hm-mode { display: flex; flex-direction: column; gap: 0.5rem; color: var(--text); transition: transform var(--dur), border-color var(--dur); }
 a.hm-mode:hover { transform: translateY(-3px); border-color: var(--accent); text-decoration: none; }
-.hm-mode-ic { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; background: var(--accent-soft); color: var(--accent-hover); }
-.hm-go { display: inline-flex; align-items: center; gap: 0.3rem; margin-top: auto; color: var(--accent-hover); font-weight: 600; font-size: 0.9rem; }
+.hm-mode-ic { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; background: var(--accent-soft); color: var(--accent-text); }
+.hm-go { display: inline-flex; align-items: center; gap: 0.3rem; margin-top: auto; color: var(--accent-text); font-weight: 600; font-size: 0.9rem; }
 .hm-list { display: grid; gap: 0.5rem; padding: 0; list-style: none; }
 .hm-list li { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.7rem 0.9rem; border-radius: var(--radius-m); background: var(--glass); border: 1px solid var(--border); line-height: 1.5; }
 .hm-list .icon { margin-top: 0.15rem; color: var(--ok); } .hm-list.warn .icon { color: var(--warn); }
@@ -52,4 +52,4 @@ a.hm-mode:hover { transform: translateY(-3px); border-color: var(--accent); text
 .hm-foot .hm-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .hm-foot nav { display: flex; flex-wrap: wrap; gap: 1.2rem; font-size: 0.9rem; }
 .brand { display: inline-flex; align-items: center; gap: 0.55rem; color: var(--text); font-weight: 700; letter-spacing: -0.02em; }
-.brand:hover { text-decoration: none; } .brand-text b { color: var(--accent-hover); font-weight: 800; }
+.brand:hover { text-decoration: none; } .brand-text b { color: var(--accent-text); font-weight: 800; }

@@ -17,6 +17,7 @@ async function deleteDb(name) {
 
 /** Removes everything this origin stored: settings, files, caches, proxy workers. */
 export async function eraseEverything() {
+  await runtime.clearSiteData().catch(() => { /* websites have their own address, which cannot be reached now */ });
   try { for (const reg of await navigator.serviceWorker?.getRegistrations?.() || []) await reg.unregister(); } catch { /* ignore */ }
   try { for (const k of await caches?.keys?.() || []) await caches.delete(k); } catch { /* ignore */ }
   for (const db of DBS) await deleteDb(db);

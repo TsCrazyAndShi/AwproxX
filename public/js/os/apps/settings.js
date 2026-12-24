@@ -25,7 +25,7 @@ export function wallpaperPicker({ onPick } = {}) {
       h('div', { class: 'wp-grid' }, WALLPAPERS.map((w) => tile(w.id, w.name, wallpaperUrl(w.id))), custom ? tile('custom', 'Your image', custom) : null),
       h('div', { class: 'row', style: { marginTop: '0.7rem', flexWrap: 'wrap' } },
         h('button', { class: 'btn btn-sm', type: 'button', onclick: () => input.click() }, icon('upload'), 'Use your own image'),
-        custom ? h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: async () => { await clearCustomWallpaper(); if (prefs.get('wallpaper.id') === 'custom') prefs.set('wallpaper.id', 'ember'); paint(); } }, 'Remove my image') : null,
+        custom ? h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: async () => { await clearCustomWallpaper(); if (prefs.get('wallpaper.id') === 'custom') prefs.reset(['wallpaper.id']); paint(); } }, 'Remove my image') : null,
         h('span', { class: 'hint' }, 'Images stay on this device.')), input);
   };
   input.addEventListener('change', async () => {

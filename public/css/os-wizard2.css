@@ -13,7 +13,7 @@
 .wiz-choice:hover:not(:disabled) { background: var(--bg-4); }
 .wiz-choice.on { border-color: var(--accent); background: var(--accent-soft); }
 .wiz-choice:disabled { opacity: 0.5; }
-.wiz-choice .icon { margin-top: 0.15rem; color: var(--accent-hover); }
+.wiz-choice .icon { margin-top: 0.15rem; color: var(--accent-text); }
 .wiz-themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.7rem; }
 .wiz-theme { display: grid; gap: 0.5rem; padding: 0.5rem; border-radius: 14px; background: var(--bg-3); border: 2px solid transparent; color: var(--text); font-size: 0.84rem; }
 .wiz-theme.on { border-color: var(--accent); }

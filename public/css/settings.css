@@ -8,7 +8,7 @@
 .set-nav-item { display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0.75rem; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); font-size: 0.88rem; text-align: left; transition: background var(--dur), color var(--dur); }
 .set-nav-item:hover { background: var(--glass-hover); color: var(--text); }
 .set-nav-item.active { background: var(--accent-soft); color: var(--text); }
-.set-nav-item.active .icon { color: var(--accent-hover); }
+.set-nav-item.active .icon { color: var(--accent-text); }
 /* Windows-style accent pill beside the selected page (a vertical menu only). */
 .set-nav-item { position: relative; }
 .set-nav-item.active::before { content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: 2px; background: var(--accent); }

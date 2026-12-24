@@ -5,7 +5,7 @@
 .os-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
 .os-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 0.8rem; }
 .os-cal-grid > span { padding: 0.35rem 0; border-radius: 8px; }
-.os-cal-d.today { background: var(--accent); color: #fff; font-weight: 700; }
+.os-cal-d.today { background: var(--accent); color: var(--accent-fg); font-weight: 700; }
 .os-q-user { padding: 0.2rem; }
 .os-q-row { display: flex; align-items: center; gap: 0.7rem; padding: 0.35rem 0.2rem; }
 .os-q-row .icon { color: var(--text-2); }

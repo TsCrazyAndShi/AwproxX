@@ -154,7 +154,7 @@ function openPasswordDialog() {
 
 /** Small button for headers: avatar and name, or "Sign in". */
 export function accountChip({ onSignedIn } = {}) {
-  const btn = h('button', { class: 'chip-btn', type: 'button' });
+  const btn = h('button', { class: 'btn btn-ghost', type: 'button' });
   const paint = () => {
     if (!auth.ready) { btn.replaceChildren(h('span', { class: 'spinner' })); return; }
     if (auth.user) btn.replaceChildren(avatarEl(auth.user, { size: 'sm' }), h('span', { class: 'truncate hide-sm' }, auth.user.displayName));

@@ -2,7 +2,7 @@
 import { prefs } from '../core/prefs.js';
 import { SEARCH_ENGINES } from '../core/settings-schema.js';
 
-export const INTERNAL_PAGES = ['newtab', 'history', 'bookmarks', 'downloads', 'settings', 'diagnostics'];
+export const INTERNAL_PAGES = ['newtab', 'history', 'bookmarks', 'downloads', 'settings', 'diagnostics', 'about'];
 
 export function searchEngine() {
   const id = prefs.get('browser.searchEngine');

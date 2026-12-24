@@ -61,6 +61,29 @@ test('phone layout', { skip: chrome ? false : 'no Chrome found', timeout: 240000
     await page.close();
   });
 
+  await t.test('in Files one tap opens a folder, and a quick second tap does not open what is inside it', async () => { // iPhones send no double-click
+    const page = await phone('/os');
+    await page.waitForFunction(() => window.__os?.desktop, { timeout: 20000 });
+    await page.evaluate(async () => {
+      const { vfs } = await import('/js/os/vfs.js'); await vfs.init();
+      const outer = await vfs.mkdir('root', 'AAA'); await vfs.mkdir(outer.id, 'BBB'); // each the first row of its folder
+      window.__os.desktop.launch('files');
+    });
+    const first = '.wm-win.active .fm-row';
+    await page.waitForFunction((s) => document.querySelector(s)?.textContent.includes('AAA') && getComputedStyle(document.querySelector('.wm-win.active')).transform === 'none', { timeout: 5000 }, first);
+    const row = await rectOf(page, first);
+    for (const taps of [1, 2]) {
+      for (let i = 0; i < taps; i++) await page.touchscreen.tap(row.left + 80, row.top + 12);
+      await page.waitForFunction((s) => document.querySelector(s)?.textContent.includes('BBB'), { timeout: 3000 }, first);
+      await sleep(800);
+      assert.match(await page.$eval('.wm-win.active .wm-title', (e) => e.textContent), /AAA$/, `${taps} tap(s)`);
+      await (await page.$('.wm-win.active [aria-label="Up one folder"]')).tap();
+      await page.waitForFunction((s) => document.querySelector(s)?.textContent.includes('AAA'), { timeout: 3000 }, first);
+      await sleep(800);
+    }
+    await page.close();
+  });
+
   await t.test('one tap opens a desktop icon, once', async () => {
     const page = await phone('/os');
     await page.waitForFunction(() => window.__os?.desktop, { timeout: 20000 });

@@ -26,6 +26,13 @@ test('address guard: private, loopback and reserved addresses are refused unless
   assert.match(open.refusal('224.0.0.1', 80), /private or local/, 'reserved ranges stay closed');
 });
 
+test('address guard: a local address stays closed however it is written as IPv6', () => {
+  // As a web address has them: http://[::ffff:127.0.0.1]/ becomes [::ffff:7f00:1].
+  for (const [ip, kind] of [['::ffff:7f00:1', 'loopback'], ['0:0:0:0:0:ffff:7f00:0001', 'loopback'], ['::ffff:a9fe:a9fe', 'private'], ['::7f00:1', 'loopback'], ['::127.0.0.1', 'loopback'], ['64:ff9b::a00:1', 'private'], ['64:ff9b:1::1', 'private'], ['2002:7f00:1::', 'loopback'], ['2002:c0a8:101::5', 'private'], ['::ffff:0:a00:1', 'private'],
+    ['fe80::1', 'private'], ['fec0::1', 'private'], ['0:0:0:0:0:0:0:1', 'loopback'], ['2001:0:4136::1', 'reserved'], ['100::1', 'reserved'], ['::ffff:808:808', 'public'], ['64:ff9b::808:808', 'public'], ['2002:808:808::1', 'public'], ['2606:4700:4700::1111', 'public'], ['2a00:1450:4001:80b::200e', 'public']]) assert.equal(classify(ip), kind, ip);
+  assert.match(createGuard().refusal(new URL('http://[::ffff:127.0.0.1]/').hostname, 80), /private or local/);
+});
+
 test('address guard: a name that looks up to a private address is refused', async () => {
   const { lookup } = createGuard();
   const err = await new Promise((resolve) => lookup('localhost', {}, (e) => resolve(e)));

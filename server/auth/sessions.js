@@ -27,7 +27,11 @@ function createSessions({ db, config }) {
   /** Resolve a raw cookie token to { session, user } or null. */
   async function resolve(token) {
     if (!token || typeof token !== 'string' || token.length < 20 || token.length > 100) return null;
-    const id = hashToken(token);
+    return byId(hashToken(token));
+  }
+
+  /** The same for a session's id, which only the server knows how to name (server/awx-pass.js). */
+  async function byId(id) {
     const now = Date.now();
     const hit = cache.get(id);
     if (hit && now - hit.at < CACHE_MS && hit.session.expires_at > now) return hit.value;
@@ -79,7 +83,7 @@ function createSessions({ db, config }) {
     await db.run('DELETE FROM users WHERE is_guest = 1 AND expires_at > 0 AND expires_at <= ?', [now]);
   }
 
-  return { create, resolve, revoke, revokeAllFor, list, sweep, forget, hashToken };
+  return { create, resolve, byId, revoke, revokeAllFor, list, sweep, forget, hashToken };
 }
 
 module.exports = { createSessions };

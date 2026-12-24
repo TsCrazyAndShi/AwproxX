@@ -24,12 +24,12 @@
 .fm-row { border-radius: 8px; font-size: 0.86rem; }
 .fm-row:hover, .fm-tile:hover { background: var(--glass); }
 .fm-row.sel, .fm-tile.sel { background: var(--accent-soft); outline: 1px solid var(--accent-ring); }
-.fm-ico { display: grid; place-items: center; color: var(--accent-hover); }
+.fm-ico { display: grid; place-items: center; color: var(--accent-text); }
 .fm-content.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.8rem, 1fr)); gap: 0.5rem; align-content: start; }
 .fm-tile { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; min-width: 0; padding: 0.6rem 0.4rem; border-radius: 10px; font-size: 0.8rem; text-align: center; }
 .fm-thumb { display: grid; place-items: center; width: 4.4rem; height: 4rem; overflow: hidden; border-radius: 8px; background: var(--bg-3); }
 .fm-thumb img { width: 100%; height: 100%; object-fit: cover; }
-.fm-thumb .icon { width: 2rem; height: 2rem; color: var(--accent-hover); }
+.fm-thumb .icon { width: 2rem; height: 2rem; color: var(--accent-text); }
 .fm-thumb:has(.fm-pic) { background: none; }
 .fm-thumb .fm-pic { width: 48px; height: 48px; object-fit: contain; }
 .fm-name { max-width: 100%; }

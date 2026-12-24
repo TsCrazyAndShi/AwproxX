@@ -7,7 +7,7 @@
 .boot-ring.r2 { animation-delay: 1.2s; }
 @keyframes boot-ring { from { transform: scale(0.7); opacity: 0.9; } to { transform: scale(1.5); opacity: 0; } }
 .boot-title { font-size: 1.6rem; font-weight: 300; letter-spacing: -0.03em; }
-.boot-title b { font-weight: 800; color: var(--accent-hover); }
+.boot-title b { font-weight: 800; color: var(--accent-text); }
 .boot-bar { width: min(22rem, 80vw); height: 3px; border-radius: 3px; background: var(--bg-4); overflow: hidden; }
 .boot-bar span { display: block; width: 0; height: 100%; background: var(--accent); box-shadow: 0 0 12px var(--accent); transition: width 0.25s var(--ease); }
 .boot-steps { display: grid; gap: 0.35rem; width: min(26rem, 90vw); margin: 0; padding: 0; list-style: none; font-size: 0.84rem; }

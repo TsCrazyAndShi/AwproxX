@@ -18,7 +18,7 @@
 .conv-dot { position: absolute; left: 2.4rem; top: 2.5rem; }
 .conv-top, .conv-sub { display: flex; align-items: center; gap: 0.4rem; justify-content: space-between; }
 .conv-sub .icon { width: 0.9rem; height: 0.9rem; color: var(--text-3); } .conv-time { font-size: 0.72rem; flex: none; } .conv-sub span.dim { font-size: 0.82rem; }
-.unread { display: grid; place-items: center; min-width: 1.3rem; height: 1.3rem; padding: 0 0.35rem; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.7rem; font-weight: 700; }
+.unread { display: grid; place-items: center; min-width: 1.3rem; height: 1.3rem; padding: 0 0.35rem; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 0.7rem; font-weight: 700; }
 .thread { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .thread-empty { flex: 1; }
 .thread:not(.has-conv) .thread-head, .thread:not(.has-conv) .thread-body { display: none; }
@@ -31,7 +31,7 @@
 .msg { display: flex; margin: 0.15rem 0; } .msg.mine { justify-content: flex-end; }
 .bubble { position: relative; max-width: min(34rem, 80%); padding: 0.45rem 0.75rem; border-radius: 16px 16px 16px 4px; background: var(--bg-3); border: 1px solid var(--border); }
 .msg.mine .bubble { border-radius: 16px 16px 4px 16px; background: color-mix(in srgb, var(--accent) 26%, var(--bg-3)); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
-.msg-name { color: var(--accent-hover); font-size: 0.76rem; font-weight: 700; }
+.msg-name { color: var(--accent-text); font-size: 0.76rem; font-weight: 700; }
 .msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg-meta { margin-top: 0.1rem; color: var(--text-3); font-size: 0.68rem; text-align: right; }
 .msg-more { position: absolute; top: 2px; right: 2px; display: none; padding: 2px; border: 0; border-radius: 6px; background: var(--bg-4); color: var(--text-2); }

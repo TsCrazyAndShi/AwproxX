@@ -4,8 +4,8 @@
 import { h, mount as fill } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
 import { prefs } from '../../core/prefs.js';
-import { panicKeyHandler } from '../../core/panic.js';
 import { runtime, FRAME_ALLOW, FRAME_SANDBOX } from '../../proxy/runtime.js';
+import { downloads } from '../../proxy/library.js';
 import { prepareProxy } from '../../games/player.js';
 import { appTile } from '../apps.js';
 
@@ -17,7 +17,7 @@ export function mount(body, ctx) {
   let frame = null;
   let state = 'starting'; // starting | loading | ready | error
   let t0 = 0;
-  let seen = null; // the page last shown: a reload waits for the next one
+  let seen = ''; // the page last shown
   let run = 0; // a newer start (or closing the window) wins over one still connecting
 
   const pill = h('span', { class: 'site-pill', role: 'status' });
@@ -37,7 +37,7 @@ export function mount(body, ctx) {
   function destroyFrame() {
     frame?.destroy();
     iframe?.remove();
-    frame = iframe = seen = null;
+    frame = iframe = null;
   }
 
   function fail(detail) {
@@ -61,7 +61,9 @@ export function mount(body, ctx) {
       if (mine === run) fail(err.message);
       return;
     }
-    iframe.addEventListener('load', shown);
+    frame.on('page', shown);
+    frame.on('open', (url) => ctx.os.desktop.launch('browser', { url })); // as links out of an installed app do
+    frame.on('download', (file) => downloads.record(file));
     stage.prepend(iframe);
     state = 'loading';
     t0 = performance.now();
@@ -70,28 +72,14 @@ export function mount(body, ctx) {
     frame.go(app.url);
   }
 
-  /** The page can be used: as soon as it is parsed (busy pages fire `load` much later), or on `load`. Once per page. */
-  function shown() {
-    const doc = frame?.document();
-    if (!doc || doc === seen || state === 'error' || !frame.currentUrl()) return; // not the empty frame before the page
-    seen = doc;
-    const own = doc.title === 'AWprox'; // the engine's own error page (server/awx-engine.js): the site was not reached
-    setPill(own ? 'err' : 'ok', own ? 'Did not load' : state === 'loading' ? `Loaded in ${((performance.now() - t0) / 1000).toFixed(1)} s` : 'Loaded');
+  /** The page can be used as soon as it is parsed: busy pages finish loading much later. */
+  function shown(page) {
+    if (state === 'error' || page.id === seen || page.ready === 'loading' || !page.filled) return;
+    seen = page.id;
+    // `error`: the engine's own error page (server/awx-engine.js), the site was not reached.
+    setPill(page.error ? 'err' : 'ok', page.error ? 'Did not load' : state === 'loading' ? `Loaded in ${((performance.now() - t0) / 1000).toFixed(1)} s` : 'Loaded');
     state = 'ready';
     veil.hidden = true;
-    doc.addEventListener('keydown', panicKeyHandler, true); // proxied pages do not run our scripts
-    doc.addEventListener('click', newTab, true);
-  }
-
-  /** A link that opens a new tab opens it in the Browser, as links out of an installed app do. */
-  function newTab(e) {
-    const a = e.target?.closest?.('a[href]');
-    if (!a || e.defaultPrevented || !(a.target === '_blank' || e.ctrlKey || e.metaKey)) return;
-    const real = frame?.decode(a.href);
-    if (!real || !/^https?:/i.test(real)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    ctx.os.desktop.launch('browser', { url: real });
   }
 
   function reload() {
@@ -102,10 +90,6 @@ export function mount(body, ctx) {
     frame.reload();
   }
 
-  const watch = setInterval(() => {
-    const doc = state === 'loading' && !document.hidden && frame?.document();
-    if (doc && doc.readyState !== 'loading' && doc.body?.childElementCount) shown();
-  }, 250);
   const offs = [
     runtime.on('status', (s) => { if (state === 'ready' && NET[s]) setPill(...NET[s]); }),
     // Another connection was chosen (Tor on or off, here or in another window): load the site again that way. As in the
@@ -116,7 +100,7 @@ export function mount(body, ctx) {
   start();
 
   return {
-    destroy() { run++; clearInterval(watch); offs.forEach((off) => off()); destroyFrame(); },
+    destroy() { run++; offs.forEach((off) => off()); destroyFrame(); },
     onFocus() { try { iframe?.contentWindow?.focus(); } catch { /* ignore */ } },
   };
 }

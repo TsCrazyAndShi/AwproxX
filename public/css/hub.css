@@ -4,12 +4,12 @@
 .hub-side { display: flex; flex-direction: column; gap: 0.5rem; padding: 1.1rem 0.8rem; border-right: 1px solid var(--border); background: var(--surface); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); min-height: 0; overflow: hidden; }
 .hub-brand { display: flex; align-items: center; gap: 0.6rem; padding: 0.2rem 0.5rem 0.9rem; font-weight: 750; font-size: 1.1rem; color: var(--text); letter-spacing: -0.02em; }
 .hub-brand:hover { text-decoration: none; }
-.hub-brand b { color: var(--accent-hover); }
+.hub-brand b { color: var(--accent-text); }
 .hub-nav { display: flex; flex-direction: column; gap: 2px; }
 .hub-nav-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.75rem; border-radius: 11px; color: var(--text-2); font-size: 0.92rem; font-weight: 540; transition: background var(--dur), color var(--dur); }
 .hub-nav-item:hover { background: var(--glass-hover); color: var(--text); text-decoration: none; }
 .hub-nav-item.active { background: var(--accent-soft); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
-.hub-nav-item.active .icon { color: var(--accent-hover); }
+.hub-nav-item.active .icon { color: var(--accent-text); }
 .hub-badge { margin-left: auto; padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--bg-4); color: var(--text-2); font-size: 0.7rem; font-weight: 650; }
 .hub-side-label { padding: 0.8rem 0.8rem 0.2rem; font-size: 0.72rem; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
 .hub-genres { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding-right: 2px; }
@@ -47,7 +47,7 @@
 .hero-dots { position: absolute; right: 1.4rem; bottom: 1.2rem; display: flex; gap: 6px; }
 .hero-dots button { width: 9px; height: 9px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.3); padding: 0; }
 .hero-dots button.on { background: var(--accent-hover); width: 22px; border-radius: 6px; }
-.btn.faved { color: var(--accent-hover); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.btn.faved { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .btn.faved .icon { fill: currentColor; }
 
 /* ---- rows and cards ---- */
@@ -71,7 +71,7 @@
 .art-fallback { display: grid; place-items: center; width: 100%; height: 100%; background: linear-gradient(160deg, hsl(var(--h) 55% 34%), hsl(calc(var(--h) + 40) 50% 14%)); color: rgba(255, 255, 255, 0.9); font-weight: 800; font-size: 2rem; letter-spacing: 0.04em; }
 .gcard-fav { position: absolute; top: 7px; right: 7px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, 0.62); color: #fff; opacity: 0; transition: opacity var(--dur); }
 .gcard:hover .gcard-fav, .gcard-fav:focus-visible, .gcard-fav.on { opacity: 1; }
-.gcard-fav.on { color: var(--accent-hover); }
+.gcard-fav.on { color: var(--accent-text); }
 .gcard-fav .icon { width: 16px; height: 16px; }
 .gcard-fav.on .icon { fill: currentColor; }
 .gcard-title { font-weight: 620; font-size: 0.88rem; }

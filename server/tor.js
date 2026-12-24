@@ -5,8 +5,10 @@
  * looked up here, so .onion sites work and no lookup leaks. There is never a direct fallback: when Tor cannot be reached,
  * connect() fails. Also asks "is Tor working?" now and then, for the browser's Through Tor switch.
  */
+const http = require('node:http');
+const https = require('node:https');
 const { SocksClient } = require('socks');
-const torRequest = require('tor-request');
+const { tunnelAgents } = require('./awx-engine');
 const { startNpmTor } = require('./tor-process');
 
 const OFF = { connect: null, info: () => null, close: () => {} };
@@ -39,14 +41,18 @@ async function createTorBackend(config, log) {
 
   /** One request to a fixed Tor Project address (config.tor.checkUrl), through Tor: '' when Tor confirmed it, else why not. */
   const ask = () => new Promise((resolve) => {
-    torRequest.setTorAddress(socks.host, socks.port); // the library keeps one address per process
-    torRequest.request({ url: config.tor.checkUrl, timeout: 20000 }, (err, res, body) => {
-      if (err) return resolve(err.message || 'the request failed');
-      if (res.statusCode !== 200) return resolve(`the check address answered HTTP ${res.statusCode}`);
-      let ok = false;
-      try { ok = JSON.parse(body).IsTor === true; } catch { /* not JSON */ }
-      resolve(ok ? '' : 'the check address did not confirm Tor');
+    const url = new URL(config.tor.checkUrl);
+    const req = (url.protocol === 'https:' ? https : http).get(url, { agent: tunnelAgents({ connect })[url.protocol], headers: { connection: 'close' }, timeout: 20000 }, (res) => {
+      let body = '';
+      res.on('data', (c) => { body += c; });
+      res.on('close', () => {
+        let ok = false;
+        try { ok = JSON.parse(body).IsTor === true; } catch { /* not JSON */ }
+        resolve(res.statusCode !== 200 ? `the check address answered HTTP ${res.statusCode}` : ok ? '' : 'the check address did not confirm Tor');
+      });
     });
+    req.on('timeout', () => req.destroy(new Error('the request timed out')));
+    req.on('error', (err) => resolve(err.message || 'the request failed'));
   });
   /** "Is Tor working?" Never throws. One request on a dying circuit fails now and then, so a failure is asked again first. */
   const check = async () => {

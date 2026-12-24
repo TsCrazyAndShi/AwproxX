@@ -23,7 +23,7 @@
 .wm-win.maximized .wm-bar { border-radius: 0; }
 .wm-icon { display: grid; place-items: center; }
 .wm-icon .icon { width: 16px; height: 16px; color: var(--text-2); }
-.wm-win.active .wm-icon .icon { color: var(--accent-hover); }
+.wm-win.active .wm-icon .icon { color: var(--accent-text); }
 .wm-title { flex: 1; font-size: 0.75rem; color: var(--text-2); }
 .wm-win.active .wm-title { color: var(--text); }
 .wm-ctrls { display: flex; align-self: stretch; }

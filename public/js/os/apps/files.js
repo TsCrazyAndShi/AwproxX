@@ -14,13 +14,15 @@ export async function openFile(os, node) {
   if (!node) return;
   if (node.type === 'dir') return os.desktop.launch('files', { folder: node.id });
   if (/^text\/|json|markdown/.test(node.mime) || /\.(md|txt)$/i.test(node.name)) return os.desktop.launch('notes', { fileId: node.id });
-  const blob = await vfs.readBlob(node.id);
+  const stored = await vfs.readBlob(node.id);
+  const pdf = /pdf/.test(node.mime);
+  const blob = pdf ? new Blob([stored], { type: 'application/pdf' }) : stored; // whatever is in it: shown as a PDF it cannot run
   const url = URL.createObjectURL(blob);
   let content;
   if (/^image\//.test(node.mime)) content = h('img', { src: url, alt: node.name, style: { maxWidth: '100%', maxHeight: '70vh', borderRadius: '10px', display: 'block', margin: '0 auto' } });
   else if (/^audio\//.test(node.mime)) content = h('audio', { src: url, controls: true, autoplay: true, style: { width: '100%' } });
   else if (/^video\//.test(node.mime)) content = h('video', { src: url, controls: true, autoplay: true, style: { width: '100%', maxHeight: '70vh', borderRadius: '10px' } });
-  else if (/pdf/.test(node.mime)) content = h('iframe', { src: url, title: node.name, sandbox: '', style: { width: '100%', height: '70vh', border: 0, borderRadius: '10px', background: '#fff' } });
+  else if (pdf) content = h('iframe', { src: url, title: node.name, style: { width: '100%', height: '70vh', border: 0, borderRadius: '10px', background: '#fff' } });
   else { downloadBlob(blob, node.name); URL.revokeObjectURL(url); toast(`${node.name} was downloaded`, { body: 'This file type has no built-in viewer.', type: 'info' }); return; }
   modal(content, { title: node.name, width: 'min(60rem, 100%)', actions: [{ label: 'Download', onClick: () => { downloadBlob(blob, node.name); return false; } }, { label: 'Close', primary: true }], onClose: () => URL.revokeObjectURL(url) });
 }
@@ -36,6 +38,7 @@ export function mount(body, ctx) {
   let filter = '';
   let sort = 'name';
   let loaded = false;
+  let tapped = 0; // when a tap last opened something
 
   const side = h('aside', { class: 'fm-side' });
   const crumbs = h('div', { class: 'fm-crumbs' });
@@ -126,8 +129,10 @@ export function mount(body, ctx) {
           ? h('div', { class: 'fm-row', 'data-id': n.id, draggable: 'true' }, h('span', { class: 'fm-ico' }, n.type === 'dir' ? folderPic(20) : icon(iconFor(n))), h('span', { class: 'fm-name truncate' }, n.name), h('span', { class: 'fm-col dim' }, timeAgo(n.modified)), h('span', { class: 'fm-col dim' }, n.type === 'dir' ? `${vfs.list(n.id).length} items` : formatBytes(n.size)), h('span', { class: 'fm-col dim' }, kindOf(n)))
           : h('div', { class: 'fm-tile', 'data-id': n.id, draggable: 'true' }, h('span', { class: 'fm-thumb' }, thumb(n)), h('span', { class: 'fm-name truncate' }, n.name));
         el.classList.toggle('sel', selected.has(n.id));
-        el.addEventListener('click', (e) => select(n, i, e, list));
-        el.addEventListener('dblclick', () => (n.type === 'dir' ? go(n.id) : openFile(os, n).catch((err) => toast(err.message, { type: 'err' }))));
+        const open = () => (n.type === 'dir' ? go(n.id) : openFile(os, n).catch((err) => toast(err.message, { type: 'err' })));
+        const again = () => Date.now() - tapped < 700; // the second tap of two would open what has come under the finger
+        el.addEventListener('click', (e) => { select(n, i, e, list); if ((e.pointerType === 'touch' || matchMedia('(hover: none)').matches) && !again()) { tapped = Date.now(); open(); } });
+        el.addEventListener('dblclick', () => { if (!again()) open(); });
         el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!selected.has(n.id)) select(n, i, {}, list); menu(e.clientX, e.clientY); });
         el.addEventListener('dragstart', (e) => { if (!selected.has(n.id)) { selected = new Set([n.id]); paint(); } e.dataTransfer.setData('text/x-awx-nodes', [...selected].join(',')); e.dataTransfer.effectAllowed = 'move'; });
         if (n.type === 'dir') dropTarget(el, n.id);
@@ -188,7 +193,7 @@ export function mount(body, ctx) {
 
   async function upload(files, into = cwd) {
     let n = 0;
-    for (const f of files) {
+    for (const f of [...files]) { // a copy: the picker empties its own list while the first is saved
       if (f.size > 150 * 1048576) { toast(`${f.name} is too large`, { body: 'The limit is 150 MB per file.', type: 'warn' }); continue; }
       try { await vfs.writeFile(into, f.name, f, f.type); n++; } catch (e) { toast(`Could not save ${f.name}`, { body: e.message, type: 'err' }); }
     }

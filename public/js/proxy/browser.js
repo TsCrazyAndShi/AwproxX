@@ -12,10 +12,11 @@ import { bookmarks, history, downloads, sessionStore } from './library.js';
 import { siteIcon, captureIcon, cachedIcon, siteIconEvents } from './site-icons.js';
 import { createConnectPanel, statusInfo } from './connect-panel.js';
 import { INTERNAL_RENDERERS, INTERNAL_TITLES } from './browser-pages.js';
-import { panicKeyHandler } from '../core/panic.js';
 import { go, viewUrl, setViewUrl } from '../core/views.js';
 
 const MAX_TABS = 30;
+/** What onKey() below answers to: a page that has the keyboard passes these on (public/ax/rt.js). */
+const KEYS = ['Ctrl+Shift+n', 'Alt+Shift+n', 'Shift+Meta+n', 'Alt+t', 'Alt+w', 'Alt+arrowleft', 'Alt+arrowright', ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `Alt+${n}`), 'Ctrl+l', 'Meta+l', 'Ctrl+d', 'Meta+d', 'f6', 'f5', 'Ctrl+r', 'Meta+r'];
 
 export class ProxyBrowser {
   /**
@@ -43,14 +44,12 @@ export class ProxyBrowser {
     this.bindRuntime();
     this.bindPrefs();
     this.bindKeys();
-    this.poller = setInterval(() => { if (!document.hidden) this.poll(); }, 350);
     if (prefs.get('proxy.autoConnect')) this.autoConnect();
     else this.updateView();
     this.renderStatus();
   }
 
   destroy() {
-    clearInterval(this.poller);
     this.offs.forEach((o) => o());
     this.internalView?.destroy?.();
     this.connectPanel?.destroy();
@@ -109,7 +108,7 @@ export class ProxyBrowser {
   /** `tor`: a Tor tab, whatever the other tabs use. It is always incognito too, so nothing from it is kept. */
   newTab({ url = '', activate = true, incognito = prefs.get('privacy.incognitoDefault'), internal = 'newtab', tor = false } = {}) {
     if (this.tabs.length >= MAX_TABS) { toast('Too many tabs', { body: `Close a tab before opening another (limit ${MAX_TABS}).`, type: 'warn' }); return null; }
-    const tab = { id: uid('t_'), url: url || '', title: '', icon: '', liveIcon: '', iconSource: '', loading: false, incognito: incognito || tor, tor, blockedReason: '', internal: url ? null : internal, iframe: null, frame: null, needsLoad: Boolean(url), pendingUrl: '', remote: false, lastPolledUrl: '' };
+    const tab = { id: uid('t_'), url: url || '', title: '', icon: '', liveIcon: '', iconSource: '', loading: false, incognito: incognito || tor, tor, blockedReason: '', internal: url ? null : internal, iframe: null, frame: null, needsLoad: Boolean(url), pendingUrl: '', remote: false };
     this.tabs.push(tab);
     if (activate) this.activate(tab.id);
     else this.renderTabs();
@@ -220,9 +219,11 @@ export class ProxyBrowser {
     tab.url = url;
     tab.title = hostOf(url);
     tab.needsLoad = false;
-    tab.lastPolledUrl = url;
     if (tab.remote && prefs.get('proxy.remoteUrl').includes('{url}')) {
-      this.ensureIframe(tab).src = prefs.get('proxy.remoteUrl').replace('{url}', encodeURIComponent(url));
+      tab.frame?.destroy(); // the page that is open would take the way there for one of its own
+      tab.iframe?.remove();
+      tab.iframe = null;
+      this.ensureIframe(tab).src = `/remote?url=${encodeURIComponent(prefs.get('proxy.remoteUrl').replace('{url}', encodeURIComponent(url)))}`;
       tab.loading = true;
       tab.frame = null;
       this.renderTabs();
@@ -241,9 +242,7 @@ export class ProxyBrowser {
     tab.pendingUrl = '';
     tab.loading = true;
     if (tab.tor) { this.loadTor(tab, url); return; }
-    const frame = this.ensureFrame(tab);
-    tab.oldDoc = frame.document(); // until the new page replaces it, this one says nothing about loading
-    frame.go(url);
+    this.ensureFrame(tab).go(url);
     // Start fetching the site's icon (through the proxy) alongside the page instead of after it.
     if (!tab.incognito && !cachedIcon(url) && /^https?:/.test(url)) { tab.iconSource = fallbackFavicon(url); captureIcon(url, tab.frame.proxify(tab.iconSource)); }
     this.renderTabs();
@@ -265,11 +264,10 @@ export class ProxyBrowser {
         tab.iframe?.remove();
         tab.iframe = null;
         tab.frame = null;
-        const frame = await runtime.createTorFrame(this.ensureIframe(tab));
+        const frame = await runtime.createTorFrame(this.ensureIframe(tab), { keys: KEYS });
         if (!this.tabs.includes(tab)) { frame.destroy(); return; } // closed meanwhile
-        tab.frame = frame;
+        this.watch(tab, frame);
       }
-      tab.oldDoc = tab.frame.document();
       tab.frame.go(url);
     } catch (err) {
       tab.loading = false;
@@ -286,7 +284,7 @@ export class ProxyBrowser {
   ensureIframe(tab) {
     if (!tab.iframe) {
       tab.iframe = h('iframe', { class: 'pb-frame', allow: FRAME_ALLOW, sandbox: FRAME_SANDBOX, title: 'Web page', referrerpolicy: 'no-referrer', hidden: true });
-      tab.iframe.addEventListener('load', () => this.onFrameLoad(tab));
+      tab.iframe.addEventListener('load', () => { if (tab.remote) { tab.loading = false; this.renderTabs(); } });
       this.viewport.insertBefore(tab.iframe, this.pageHost);
     }
     return tab.iframe;
@@ -298,10 +296,19 @@ export class ProxyBrowser {
       tab.iframe?.remove();
       tab.iframe = null;
       tab.frame = null;
-      const iframe = this.ensureIframe(tab);
-      tab.frame = runtime.createFrame(iframe);
+      this.watch(tab, runtime.createFrame(this.ensureIframe(tab), { keys: KEYS }));
     }
     return tab.frame;
+  }
+
+  /** Follows what the page in a tab says about itself. */
+  watch(tab, frame) {
+    tab.frame = frame;
+    frame.on('page', (page) => this.onPage(tab, page));
+    frame.on('open', (url) => this.newTab({ url, activate: true, incognito: tab.incognito, tor: tab.tor })); // a Tor tab's links stay on Tor
+    frame.on('key', (e) => this.onKey(e, true));
+    frame.on('download', (file) => { if (!tab.incognito) downloads.record(file); });
+    frame.on('empty', () => { tab.url = ''; tab.title = ''; this.showInternal(tab, 'newtab'); });
   }
 
   back() {
@@ -322,7 +329,7 @@ export class ProxyBrowser {
     if (tab.internal) { this.showInternal(tab, tab.internal); return; }
     if (tab.url && this.ready) {
       tab.loading = true;
-      if (tab.frame) { tab.oldDoc = tab.frame.document(); tab.frame.reload(); }
+      if (tab.frame) tab.frame.reload();
       else this.loadUrl(tab, tab.url);
       this.renderTabs();
     } else if (tab.url) {
@@ -336,67 +343,26 @@ export class ProxyBrowser {
     else this.showInternal(this.active || this.newTab({ activate: true }), 'newtab');
   }
 
-  // ================================================================= frame events + polling
-  onFrameLoad(tab) {
-    // A new frame's empty first page "loads" at once, as the frame is added: that is not the page being opened.
-    try { if (tab.iframe?.contentWindow?.location.href === 'about:blank') return; } catch { /* another site's page (remote browser) */ }
-    tab.loading = false;
-    tab.oldDoc = null;
-    const doc = tab.frame?.document();
-    if (doc) {
-      try {
-        doc.addEventListener('click', (e) => this.onFrameClick(tab, e), true);
-        doc.addEventListener('keydown', panicKeyHandler, true); // proxied pages do not run our scripts, so the panic key is attached here
-        doc.addEventListener('keydown', (e) => this.onKey(e, true), true);
-      } catch { /* cross-origin error pages */ }
-    }
-    this.poll(true);
-    this.renderTabs();
-  }
-
-  onFrameClick(tab, e) {
-    const a = e.target?.closest?.('a[href]');
-    if (!a || e.defaultPrevented) return;
-    const wantsNew = a.target === '_blank' || e.ctrlKey || e.metaKey || e.button === 1;
-    if (!wantsNew) return;
-    const real = tab.frame?.decode(a.href);
-    if (!real || !/^https?:/i.test(real)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    this.newTab({ url: real, activate: true, incognito: tab.incognito, tor: tab.tor }); // a Tor tab's links stay on Tor
-  }
-
-  poll(force = false) {
-    const tab = this.active;
-    if (!tab || tab.internal || !tab.frame) return;
-    let changed = false;
-    const url = tab.frame.currentUrl();
-    if (url && url !== tab.lastPolledUrl) {
-      tab.lastPolledUrl = url;
-      tab.url = url;
-      changed = true;
-      history.record({ url, title: tab.frame.title(), incognito: tab.incognito });
-      this.syncChrome();
-      this.saveSessionSoon();
-    }
-    const title = tab.frame.title();
-    if (title && title !== tab.title) {
-      tab.title = title;
-      changed = true;
-      history.updateTitle(tab.url, title);
-    }
-    const doc = tab.frame.document();
-    const loading = doc && doc !== tab.oldDoc ? doc.readyState !== 'complete' : tab.loading;
-    if (loading !== tab.loading && !force) { tab.loading = loading; changed = true; }
-    const favicon = tab.frame.favicon() || (/^https?:/.test(tab.url) ? fallbackFavicon(tab.url) : '');
-    if (favicon && favicon !== tab.iconSource) {
+  // ================================================================= what the page says
+  onPage(tab, page) {
+    const look = () => [tab.url, tab.title, tab.loading, tab.liveIcon].join('\n');
+    const before = look();
+    const moved = page.url !== tab.url;
+    const named = Boolean(page.title) && page.title !== tab.title;
+    tab.url = page.url;
+    tab.title = page.title || (moved ? hostOf(page.url) : tab.title);
+    tab.loading = page.ready !== 'complete';
+    if (moved) { history.record({ url: tab.url, title: tab.title, incognito: tab.incognito }); this.saveSessionSoon(); }
+    else if (named) history.updateTitle(tab.url, tab.title);
+    const favicon = page.icon || fallbackFavicon(tab.url);
+    if (favicon !== tab.iconSource) {
       tab.iconSource = favicon;
-      // Fetched through the proxy (same-origin proxied URL), never directly from this browser. Incognito tabs keep no icons.
+      // Fetched through the proxy, never directly from this browser. Incognito tabs keep no icons.
       if (!tab.incognito) captureIcon(tab.url, tab.frame.proxify(favicon));
     }
-    const cached = cachedIcon(tab.url);
-    if (cached !== tab.liveIcon) { tab.liveIcon = cached; changed = true; }
-    if (changed) { this.renderTabs(); this.syncStar(); this.notifyActive(); }
+    tab.liveIcon = cachedIcon(tab.url);
+    if (look() !== before) this.renderTabs();
+    if (tab === this.active) { this.syncChrome(); this.notifyActive(); }
   }
 
   notifyActive() {
@@ -483,21 +449,11 @@ export class ProxyBrowser {
     if (document.activeElement !== this.omni) this.omni.value = tab.internal ? (tab.internal === 'newtab' ? '' : `awprox://${tab.internal}`) : displayUrl(tab.pendingUrl || tab.url);
     this.omniIcon.replaceChildren(icon(tab.internal || !tab.url ? 'search' : /^https:/.test(tab.url) ? 'lock' : 'unlock'));
     this.omniIcon.classList.toggle('secure', Boolean(tab.url) && /^https:/.test(tab.url) && !tab.internal);
-    const canBack = tab.internal ? Boolean(tab.url && /^https?:/.test(tab.url) && tab.iframe) : this.canGo(tab, 'back');
+    const canBack = tab.internal ? Boolean(tab.url && /^https?:/.test(tab.url) && tab.iframe) : Boolean(tab.frame?.page?.back);
     this.backBtn.disabled = !canBack;
-    this.fwdBtn.disabled = tab.internal ? true : !this.canGo(tab, 'forward');
+    this.fwdBtn.disabled = Boolean(tab.internal) || !tab.frame?.page?.forward;
     this.syncStar();
     document.dispatchEvent(new CustomEvent('awx:browser-chrome'));
-  }
-
-  canGo(tab, dir) {
-    try {
-      const nav = tab.iframe?.contentWindow?.navigation;
-      if (nav && typeof nav.canGoBack === 'boolean') return dir === 'back' ? nav.canGoBack : nav.canGoForward;
-      return Boolean(tab.frame) && (dir === 'back' ? (tab.iframe.contentWindow.history.length > 1) : true);
-    } catch {
-      return Boolean(tab.frame);
-    }
   }
 
   syncStar() {
@@ -652,14 +608,13 @@ export class ProxyBrowser {
         }
         this.showingConnect = false;
         const tab = this.active;
-        for (const t of this.tabs) if (t.pendingUrl && t === tab) this.loadUrl(t, t.pendingUrl);
-        if (modeChanged && tab && tab.url && !tab.internal && !tab.pendingUrl) this.loadUrl(tab, tab.url);
+        if (tab?.pendingUrl) this.loadUrl(tab, tab.pendingUrl);
+        else if (modeChanged && tab?.url && !tab.internal) this.loadUrl(tab, tab.url);
         this.updateView();
       }),
       runtime.on('reconnected', () => toast('Reconnected to the proxy server', { type: 'ok', timeout: 2500 })),
       bookmarks.on('change', () => { this.renderBookmarksBar(); this.syncStar(); }),
-      siteIconEvents.on('change', () => { this.renderTabs(); this.renderBookmarksBar(); }),
-      downloads.on('change', () => {}),
+      siteIconEvents.on('change', () => { for (const t of this.tabs) t.liveIcon = cachedIcon(t.url); this.renderTabs(); this.renderBookmarksBar(); this.notifyActive(); }),
     );
   }
 

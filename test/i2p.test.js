@@ -166,7 +166,7 @@ test('I2P in the AWprox engine and the "Through I2P" switch', { timeout: 300000 
   });
 
   await t.test('WebSockets go through I2P too, for accounts only', async () => {
-    const path = `/axi/ws/${b64('ws://chat.i2p/live')}`;
+    const path = `/axi/~${b64('http://chat.i2p')}/live`;
     assert.equal(await socketStatus(srv.base, path, cookie), 101);
     assert.equal(await socketStatus(srv.base, path, ''), 403);
     assert.ok(fake.streams.includes('chat.i2p'));

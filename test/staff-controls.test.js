@@ -11,7 +11,7 @@ const cookieOf = (c) => [...c.jar].map(([k, v]) => `${k}=${v}`).join('; ');
 const b64 = (u) => Buffer.from(u).toString('base64url');
 // A WebSocket through the AWprox engine to this machine: the engine itself refuses it (403), so 403 means "reached the engine".
 const wsStatus = (base, cookie) => new Promise((resolve) => {
-  const ws = new WebSocket(`${base.replace('http', 'ws')}/ax/ws/${b64('ws://127.0.0.1:9/')}`, { headers: cookie ? { cookie } : {} });
+  const ws = new WebSocket(`${base.replace('http', 'ws')}/ax/~${b64('http://127.0.0.1:9')}/`, { headers: cookie ? { cookie } : {} });
   ws.on('open', () => { ws.close(); resolve(101); });
   ws.on('unexpected-response', (_q, res) => resolve(res.statusCode));
   ws.on('error', () => {});

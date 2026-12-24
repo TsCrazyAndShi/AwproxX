@@ -22,6 +22,7 @@ const { loadConfig } = require('./config');
 const { createLogger } = require('./util/log');
 const { HttpError } = require('./util/validate');
 const { createAwxEngine } = require('./awx-engine');
+const { createPass } = require('./awx-pass');
 const { createTorBackend } = require('./tor');
 const { createI2pBackend } = require('./i2p');
 const { createPreloader } = require('./preload');
@@ -30,7 +31,8 @@ const { compileTrust, createAddressCheck } = require('./client-ip');
 const { isStaff } = require('./roles');
 const { VIEWS, renderView } = require('./views');
 
-function buildCsp() {
+/** `web(req)`: the address websites open at, when they have their own (server/awx-engine.js). */
+function buildCsp(web = () => '') {
   return {
     useDefaults: false,
     directives: {
@@ -44,7 +46,8 @@ function buildCsp() {
       'font-src': ["'self'", 'data:'],
       'connect-src': ["'self'", 'ws:', 'wss:', 'https:', 'http:', 'blob:', 'data:'],
       'worker-src': ["'self'", 'blob:'],
-      'frame-src': ["'self'", 'https:', 'blob:'],
+      // Websites open at engine addresses only: a page that tries to leave the engine is stopped here.
+      'frame-src': ["'self'", 'blob:', (req) => web(req) || "'self'"],
       'object-src': ["'none'"],
       'base-uri': ["'self'"],
       'form-action': ["'self'"],
@@ -81,9 +84,14 @@ async function createApp(overrides = {}) {
   const addresses = createAddressCheck({ setting: config.trustProxy, log });
 
   const [tor, i2p] = await Promise.all([createTorBackend(config, log), createI2pBackend(config, log)]);
-  const signedInUser = async (req) => (await ctx.auth?.fromCookieHeader(req.headers.cookie).catch(() => null))?.user;
+  const signedInUser = async (req) => {
+    const { cookie } = req.headers;
+    return ((await ctx.auth?.fromCookieHeader(cookie).catch(() => null)) || (await pass()?.resolve(cookie).catch(() => null)))?.user;
+  };
+  let made = null;
+  const pass = () => (made ||= ctx.auth && createPass({ sessions: ctx.auth.sessions, secret: config.auth.sessionSecret, secure: Boolean(config.tls || config.isProd) }));
   // Tor and I2P are for signed-in accounts only, checked by the engine on every such request (not only by hiding the switch).
-  const awx = createAwxEngine({ config, log, tor, i2p, signedIn: async (req) => { const u = await signedInUser(req); return Boolean(u && !u.is_guest); } });
+  const awx = createAwxEngine({ config, log, tor, i2p, signedIn: async (req) => { const u = await signedInUser(req); return Boolean(u && !u.is_guest); }, enter: (ticket) => pass()?.redeem(ticket) || '' });
 
   // The raw server dispatches AWprox engine requests before Express touches (and consumes) the body.
   const route = (req, res) => { if (!awx.handleRequest(req, res)) app(req, res); };
@@ -105,6 +113,7 @@ async function createApp(overrides = {}) {
   const io = new SocketServer(server, {
     cors: corsOptions,
     maxHttpBufferSize: 1e6,
+    allowRequest: (req, done) => done(null, awx.place(req).kind !== 'web'), // websites' own address has the engine and nothing else
     // Compression on small realtime frames costs more CPU/latency than it saves.
     perMessageDeflate: false,
     serveClient: false,
@@ -121,9 +130,9 @@ async function createApp(overrides = {}) {
   app.use((req, _res, next) => { addresses.inspect(req.socket.remoteAddress, req.headers); next(); });
   app.use(
     helmet({
-      contentSecurityPolicy: buildCsp(),
+      contentSecurityPolicy: buildCsp((req) => awx.place(req).web),
       crossOriginEmbedderPolicy: false,
-      crossOriginOpenerPolicy: { policy: 'same-origin' },
+      crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' }, // a website's sign-in window has to reach the page that opened it
       crossOriginResourcePolicy: { policy: 'same-origin' },
       referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     }),
@@ -136,8 +145,6 @@ async function createApp(overrides = {}) {
   app.use('/api', (req, res, next) => (req.path.startsWith('/sync') || req.path === '/chat/uploads' || req.path === '/ai/chat' ? next() : smallJson(req, res, next)));
 
   assets.mount(app);
-  // The engine's worker for Tor and I2P pages: the same file as /ax/sw.js, served under /axt/ and /axi/ for those scopes.
-  app.get(['/axt/sw.js', '/axi/sw.js'], (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(config.publicDir, 'ax', 'sw.js')));
   // index.html is the template the page routes fill in; on its own it is an empty page. However its name is spelled
   // (/%69ndex.html, /./index.html, INDEX.HTML, or Windows' index.html. and index.html::$DATA), it leads to "/".
   app.use((req, res, next) => {
@@ -159,8 +166,13 @@ async function createApp(overrides = {}) {
   app.get('/api/health', (_req, res) => {
     res.set('Cache-Control', 'no-store').json({ ok: true, time: Date.now() });
   });
-  app.get('/api/proxy/info', (_req, res) => {
-    res.set('Cache-Control', 'no-store').json({ enabled: config.proxy.enabled, awprox: awx.info(), tor: tor.info(), i2p: i2p.info() });
+  // For the websites' own address (server/awx-pass.js): accounts and staff, never guests.
+  app.get('/api/proxy/ticket', (req, res) => {
+    if (!req.auth || req.user.is_guest) throw new HttpError(401, 'unauthorized', 'Sign in to continue.');
+    res.set('Cache-Control', 'no-store').json({ ticket: pass().ticket(req.auth.tokenId) });
+  });
+  app.get('/api/proxy/info', (req, res) => {
+    res.set('Cache-Control', 'no-store').json({ enabled: config.proxy.enabled, awprox: awx.info(req), tor: tor.info(), i2p: i2p.info() });
   });
 
   // ---- page routes ---------------------------------------------------------------
@@ -192,7 +204,8 @@ async function createApp(overrides = {}) {
       html = assets.rewrite(preloader.inject(renderView(template, view))); // fetch every module at once, all from this release
       pageCache.set(view.id, { html, version, at: Date.now() });
     }
-    res.send(html);
+    const { web } = awx.place(req);
+    res.send(web ? html.replace('<html ', `<html data-web="${web}" `) : html); // where websites open (public/js/proxy/runtime.js)
   };
   // A view opened in place (public/js/core/views.js) is asked for at "/" with this header. A plain visit to an address
   // cannot send it, which is how AWprox OS runs only inside the XDS Global page and has no address of its own.
@@ -207,6 +220,14 @@ async function createApp(overrides = {}) {
   // The OS used to live at /os. It now opens only from the landing page's entry phrase, so /os leads there.
   app.get(/^\/os\/?$/, (_req, res) => res.set('Cache-Control', 'no-store').redirect(302, '/'));
   for (const view of VIEWS) if (view.match) app.get(view.match, sendView(view));
+
+  // The "remote browser" setting (a cloud browser of the visitor's own) shows inside this page, which may hold any https frame.
+  app.get('/remote', (req, res, next) => {
+    const url = String(req.query.url || '');
+    if (!framedHere(req) || !/^https:\/\//i.test(url)) return next();
+    return res.set({ 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; frame-src https:; style-src 'unsafe-inline'; frame-ancestors 'self'" }).type('html')
+      .send(`<!doctype html><title>Remote browser</title><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block}</style><iframe src="${escapeHtml(url)}" allow="fullscreen; autoplay; clipboard-read; clipboard-write; microphone; camera"></iframe>`);
+  });
 
   // Unknown /api paths must be JSON, not an HTML page.
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }));
@@ -231,6 +252,7 @@ async function createApp(overrides = {}) {
 
   // ---- websocket upgrades ---------------------------------------------------------
   server.on('upgrade', async (req, socket, head) => {
+    socket.on('error', () => {}); // a visitor who hangs up meanwhile: unheard, that would end the server
     if (ctx.site?.effective('maintenance') && awx.shouldRoute(req) && !(await staffRequest(req))) {
       socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       socket.destroy();
@@ -263,6 +285,7 @@ async function createApp(overrides = {}) {
         log.warn('[shutdown]', err.message);
       }
     }
+    awx.close();
     tor.close();
     i2p.close();
     server.closeAllConnections?.();

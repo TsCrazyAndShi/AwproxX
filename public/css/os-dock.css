@@ -21,7 +21,7 @@
 .os-dock-item.active::before { width: 16px; border-radius: 3px; background: var(--accent-hover); }
 .os-dock.no-ind .os-dock-item::before { display: none; }
 .os-dock-sep { align-self: stretch; width: 1px; margin: 6px 2px; background: var(--border-strong); }
-.os-badge { position: absolute; top: -4px; right: -4px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 0.68rem; font-weight: 700; box-shadow: 0 0 0 2px var(--bg-1); z-index: 3; }
+.os-badge { position: absolute; top: -4px; right: -4px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-fg); font-size: 0.68rem; font-weight: 700; box-shadow: 0 0 0 2px var(--bg-1); z-index: 3; }
 .app-tile { display: grid; place-items: center; flex: none; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(0, 0, 0, 0.35); }
 .app-tile .icon { stroke-width: 1.9; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25)); }
 .app-tile.pic { box-shadow: none; }

@@ -68,6 +68,13 @@ export function mount(el, ...nodes) {
   return el;
 }
 
+/** This window and AWprox's own pages in frames inside it. Not websites, even on this address: those are asked by message (proxy/runtime.js). */
+export function* windowsIn(win, depth = 0) {
+  try { if (win.__awx || !win.document) return; } catch { return; /* another address */ }
+  yield win;
+  if (depth < 4) for (const f of win.document.querySelectorAll('iframe')) if (f.contentWindow) yield* windowsIn(f.contentWindow, depth + 1);
+}
+
 export function on(target, type, handler, options) {
   target.addEventListener(type, handler, options);
   return () => target.removeEventListener(type, handler, options);

@@ -1,5 +1,6 @@
 /* Whole-screen effects: motion and color applied to the page body. Each returns a function that undoes it.
  * Nothing here strobes: color changes are slow. People who turn on Epilepsy mode never get any of it. */
+import { windowsIn } from '../core/dom.js';
 
 const body = () => document.body;
 /** A looping animation that adds to whatever else is running, so several effects can stack. */
@@ -59,21 +60,17 @@ function retro(stage) {
   return () => { off(); lines.remove(); };
 }
 
-/** Comic Sans, in this page and in every same-origin frame inside it. */
+/** Comic Sans, in this page, AWprox's pages inside it and the websites those show (proxy/runtime.js). */
 function comic() {
   const css = '*{font-family:"Comic Sans MS","Comic Sans","Chalkboard SE",cursive !important}';
-  const added = [];
-  const apply = (doc, depth = 0) => {
-    try {
-      const s = doc.createElement('style');
-      s.textContent = css;
-      (doc.head || doc.documentElement).append(s);
-      added.push(s);
-      if (depth < 3) for (const f of doc.querySelectorAll('iframe')) if (f.contentDocument) apply(f.contentDocument, depth + 1);
-    } catch { /* a frame from another origin */ }
-  };
-  apply(document);
-  return () => added.forEach((s) => s.remove());
+  const added = [...windowsIn(window)].map((w) => {
+    const s = w.document.createElement('style');
+    s.textContent = css;
+    (w.document.head || w.document.documentElement).append(s);
+    w.__awxPages?.css('comic', css);
+    return () => { s.remove(); w.__awxPages?.css('comic', ''); };
+  });
+  return () => added.forEach((off) => off());
 }
 
 export const SCREEN = {

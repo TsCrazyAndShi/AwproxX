@@ -94,8 +94,8 @@ function newTabPage(ctx) {
     ? h('div', { class: 'pb-incog-note one' }, h('div', { class: 'awl-rise' }, h('strong', {}, 'Only this tab goes through Tor'), h('p', { class: 'muted' }, 'Sites see a Tor exit instead of this server, and .onion sites open. Like an incognito tab, nothing from it is kept. Your other tabs stay as they are. Slower than direct.')))
     : incognito
     ? h('div', { class: 'pb-incog-note' },
-      h('div', { class: 'awl-rise' }, h('strong', {}, 'Not kept'), h('p', { class: 'muted' }, 'Pages you open in incognito tabs stay out of history and the site icons, and these tabs are not reopened next time.')),
-      h('div', { class: 'awl-rise', style: { '--awl-delay': '60ms' } }, h('strong', {}, 'Still shared'), h('p', { class: 'muted' }, 'Sign-ins and site data are shared with your normal tabs. Downloads still show in the Downloads list, and bookmarks you add are kept.')),
+      h('div', { class: 'awl-rise' }, h('strong', {}, 'Not kept'), h('p', { class: 'muted' }, 'Pages you open in incognito tabs stay out of history, the Downloads list and the site icons, and these tabs are not reopened next time.')),
+      h('div', { class: 'awl-rise', style: { '--awl-delay': '60ms' } }, h('strong', {}, 'Still shared'), h('p', { class: 'muted' }, 'Sign-ins and site data are shared with your normal tabs. Files you save and bookmarks you add are kept.')),
       h('div', { class: 'awl-rise', style: { '--awl-delay': '120ms' } }, h('strong', {}, 'Not hidden'), h('p', { class: 'muted' }, 'The proxy server can still see where your traffic goes, and your network can see that you use this site.')))
     : null;
   mount(root, hero, form, conn, note, grid, staffCard.el,
@@ -191,7 +191,7 @@ function downloadsPage() {
     const items = downloads.all();
     mount(
       root,
-      pageShell('Downloads', 'Files downloaded through the proxy in this browser. Your browser saves the files itself; this list is only a log.',
+      pageShell('Downloads', 'Files downloaded through the proxy in this browser. Your browser saves the files itself; this list is only a log. Files from incognito tabs, Tor and I2P are not listed.',
         h('div', { class: 'row pb-toolbar-row', style: { justifyContent: 'flex-end' } }, h('button', { class: 'btn btn-danger', type: 'button', disabled: !items.length, onclick: () => { downloads.clear(); toast('Downloads list cleared', { type: 'ok' }); } }, icon('trash'), 'Clear list')),
         items.length
           ? h('div', { class: 'pb-list' }, items.map((d) =>

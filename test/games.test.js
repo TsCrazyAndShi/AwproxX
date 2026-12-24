@@ -39,6 +39,8 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     const web = await page.evaluate(async () => (await import('/js/games/catalog.js')).catalog.games.filter((g) => g.web).length);
     assert.ok(web >= 250, `${web} web games`);
     assert.equal(await page.evaluate(() => document.querySelectorAll('.grid-cards .gcard').length), 60, 'shown 60 at a time');
+    const plain = await page.evaluate(() => [...document.querySelectorAll('button')].filter((b) => getComputedStyle(b).borderTopStyle === 'outset').map((b) => b.outerHTML.slice(0, 80)));
+    assert.deepEqual(plain, [], 'no button keeps the browser\'s own grey look (the account button did)');
     const body = await text(page);
     assert.match(body, /now\.gg/);
     assert.doesNotMatch(body, /GeForce|Steam|Downloadable|Mature/i);
@@ -189,6 +191,13 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     assert.match(await text(page, '.gs-pill'), /Did not load/);
     assert.match(await text(page, '.gs-veil'), /Try again/);
     assert.match(await text(page, '.gs-hint'), /Play in browser/);
+    // A link there that wants a tab of its own gets one, through the engine as well.
+    assert.match(await page.evaluate(async () => {
+      let opened = ''; window.open = (url) => { opened = url; };
+      document.querySelector('.gs-frame').contentWindow.__awx.tell({ awx: 'open', url: 'https://now.gg/about' });
+      await new Promise((r) => { setTimeout(r, 200); });
+      return opened;
+    }), /\/ax\/~[\w-]+\/about$/);
     // Fullscreen: the screen itself goes fullscreen (or fills the window where the browser has no fullscreen).
     await page.click('.gs-actions [aria-label="Fullscreen"]');
     await page.waitForFunction(() => document.querySelector('.gs').classList.contains('gs-fs'));
@@ -199,7 +208,7 @@ test('games: now.gg games play on a screen through the proxy', { skip: chrome ? 
     // Back leaves the screen, stops the game and remembers it as recently played.
     await page.click('.gs-bar [aria-label="Back to games"]');
     await page.waitForFunction(() => !document.querySelector('.gs'));
-    assert.equal(await page.evaluate(() => document.querySelectorAll('iframe').length), 0, 'the game frame is gone');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.gs-frame').length), 0, 'the game frame is gone');
     assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('awx.cloud.recent')))[0].id, GAME_ID);
     await page.close();
   });

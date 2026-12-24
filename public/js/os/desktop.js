@@ -463,7 +463,7 @@ export class Desktop extends Emitter {
   bindShortcuts() {
     document.addEventListener('keydown', (e) => {
       this.resetIdle();
-      if (!this.root.isConnected) return;
+      if (!this.root.isConnected || document.querySelector('.lock')) return;
       if (e.altKey && e.code === 'Space') { e.preventDefault(); this.toggleLauncher(); return; }
       if (e.key === 'Escape' && this.launcherOpen && !e.defaultPrevented) { this.closeLauncher(); return; }
       if (!e.altKey) return;

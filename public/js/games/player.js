@@ -3,7 +3,6 @@
  * actually playing inside the page, never before. */
 import { h, mount } from '../core/dom.js';
 import { icon } from '../core/icons.js';
-import { panicKeyHandler } from '../core/panic.js';
 import { runtime, FRAME_ALLOW, FRAME_SANDBOX } from '../proxy/runtime.js';
 import { profiles } from '../proxy/profiles.js';
 import { gameArt } from './art.js';
@@ -23,16 +22,6 @@ async function connect() {
   if (!(live && runtime.profile?.id === profile.id)) await runtime.start({ profile });
 }
 
-/** Finds a playing <video> in the proxied page or the frames inside it (they are same-origin through the proxy). */
-function streaming(doc, depth = 0) {
-  if (!doc || depth > 2) return false;
-  try {
-    for (const v of doc.querySelectorAll('video')) if (v.videoWidth > 0 && !v.paused && v.readyState >= 2) return true;
-    for (const f of doc.querySelectorAll('iframe')) { let d = null; try { d = f.contentDocument; } catch { /* another origin */ } if (streaming(d, depth + 1)) return true; }
-  } catch { /* page navigating */ }
-  return false;
-}
-
 // Only the game: now.gg's page around it (header, ads, other games) is hidden and the game's section fills the screen.
 // Only while the game or its Play button is on the page, so a changed now.gg page shows whole, never blank. Dialogs
 // (sign-in, consent) stay. The game is an Android stream's video, or a web (HTML5) game's frame.
@@ -43,16 +32,6 @@ const GAME_ONLY = `${PLAYING}, ${PLAYING} body { overflow: hidden !important; ba
 ${PLAYING} body * { visibility: hidden !important; }
 ${PLAYING} ${GAME}, ${PLAYING} ${GAME} *, ${PLAYING} [role=dialog], ${PLAYING} [role=dialog] *, ${PLAYING} dialog, ${PLAYING} dialog * { visibility: visible !important; }
 ${PLAYING} ${GAME} { position: fixed !important; inset: 0 !important; z-index: 2147483646 !important; width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; margin: 0 !important; background: #000 !important; }`;
-
-/** Adds the game-only style to the proxied page (a constructed sheet: the page's own rules cannot block it). */
-function gameOnly(doc) {
-  const win = doc?.defaultView;
-  if (!win || win.__awxGameOnly) return;
-  const sheet = new win.CSSStyleSheet();
-  sheet.replaceSync(GAME_ONLY);
-  doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
-  win.__awxGameOnly = true;
-}
 
 export class GameScreen {
   /** @param {{game: object, onClose: () => void}} o */
@@ -129,60 +108,36 @@ export class GameScreen {
     this.showVeil(`Starting ${this.game.name}`, 'Loading now.gg...');
     this.destroyFrame();
     this.iframe = h('iframe', { class: 'gs-frame', title: this.game.name, allow: FRAME_ALLOW, sandbox: FRAME_SANDBOX, referrerpolicy: 'no-referrer', allowfullscreen: true });
-    this.iframe.addEventListener('load', () => this.onLoad());
     this.frameHost.replaceChildren(this.iframe);
     this.frame = runtime.createFrame(this.iframe);
+    this.frame.css('game', GAME_ONLY);
+    this.frame.on('page', (page) => this.onPage(page));
+    this.frame.on('open', (url) => window.open(this.frame.address(url), '_blank', 'noopener'));
     this.frame.go(this.game.url);
     this.state = 'loading';
-    this.ticks = 0;
-    clearInterval(this.watch);
-    this.watch = setInterval(() => this.check(), 250);
   }
 
-  /** The game page is usable: called as soon as its document is parsed (ad-heavy pages fire `load` much later), or on `load`. */
-  onLoad() {
+  /** What the page in the frame says about itself. It can be used as soon as it is parsed: ad-heavy pages finish loading much later. */
+  onPage(page) {
     if (this.state === 'error' || this.state === 'idle') return;
-    let href = '';
-    try { href = this.iframe?.contentWindow?.location.href || ''; } catch { href = 'cross-origin'; }
-    if (!href || href === 'about:blank') return; // the empty frame before the game page starts
-    const problem = this.loadProblem();
+    const problem = page.ready !== 'loading' && this.problem(page);
     if (problem) { this.fail(problem.title, problem.detail, 'Did not load'); return; }
-    this.veil.hidden = true;
-    if (this.state === 'loading') this.loadedMs = Math.round(performance.now() - this.t0);
-    this.state = 'ready';
-    this.setPill('ok', this.loadedMs ? `Page loaded in ${(this.loadedMs / 1000).toFixed(1)} s` : 'Page loaded');
-    try {
-      const doc = this.frame?.document();
-      doc?.addEventListener('keydown', panicKeyHandler, true); // proxied pages do not run our scripts
-      gameOnly(doc);
-    } catch { /* error page from another origin */ }
-    this.iframe?.focus();
+    if (this.state === 'loading') {
+      if (page.ready === 'loading' || !page.filled) return;
+      this.veil.hidden = true;
+      this.state = 'ready';
+      this.setPill('ok', `Page loaded in ${((performance.now() - this.t0) / 1000).toFixed(1)} s`);
+      this.iframe?.focus();
+    }
+    if (page.playing && this.state !== 'streaming') { this.state = 'streaming'; this.setPill('ok live', 'Streaming'); }
+    else if (!page.playing && this.state === 'streaming') { this.state = 'ready'; this.setPill('ok', 'Page loaded'); }
   }
 
-  /** The page in the frame is an error rather than now.gg: the proxy's own error text, or an HTTP error from now.gg. */
-  loadProblem() {
-    let status = 0;
-    let text = '';
-    let own = false;
-    try { status = this.iframe.contentWindow.performance.getEntriesByType('navigation')[0]?.responseStatus || 0; } catch { /* not readable */ }
-    try { const doc = this.frame?.document(); text = (doc?.body?.innerText || '').trim(); own = doc?.title === 'AWprox'; } catch { /* not readable */ }
-    // The engine's own error pages are titled "AWprox" (server/awx-engine.js fail()).
-    if (status >= 400 && own) return { title: 'now.gg could not be reached through the proxy', detail: `The proxy server could not open now.gg. ${text.slice(0, 140)}` };
+  /** The page is an error rather than now.gg: the engine's own error page, or an HTTP error from now.gg. */
+  problem({ error, status }) {
+    if (error) return { title: 'now.gg could not be reached through the proxy', detail: `The proxy server could not open now.gg. ${error.slice(0, 140)}` };
     if (status >= 400) return { title: `now.gg answered with an error (HTTP ${status})`, detail: 'now.gg may be busy or refusing this connection. Try again in a moment, or open the game on now.gg directly.' };
     return null;
-  }
-
-  check() {
-    if (document.hidden || !this.frame) return;
-    const doc = this.frame.document();
-    if (this.state === 'loading') {
-      if (doc && doc.readyState !== 'loading' && doc.body?.childElementCount) this.onLoad();
-      return;
-    }
-    if (++this.ticks % 4) return; // after loading, once a second is enough to notice the stream
-    const live = streaming(doc);
-    if (live && this.state !== 'streaming') { this.state = 'streaming'; this.setPill('ok live', 'Streaming'); }
-    else if (!live && this.state === 'streaming') { this.state = 'ready'; this.setPill('ok', 'Page loaded'); }
   }
 
   onRuntime(status, err) {
@@ -194,7 +149,6 @@ export class GameScreen {
 
   fail(title, detail, pill = 'Not connected') {
     this.state = 'error';
-    clearInterval(this.watch);
     this.setPill('err', pill);
     this.showVeil(title, detail || '', { error: true });
   }
@@ -202,6 +156,7 @@ export class GameScreen {
   reload() {
     if (!this.frame || this.state === 'error') { this.start(); return; }
     this.state = 'loading';
+    this.t0 = performance.now();
     this.setPill('busy', 'Loading');
     this.frame.reload();
   }
@@ -254,7 +209,6 @@ export class GameScreen {
 
   destroy() {
     this.state = 'idle';
-    clearInterval(this.watch);
     clearInterval(this.adsTimer);
     if (this.adsTimer) runtime.resumeBlocking();
     clearTimeout(this.sleepTimer);

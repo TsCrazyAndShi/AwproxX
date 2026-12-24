@@ -23,7 +23,7 @@
 .term-out { white-space: pre-wrap; overflow-wrap: anywhere; }
 .term-row.cmd { color: #fff; } .term-row.err { color: var(--err); } .term-row.dim { color: var(--text-3); }
 .term-line { display: flex; gap: 0.5rem; align-items: center; }
-.term-prompt { color: var(--accent); white-space: nowrap; }
+.term-prompt { color: var(--accent-text); white-space: nowrap; }
 .term-input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
 
 .tm { height: 100%; padding: 1rem; overflow: auto; }

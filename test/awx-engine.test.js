@@ -66,10 +66,10 @@ test('awprox engine on the server', { timeout: 60000 }, async (t) => {
   await t.test('a page gets the engine script and loses the headers that would stop it', async () => {
     const r = await fetch(srv.base + ax(`${a.origin}/page`));
     assert.equal(r.status, 200);
-    assert.match(await r.text(), /^<!doctype html><html><head><script src="\/ax\/cookies\.js"><\/script><script src="\/ax\/rt\.js"><\/script><title>t<\/title>/);
-    assert.equal(r.headers.get('content-security-policy'), null);
+    assert.match(await r.text(), /^<!doctype html><html><head><script src="\/ax\/rt\.js\?\w+" data-awx="full"><\/script><title>t<\/title>/);
+    assert.doesNotMatch(r.headers.get('content-security-policy'), /script-src/, "the engine's own rule, not the site's");
     assert.equal(r.headers.get('x-frame-options'), null);
-    assert.deepEqual(r.headers.getSetCookie(), [`axc_sid=abc; Path=/ax/${o}/; HttpOnly; SameSite=Lax`, `axc_theme=dark; Path=/ax/${o}/; Max-Age=60; SameSite=Lax`]);
+    assert.deepEqual(r.headers.getSetCookie(), [`axc_sid=abc; Path=/ax/${o}/; HttpOnly; SameSite=Lax; Priority=High`, `axc_theme=dark; Path=/ax/${o}/; Max-Age=60; SameSite=Lax`]);
   });
 
   await t.test("only the site's own cookies reach it, never AWprox's, and never the visitor's address", async () => {
@@ -113,7 +113,7 @@ test('awprox cookies: one site, a domain with its subdomains, and Clear proxy da
   const base = '/ax/AAA/';
   const d = Buffer.from('example.com').toString('base64url');
   // A sign-in kept for the whole domain reaches its sibling subdomain, and no other site.
-  assert.equal(keep('sid=1; Domain=.example.com; Path=/; HttpOnly; Secure', { base, hostname: 'accounts.example.com', all: '' }), `axd.${d}.sid=1; Path=/ax/; HttpOnly; SameSite=Lax`);
+  assert.equal(keep('sid=1; Domain=.example.com; Path=/; HttpOnly; Secure', { base, hostname: 'accounts.example.com', all: '' }), `axd.${d}.sid=1; Path=/ax/; HttpOnly; SameSite=Lax; Priority=High`);
   assert.equal(visible(`axd.${d}.sid=1; axc_local=2; awx_sid=secret`, 'www.example.com'), 'sid=1; local=2');
   assert.equal(visible(`axd.${d}.sid=1`, 'example.org'), '');
   assert.equal(visible(`axd.${d}.sid=1`, 'badexample.com'), '');
@@ -122,7 +122,7 @@ test('awprox cookies: one site, a domain with its subdomains, and Clear proxy da
     assert.equal(keep(line, { base, hostname, all: '' }), 'axc_a=1; Path=/ax/AAA/; SameSite=Lax', line);
   }
   // From a page script (document.cookie): never HttpOnly.
-  assert.equal(keep('t=1; domain=example.com; max-age=60; httponly', { base, hostname: 'www.example.com', all: '', script: true }), `axd.${d}.t=1; Path=/ax/; max-age=60; SameSite=Lax`);
+  assert.equal(keep('t=1; domain=example.com; max-age=60; httponly', { base, hostname: 'www.example.com', all: '', script: true }), `axd.${d}.t=1; Path=/ax/; max-age=60; SameSite=Lax; Priority=Low`);
   // Domain cookies share a size budget: past it a new one stays with its site, but one already kept is still updated.
   const full = `axd.${d}.big=${'x'.repeat(6200)}`;
   assert.match(keep('n=1; Domain=example.com', { base, hostname: 'www.example.com', all: full }), /^axc_n=1;/);
@@ -133,7 +133,7 @@ test('awprox cookies: one site, a domain with its subdomains, and Clear proxy da
   assert.match(keep('z=1', { base, hostname: 'www.example.com', all: after }), /^axck2_z=1;/);
   assert.deepEqual(stale(after, base), ['axc_old=; Path=/ax/AAA/; Max-Age=0', `axd.${d}.sid=; Path=/ax/; Max-Age=0`]);
   // Through Tor (/axt/): domain cookies stay under /axt/, apart from the direct pages' cookies.
-  assert.equal(keep('sid=1; Domain=.example.com; Path=/; HttpOnly', { base: '/axt/AAA/', hostname: 'accounts.example.com', all: '' }), `axd.${d}.sid=1; Path=/axt/; HttpOnly; SameSite=Lax`);
+  assert.equal(keep('sid=1; Domain=.example.com; Path=/; HttpOnly', { base: '/axt/AAA/', hostname: 'accounts.example.com', all: '' }), `axd.${d}.sid=1; Path=/axt/; HttpOnly; SameSite=Lax; Priority=High`);
   assert.deepEqual(stale(after, '/axt/AAA/'), ['axc_old=; Path=/axt/AAA/; Max-Age=0', `axd.${d}.sid=; Path=/axt/; Max-Age=0`]);
 });
 
@@ -156,6 +156,7 @@ test('awprox engine in Chrome', { skip: chrome ? false : 'no Chrome found', time
       res.end(`document.cookie = 'js=1; path=/';
         fetch('/api/data').then((r) => r.json()).then((d) => { document.body.dataset.api = d.ok; });
         history.pushState({}, '', '/spa/route');
+        document.body.dataset.path = location.pathname;
         const ws = new WebSocket('${a.origin.replace('http', 'ws')}/ws');
         ws.onopen = () => ws.send('ping');
         ws.onmessage = (e) => { document.body.dataset.ws = e.data; };`);
@@ -194,8 +195,8 @@ test('awprox engine in Chrome', { skip: chrome ? false : 'no Chrome found', time
       const d = document.querySelector('iframe.pb-frame:not([hidden])')?.contentDocument;
       return d?.body?.dataset.api === 'yes' && d.body.dataset.ws === 'ping' && d.getElementById('pic')?.naturalWidth === 8;
     }), 'page, API call, WebSocket and image');
-    const state = await tab.evaluate(() => { const w = document.querySelector('iframe.pb-frame:not([hidden])').contentWindow; return { path: w.location.pathname, cookie: w.document.cookie }; });
-    assert.equal(state.path, '/spa/route', 'inside a frame the page sees its own path');
+    const state = await tab.evaluate(() => { const w = document.querySelector('iframe.pb-frame:not([hidden])').contentWindow; return { path: w.document.body.dataset.path, cookie: w.document.cookie }; });
+    assert.equal(state.path, '/spa/route', 'the page sees its own path');
     assert.equal(state.cookie, 'js=1');
     assert.ok(cdn.seen.some((s) => s.path === '/pic.svg' && s.headers.referer === `${a.origin}/`), 'the image came through the engine, not straight from the browser');
     assert.ok(a.seen.some((s) => s.upgrade && s.headers.origin === a.origin), 'the WebSocket went through the engine with the page origin');
@@ -215,7 +216,7 @@ test('awprox engine in Chrome', { skip: chrome ? false : 'no Chrome found', time
     await gotoApp(tab, srv.base, `/awprox?url=${encodeURIComponent(`${a.origin}/yt`)}`, { waitUntil: 'domcontentloaded' });
     await until(async () => Boolean(await shown('#loads')), 'page ran');
     await sleep(1500);
-    const got = await tab.evaluate(() => { const w = document.querySelector('iframe.pb-frame:not([hidden])').contentWindow; return { loads: w.document.getElementById('loads').textContent, path: w.location.pathname + w.location.search, state: w.history.state }; });
+    const got = await tab.evaluate(() => { const w = document.querySelector('iframe.pb-frame:not([hidden])').contentWindow; return { loads: w.document.getElementById('loads').textContent, path: w.__awx.location.pathname + w.__awx.location.search, state: w.history.state }; });
     assert.deepEqual(got, { loads: '1', path: '/yt?canonical=1', state: { app: 1 } });
   });
 
@@ -227,11 +228,11 @@ test('awprox engine in Chrome', { skip: chrome ? false : 'no Chrome found', time
     await until(async () => (await route()) === '/explore', 'the page sees /explore');
     await until(async () => (await tab.$eval('.pb-omni-input', (e) => e.value)) === `${a.origin}/explore`, 'real address in the address bar');
     await tab.evaluate(`${frame}.contentDocument.body.dataset.old = '1'`);
-    await tab.evaluate(`${frame}.contentWindow.location.reload()`); // what the Reload button does
+    await tab.click('[aria-label="Reload"]');
     await until(async () => (await route()) === '/explore', 'reloaded');
     await tab.evaluate(`${frame}.contentDocument.getElementById('away').click()`);
     await until(async () => (await shown('#cookie')) !== null, 'another page');
-    await tab.evaluate(`${frame}.contentWindow.history.back()`);
+    await tab.click('[aria-label="Back"]');
     await until(async () => (await route()) === '/explore', 'Back loads the page again');
     assert.ok(!a.seen.some((s) => s.path.startsWith('/404')), 'never sent to its 404 page');
   });

@@ -57,7 +57,8 @@ test('messenger UI: two users chat and call', { skip: chrome ? false : 'no Chrom
   const tags = (u, sel) => u.page.$$eval(`${sel} .utag`, (els) => els.map((e) => e.textContent));
 
   await t.test('alice starts a chat with bob and messages arrive live', async () => {
-    await click(alice.page, '.msgr-head .btn-primary');
+    // On a busy computer the window may still move under the first click.
+    for (let i = 0; i < 40 && !(await alice.page.$('.modal .input[type=search]')); i++) { if (i % 20 === 0) await click(alice.page, '.msgr-head .btn-primary'); await sleep(100); }
     await alice.page.waitForSelector('.modal .input[type=search]');
     await alice.page.type('.modal .input[type=search]', 'bob_ui');
     await alice.page.waitForSelector('.modal .person.pick');

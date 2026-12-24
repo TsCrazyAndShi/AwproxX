@@ -95,4 +95,21 @@ async function gotoApp(page, base, path, options = { waitUntil: 'networkidle2' }
 // What a browser sends when an AWprox OS window (a frame on this site) loads an app address: the only direct way in.
 const FRAMED = { 'sec-fetch-dest': 'iframe', 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'navigate' };
 
-module.exports = { startTestServer, client, gotoApp, FRAMED };
+/**
+ * How clearly an element's text stands out (WCAG contrast; 4.5 reads well) from its own background over `grounds`, the lowest color
+ * first. It runs in the page: `await page.evaluate(\`window.contrastOf = ${contrastOf}\`)`.
+ */
+function contrastOf(el, ...grounds) {
+  const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const light = (...colors) => {
+    for (const c of colors) { pen.fillStyle = c; pen.fillRect(0, 0, 1, 1); }
+    const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map((v) => (v <= 10 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+  };
+  el.style.transition = 'none';
+  const under = [...grounds, getComputedStyle(el).backgroundColor];
+  const [a, b] = [light(...under), light(...under, getComputedStyle(el).color)];
+  return Math.max(a, b) / Math.min(a, b);
+}
+
+module.exports = { startTestServer, client, gotoApp, FRAMED, contrastOf };

@@ -39,6 +39,9 @@
     if (pair.indexOf('=') < 1) return null;
     const n = names(all);
     const kept = attrs.filter((x) => (script ? /^(expires|max-age)=/i : /^(expires|max-age)=|^httponly$/i).test(x));
+    // A browser keeps 180 cookies for all of AWprox's addresses together and drops the least important, longest unused first:
+    // sign-ins (sites keep those out of scripts' reach) stay longest, what scripts write (mostly statistics) goes first.
+    const priority = script ? ['Priority=Low'] : kept.some((x) => /^httponly$/i.test(x)) ? ['Priority=High'] : [];
     const domain = attrs.find((x) => /^domain=/i.test(x))?.slice(7).replace(/^\./, '').toLowerCase();
     // As in browsers: only on a host name (not an IP address), for that host or a parent of it, never a bare top-level name.
     if (domain && domain.includes('.') && !IP.test(hostname) && within(hostname, domain)) {
@@ -46,11 +49,11 @@
       const key = name.slice(0, name.indexOf('=') + 1);
       const held = list(all).filter((c) => c.startsWith(n.domain));
       if (held.some((c) => c.startsWith(key)) || held.reduce((size, c) => size + c.length + 2, name.length) <= BUDGET) {
-        return [name, `Path=${rootOf(base)}`, ...kept, 'SameSite=Lax'].join('; ');
+        return [name, `Path=${rootOf(base)}`, ...kept, 'SameSite=Lax', ...priority].join('; ');
       }
     }
     const path = attrs.find((x) => /^path=\//i.test(x))?.slice(6) || '';
-    return [`${n.host}${pair}`, `Path=${base}${path}`, ...kept, 'SameSite=Lax'].join('; ');
+    return [`${n.host}${pair}`, `Path=${base}${path}`, ...kept, 'SameSite=Lax', ...priority].join('; ');
   }
 
   /**
@@ -63,5 +66,11 @@
       .map((c) => `${c.slice(0, c.indexOf('='))}=; Path=${c[2] === 'd' ? rootOf(base) : base}; Max-Age=0`);
   }
 
-  out.AwxCookies = { visible, keep, stale };
+  // The page in an AWprox tab is a page of its own to its site, not a frame. The page being left says where the tab goes next in
+  // this cookie, so the server can tell that page load from one of a frame inside the page (server/awx-engine.js).
+  const short = (address) => { let h = 5381; for (const c of address.replace(/#.*$/, '')) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h.toString(36); };
+  const open = (address, root) => `awx_open=${short(address)}; Path=${root}; Max-Age=20; SameSite=Lax`;
+  const opening = (all, address) => new RegExp(`(?:^|;\\s*)awx_open=${short(address)}(?:;|$)`).test(all || '');
+
+  out.AwxCookies = { visible, keep, stale, open, opening };
 })(typeof module === 'object' && module.exports ? module.exports : self);

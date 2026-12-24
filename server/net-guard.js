@@ -10,6 +10,13 @@ const net = require('node:net');
 const v4 = (ip) => ip.split('.').reduce((n, p) => n * 256 + Number(p), 0);
 const inV4 = (ip, base, bits) => Math.floor(v4(ip) / 2 ** (32 - bits)) === Math.floor(v4(base) / 2 ** (32 - bits));
 
+/** The eight numbers of an IPv6 address, however it is written. */
+function groups(ip) {
+  const [text] = ip.replace(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/, (_all, a, b, c, d) => `${(a * 256 + Number(b)).toString(16)}:${(c * 256 + Number(d)).toString(16)}`).split('%');
+  const [start, end] = text.split('::').map((s) => (s ? s.split(':') : []));
+  return (end ? [...start, ...Array(8 - start.length - end.length).fill('0'), ...end] : start).map((g) => Number.parseInt(g, 16));
+}
+
 /** 'public' | 'private' | 'loopback' | 'reserved' for an IP address. */
 function classify(ip) {
   const a = String(ip).toLowerCase().replace(/^\[|\]$/g, '');
@@ -20,11 +27,16 @@ function classify(ip) {
     return 'public';
   }
   if (!net.isIPv6(a)) return 'reserved';
-  const embedded = a.match(/^(?:0{0,4}:){0,5}:?ffff:(\d+\.\d+\.\d+\.\d+)$/) || a.match(/^64:ff9b::(\d+\.\d+\.\d+\.\d+)$/);
-  if (embedded) return classify(embedded[1]);
-  if (a === '::1' || a === '::') return 'loopback';
-  if (/^f[cd]/.test(a) || /^fe[89ab]/.test(a)) return 'private';
-  if (/^ff/.test(a) || /^2001:0?db8:/.test(a)) return 'reserved';
+  const g = groups(a);
+  const v4At = (i) => classify([g[i] >> 8, g[i] & 255, g[i + 1] >> 8, g[i + 1] & 255].join('.'));
+  const zero = (from, to) => g.slice(from, to).every((n) => n === 0);
+  // An IPv4 address inside: as ::1.2.3.4, ::ffff:1.2.3.4 and ::ffff:0:1.2.3.4, through NAT64 or 6to4.
+  if (zero(0, 5) && zero(6, 7) && g[5] === 0 && g[7] <= 1) return 'loopback'; // :: and ::1
+  if ((zero(0, 5) && (g[5] === 0 || g[5] === 0xffff)) || (zero(0, 4) && g[4] === 0xffff && g[5] === 0) || (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6))) return v4At(6);
+  if (g[0] === 0x2002) return v4At(1);
+  if (g[0] >= 0xfc00 && g[0] < 0xff00) return 'private'; // unique local, link local, site local
+  if (g[0] === 0x64 && g[1] === 0xff9b) return 'private'; // a network's own NAT64
+  if (g[0] >= 0xff00 || (g[0] === 0x2001 && (g[1] === 0 || g[1] === 0xdb8)) || (g[0] === 0x100 && zero(1, 4))) return 'reserved'; // multicast, Teredo, documentation, discard
   return 'public';
 }
 

@@ -55,6 +55,8 @@ async function createAuth(ctx) {
   await fsp.mkdir(avatarDir, { recursive: true });
 
   const secureNames = ['__Host-awx_sid', 'awx_sid'];
+  // On https only the first counts: a page on a neighbouring address (websites open on one, PROXY_SUBDOMAIN) could plant the other.
+  const goodNames = config.tls || config.isProd ? secureNames.slice(0, 1) : secureNames;
   const isSecure = (req) => Boolean(req.secure || config.tls || config.isProd);
   const cookieNameFor = (req) => (isSecure(req) ? '__Host-awx_sid' : 'awx_sid');
 
@@ -84,7 +86,7 @@ async function createAuth(ctx) {
   // ---------------------------------------------------------------- resolution
   async function fromCookieHeader(header) {
     const cookies = parseCookies(header);
-    for (const name of secureNames) {
+    for (const name of goodNames) {
       if (cookies[name]) {
         const hit = await sessions.resolve(cookies[name]);
         if (hit) return { ...hit, cookieName: name };

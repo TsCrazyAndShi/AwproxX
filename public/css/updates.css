@@ -3,7 +3,7 @@
 .up-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 0.8rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--bg-1); position: sticky; top: 0; z-index: 2; }
 .up-nav { display: flex; gap: 1rem; flex-wrap: wrap; }
 .up-nav a { color: var(--text-2); text-decoration: none; }
-.up-nav a:hover { color: var(--accent); }
+.up-nav a:hover { color: var(--accent-text); }
 .up-main { max-width: 46rem; margin: 0 auto; padding: 1.6rem 1.2rem 4rem; }
 .up-main h1 { margin: 0 0 0.2rem; }
 .up-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 1rem 0 1.2rem; }
@@ -17,11 +17,11 @@
 .up-item.kind-notice { border-left-color: var(--info); }
 .up-item h2 { margin: 0.35rem 0 0.4rem; font-size: 1.15rem; }
 .up-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; font-size: 0.8rem; color: var(--text-3); }
-.up-kind { padding: 0.05rem 0.55rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.up-kind { padding: 0.05rem 0.55rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 .up-kind.fix { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
 .up-kind.security { background: color-mix(in srgb, var(--err) 18%, transparent); color: var(--err); }
 .up-kind.notice { background: color-mix(in srgb, var(--info) 18%, transparent); color: var(--info); }
-.up-pin { color: var(--accent); }
+.up-pin { color: var(--accent-text); }
 .up-body { margin-top: 0.2rem; }
 .up-by { font-size: 0.78rem; margin-top: 0.4rem; }
 html.embed .up-head { display: none; }

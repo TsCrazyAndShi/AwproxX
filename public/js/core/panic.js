@@ -5,6 +5,7 @@ import { prefs } from './prefs.js';
 import { cloakConfig, setCloakOverride } from './cloak.js';
 import { forgetView, isTop } from './views.js';
 import { crosDesktop } from './cros-screen.js';
+import { windowsIn } from './dom.js';
 
 export const PANIC_ACTIONS = [
   { id: 'hide', label: 'Hide the screen', desc: 'Covers the page with a blank screen, silences media and swaps the tab title and icon. Press the key again to come back.' },
@@ -54,18 +55,12 @@ export function normalizePanic(raw) {
   };
 }
 export const panicConfig = () => normalizePanic(prefs.get('panic.config'));
+/** The keys in use: a website's page passes these on instead of keeping them (proxy/runtime.js). */
+export const panicKeys = () => { const c = panicConfig(); return [c.on && c.combo, c.backup && c.backupCombo].filter(Boolean); };
 
 // ------------------------------------------------------------------ hiding the screen
 let cover = null;
 let paused = [];
-
-function mediaIn(win, out, depth = 0) {
-  try {
-    out.push(...win.document.querySelectorAll('video, audio'));
-    if (depth < 4) for (const f of win.document.querySelectorAll('iframe')) if (f.contentWindow) mediaIn(f.contentWindow, out, depth + 1);
-  } catch { /* cross-origin frames cannot be reached */ }
-  return out;
-}
 
 export const isHidden = () => Boolean(cover);
 
@@ -79,7 +74,12 @@ export function hideScreen({ silence = true, look = 'blank' } = {}) {
   setLook(look);
   if (document.body) document.body.inert = true;
   window.dispatchEvent(new CustomEvent('awx:panic', { detail: { hidden: true } })); // live events stop at once
-  if (silence) { paused = mediaIn(window, []).filter((m) => !m.paused); for (const m of paused) { try { m.pause(); } catch { /* ignore */ } } }
+  if (silence) {
+    for (const w of windowsIn(window)) {
+      for (const m of w.document.querySelectorAll('video, audio')) if (!m.paused) { paused.push(m); m.pause(); }
+      w.__awxPages?.pause(); // websites (proxy/runtime.js)
+    }
+  }
   const c = cloakConfig();
   setCloakOverride({ title: (c.on && c.title) || 'New Tab', href: (c.on && c.href) || BLANK_ICON });
 }
@@ -105,6 +105,7 @@ export function showScreen() {
   window.dispatchEvent(new CustomEvent('awx:panic', { detail: { hidden: false } }));
   for (const m of paused) { try { m.play()?.catch(() => {}); } catch { /* ignore */ } }
   paused = [];
+  for (const w of windowsIn(window)) w.__awxPages?.play();
   setCloakOverride(null);
 }
 
@@ -135,7 +136,7 @@ export function triggerPanic(key) {
   runPanic(key);
 }
 
-/** Keydown handler. Also attached to proxied page documents, which do not run our scripts. */
+/** Keydown handler. A website's page passes its keys on to it (proxy/runtime.js). */
 export function panicKeyHandler(e) {
   if (panicRecording.on || e.repeat) return;
   const cfg = panicConfig();

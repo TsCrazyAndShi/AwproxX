@@ -51,6 +51,13 @@ function hostPort(name, value, form) {
   return { host: m[1], port: Number(m[2]) };
 }
 
+/** PROXY_SUBDOMAIN: one plain name, or empty. Anything else stops the server with a clear message. */
+function subdomain(value) {
+  const name = value.toLowerCase();
+  if (name && !/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(name)) throw new Error(`PROXY_SUBDOMAIN must be one name such as web (it is "${value}")`);
+  return name;
+}
+
 function loadConfig(env = process.env) {
   const r = readers(env);
   const nodeEnv = r.str('NODE_ENV', 'development');
@@ -101,6 +108,7 @@ function loadConfig(env = process.env) {
 
     proxy: {
       enabled: r.bool('PROXY_ENABLED', true),
+      subdomain: subdomain(r.str('PROXY_SUBDOMAIN')), // websites' own address: web -> web.example.com for AWprox at example.com
       allowPrivate: r.bool('PROXY_ALLOW_PRIVATE', false),
       allowLoopback: r.bool('PROXY_ALLOW_LOOPBACK', false),
       allowDirectIp: r.bool('PROXY_ALLOW_DIRECT_IP', true),

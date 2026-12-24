@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { setup, chrome, sleep } = require('./staff-ui-helpers');
+const { contrastOf } = require('./helpers');
 
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const menu = (f) => f.evaluate(() => [...document.querySelectorAll('.adm-nav span')].map((e) => e.textContent));
@@ -49,6 +50,8 @@ test('staff console', { skip: chrome ? false : 'no Chrome found', timeout: 22000
     assert.match(await page.$eval('.adm-viewas', (e) => e.textContent), /Owner permissions/);
     await page.evaluate(() => document.querySelector('.adm-viewas .btn').click());
     await page.waitForFunction(() => document.querySelector('.adm-panel strong')?.textContent === 'Owner Panel', { timeout: 5000 });
+    await page.evaluate(`window.contrastOf = ${contrastOf}; document.documentElement.dataset.theme = 'light';`);
+    assert.ok(await page.$eval('.adm-title .chip', (e) => window.contrastOf(e, '#fff')) >= 4.5, 'the gold of the Owner Panel is readable on white');
     await page.close();
     const co = await open('adam', '/admin?as=coowner');
     await co.waitForSelector('.adm-nav');

@@ -133,7 +133,9 @@ export function promptDialog({ title = 'Enter a value', label = '', value = '', 
     ],
   });
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') m.el.querySelector('.btn-primary').click();
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault(); // else the same key press clicks the button that has the focus once this is closed
+    m.el.querySelector('.btn-primary').click();
   });
   return m.closed.then((v) => (v === undefined ? null : v));
 }

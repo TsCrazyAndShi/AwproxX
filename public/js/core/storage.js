@@ -156,7 +156,12 @@ export function createIdbStore(name) {
       return tx('readonly', (s) => (s ? reqToPromise(s.get(key)) : fallback.get(key)));
     },
     async set(key, value) {
-      await tx('readwrite', (s) => (s ? reqToPromise(s.put(value, key)) : void fallback.set(key, value)));
+      await tx('readwrite', (s) => {
+        if (!s) { fallback.set(key, value); return undefined; }
+        const done = reqToPromise(s.put(value, key));
+        s.transaction.commit?.(); // now: a browser drops what is still open when its page goes away
+        return done;
+      });
       events.emit('change', { key, type: 'set' });
     },
     async delete(key) {

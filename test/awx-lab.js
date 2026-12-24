@@ -88,9 +88,13 @@ async function openLab(t, { own = false, tor = false, pages, args = [] }) {
   const [A, B] = tor ? ['http://a.site.test', 'http://b.site.test'] : sites.map((s) => `http://127.0.0.1:${port(s)}`);
   /** The frame that shows `url` in the engine, once it has loaded and has its size. */
   const frameOf = (url) => until(async () => {
-    const u = new URL(url);
-    for (const f of tab.frames()) if (f.url().split('#')[0].endsWith(`/~${enc(u.origin)}${u.pathname}${u.search}`) && (await f.evaluate(() => document.readyState === 'complete' && Boolean(window.__awx) && !window.leaving && innerWidth > 0))) return f;
-    return null;
+    const u = new URL(url); const there = [];
+    for (const f of tab.frames()) {
+      const is = f.url().split('#')[0].endsWith(`/~${enc(u.origin)}${u.pathname}${u.search}`) ? await f.evaluate(() => [document.readyState, Boolean(window.__awx), !window.leaving, innerWidth > 0].join()) : '';
+      if (is === 'complete,true,true,true') return f;
+      there.push(`${f.url()} ${is}`);
+    }
+    throw new Error(there.join(' | ')); // what was there instead, told when the time is up
   }, `${url} is open`);
   /** Opens an address in the tab on screen and returns its frame. */
   const open = async (url) => {

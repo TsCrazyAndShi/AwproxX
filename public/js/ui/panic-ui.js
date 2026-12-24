@@ -64,7 +64,7 @@ export function panicPanel() {
     h('div', { class: 'row', style: { gap: '0.6rem' } }, silence, h('span', {}, 'Pause media when hiding')),
     tryBtn,
     h('div', { class: 'row', style: { gap: '0.6rem' } }, backup, h('strong', {}, 'Enable the backup key')),
-    h('div', { class: 'field' }, h('label', {}, 'Backup shortcut'), h('div', { class: 'row', style: { gap: '0.6rem' } }, backupCombo, h('span', { class: 'dim' }, 'Covers the screen with a Chromebook-style desktop in full screen. Press it again to come back.'))),
+    h('div', { class: 'field' }, h('label', {}, 'Backup shortcut'), h('div', { class: 'row', style: { gap: '0.6rem' } }, backupCombo, h('span', { class: 'dim' }, 'Covers the screen with a Chromebook-style desktop in full screen, with apps, windows and settings that work. Press it again to come back.'))),
     h('div', { class: 'notice' }, h('div', {}, 'The panic key only changes what is on your screen. It does not erase your history or hide your traffic from a school, workplace or network, and it cannot reach into pages from other sites that are not running through AWprox. Use Privacy settings to clear browsing data.')));
   paint();
   root._destroy = prefs.on('change:panic.config', paint);

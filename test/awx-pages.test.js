@@ -6,6 +6,7 @@ const http = require('node:http');
 const net = require('node:net');
 const zlib = require('node:zlib');
 const { startTestServer } = require('./helpers');
+const { AwxCookies } = require('../public/ax/cookies.js');
 
 const enc = (o) => Buffer.from(o).toString('base64url');
 /** A page's address in the engine ("~": its scripts read the site's own address). */
@@ -48,7 +49,11 @@ test('pages and scripts through the engine', { timeout: 60000 }, async (t) => {
       const h = {}; if (q.get('save')) h['content-disposition'] = 'attachment; filename="a.bin"'; if (q.get('type')) h['content-type'] = q.get('type'); if (q.get('coding')) h['content-encoding'] = q.get('coding');
       res.writeHead(Number(q.get('status')) || 200, h); if (q.get('slowly')) { for (const b of text) res.write(Buffer.from([b])); return res.end(); } return res.end(text);
     }
-    if (path === '/mine.js') { type('text/javascript', { etag: '"build-7"', ...(req.url.includes('how=vary') ? { vary: 'Cookie' } : req.url.includes('how=set') ? { 'set-cookie': 'a=b' } : { 'cache-control': 'private' }) }); return res.end(`var who = "${/who=(\w+)/.exec(req.headers.cookie)?.[1]}";${'function a(b){return b/2}\n'.repeat(12000)}location.host;`); }
+    if (path === '/mine.js') {
+      const body = `var who = "${/who=(\w+)/.exec(req.headers.cookie)?.[1]}";${'function a(b){return b/2}\n'.repeat(12000)}location.host;`;
+      type('text/javascript', { private: { etag: '"build-7"', 'cache-control': 'private' }, vary: { etag: '"build-7"', vary: 'Cookie' }, set: { etag: '"build-7"', 'set-cookie': 'a=b' }, dated: { 'last-modified': 'Mon, 01 Jan 2024 00:00:00 GMT', 'content-length': body.length } }[/how=(\w+)/.exec(req.url)[1]]);
+      return res.end(body);
+    }
     if (path === '/forever.js') { type('text/javascript', { etag: '"v9"', 'last-modified': 'Mon, 01 Jan 2024 00:00:00 GMT', 'cache-control': 'public, max-age=31536000, immutable', 'cdn-cache-control': 'max-age=999' }); return res.end(req.headers['if-none-match'] === '"v9"' ? 'asked again' : 'location.host;'); }
     if (path === '/broken.js') { type('text/javascript', { 'content-encoding': 'gzip' }); return res.end('location.host not gzip'); }
     if (path === '/go') { res.writeHead(302, { location: '/page?from=go' }); return res.end(); }
@@ -104,13 +109,13 @@ test('pages and scripts through the engine', { timeout: 60000 }, async (t) => {
   });
 
   await t.test('the browser never gets one kind of a file for another', async () => {
-    const file = page(`${site}/forever.js`); const kinds = { script: { 'sec-fetch-dest': 'script' }, data: { 'sec-fetch-dest': 'empty' }, worker: { 'sec-fetch-dest': 'worker' } };
+    const file = () => page(`${site}/forever.js?${seen.length}`); const kinds = { script: { 'sec-fetch-dest': 'script' }, data: { 'sec-fetch-dest': 'empty' }, worker: { 'sec-fetch-dest': 'worker' } };
     const marks = {};
-    for (const [kind, h] of Object.entries(kinds)) marks[kind] = (await at(file, h)).headers.etag;
+    for (const [kind, h] of Object.entries(kinds)) marks[kind] = (await at(file(), h)).headers.etag;
     assert.equal(marks.data, '"v9"', 'as the site made it');
     assert.equal(new Set(Object.values(marks)).size, 3);
     for (const [kind, h] of Object.entries(kinds)) for (const [had, mark] of Object.entries(marks)) {
-      await at(file, { ...h, 'if-none-match': mark });
+      await at(file(), { ...h, 'if-none-match': mark });
       assert.equal(seen.at(-1).headers['if-none-match'], had === kind ? '"v9"' : undefined, `the browser has the ${had}, it asks for the ${kind}`);
     }
     const doc = page(`${site}/marked`);
@@ -133,25 +138,26 @@ test('pages and scripts through the engine', { timeout: 60000 }, async (t) => {
   });
 
   await t.test('a drawing or a feed opened as a page shows, but nothing in it runs or connects by itself', async () => {
-    const as = (type, body) => at(page(`${site}/as?${new URLSearchParams({ type, body })}`), { 'sec-fetch-dest': 'object', 'x-awx-worker': '1' });
+    const as = (type, body, more) => at(page(`${site}/as?${new URLSearchParams({ type, body, ...more })}`), { 'sec-fetch-dest': 'object', 'x-awx-worker': '1' });
     const r = await as('image/svg+xml', '<svg xmlns:h="http://www.w3.org/1999/xhtml"><h:link rel="preconnect" href="https://b.test"/><image href="https://b.test/i.png"/></svg>');
     assert.match(r.headers['content-security-policy'], /^sandbox; default-src 'self'/);
     assert.equal(r.text, `<svg xmlns:h="http://www.w3.org/1999/xhtml"><h:link rel="x-awx-off" href="${page('https://b.test')}"/><image href="${page('https://b.test/i.png')}"/></svg>`);
     assert.equal((await as('text/xml', '<!DOCTYPE a [<!ENTITY n "http://ns.test/">]><a xmlns="&n;"/>')).status, 200);
+    assert.equal((await as('application/xml', '<Error><Code>AccessDenied</Code></Error>', { status: 403 })).status, 403, 'a refusal stays one');
     const slow = process.cpuUsage(); await as('text/xml', `<!DOCTYPE a [${'<!ENTITY a '.repeat(1200)}`);
     assert.ok(process.cpuUsage(slow).user < 5e5, 'nor does it hold up the server');
     for (const trick of ['"&#60;link rel=\'preconnect\'/>"', '\'<x/>\'', 'SYSTEM "https://b.test/e"']) assert.equal((await as('text/xml', `<!DOCTYPE a [<!ENTITY n ${trick}>]><a>&n;</a>`)).status, 502, trick);
   });
 
   await t.test('one visitor never gets the script a site made for another', async () => {
-    for (const how of ['private', 'vary', 'set']) for (const who of ['anna', 'ben']) {
+    for (const how of ['private', 'vary', 'set', 'dated']) for (const who of ['anna', 'bert']) { // two of the same length
       const r = await at(page(`${site}/mine.js?how=${how}`), { 'sec-fetch-dest': 'script', cookie: (await at(page(`${site}/cookie?who=${who}`))).headers['set-cookie'][0].split(';')[0] });
       assert.match(r.text, new RegExp(`var who = "${who}"`), `${how}: ${who}`);
     }
   });
 
   await t.test('a changed script comes again after an update of the engine, and no cache in between keeps one of its kinds', async () => {
-    const ask = (h) => at(page(`${site}/forever.js`), { 'sec-fetch-dest': 'script', ...h });
+    const ask = (h) => at(page(`${site}/forever.js?${seen.length}`), { 'sec-fetch-dest': 'script', ...h });
     const r = await ask();
     assert.match(r.headers.etag, /^"v9~awx\w{12}s"$/);
     assert.deepEqual([r.headers['cache-control'], r.headers['cdn-cache-control'], r.headers['last-modified']], ['public, max-age=86400', 'no-store', undefined]);
@@ -221,7 +227,10 @@ test('pages and scripts through the engine', { timeout: 60000 }, async (t) => {
     assert.ok(r.text.includes(`<iframe src="${plain(`${site}/in`)}">`));
     assert.equal((await at(plain(`${site}/app.js`), { 'sec-fetch-dest': 'script' })).text, JS);
     const moved = await at(page('https://now.gg/apps/a/19900/b.html?x=1'), { 'sec-fetch-dest': 'iframe' });
-    assert.deepEqual([moved.status, moved.headers.location], [302, plain('https://now.gg/apps/a/19900/b.html?x=1')]);
+    assert.deepEqual([moved.status, moved.headers.location, moved.headers['set-cookie']], [302, plain('https://now.gg/apps/a/19900/b.html?x=1'), undefined]);
+    const [from, to] = [page('https://now.gg/signed-in'), plain('https://now.gg/signed-in')];
+    const form = await at(from, { 'sec-fetch-dest': 'iframe', cookie: AwxCookies.open(from, '/ax/').split(';')[0] }, 'POST');
+    assert.deepEqual([form.status, form.headers.location, form.headers['set-cookie']], [307, to, [AwxCookies.open(to, '/ax/')]], 'a form keeps its text on the way (a sign-in may come back as one), and the page of a tab is still one');
   });
 
   await t.test('scripts read the stand-ins, stay compressed and are cached like the original', async () => {

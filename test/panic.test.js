@@ -21,6 +21,15 @@ test('panic key', { skip: chrome ? false : 'no Chrome found', timeout: 150000 },
     await page.close();
   });
 
+  await t.test('a browser that names no proper language (Chrome on a Linux without one) starts AWprox all the same', async () => {
+    const page = await (await browser.createBrowserContext()).newPage();
+    await page.evaluateOnNewDocument(() => { Object.defineProperty(Navigator.prototype, 'language', { get: () => 'en-US@posix' }); });
+    await page.goto(`${srv.base}/home`);
+    const [keyboard, time] = await page.evaluate(async () => [(await import('/js/core/cros-screen.js')).says.keyboard(), (await import('/js/core/theme.js')).formatTime(new Date(2026, 0, 1, 15, 42))]);
+    assert.deepEqual([keyboard, time.replace(/\s/g, ' ')], ['en-US@posix', '3:42 PM']);
+    await page.close();
+  });
+
   await t.test('it is off by default', async () => {
     const page = await open('/home');
     const before = await state(page);
@@ -92,11 +101,11 @@ test('panic key', { skip: chrome ? false : 'no Chrome found', timeout: 150000 },
       return { shelf: box('.cros-shelf')[1], shelfBg: cs('.cros-shelf', 'backgroundColor'), launcher: box('.cros-launcher'),
         app: box('.cros-shelf .cros-app'), ico: box('.cros-shelf .cros-ico'), run: [run.width, run.height],
         date: [box('.cros-date')[1], cs('.cros-date', 'borderRadius')], sys: [box('.cros-sys')[1], cs('.cros-sys', 'borderRadius')],
-        order: [...q('.cros-sys').children].map((e) => e.tagName.toLowerCase()), text: cs('.cros-time', 'color') };
+        order: [...q('.cros-sys').children].filter((e) => !e.hidden).map((e) => e.tagName.toLowerCase()), text: cs('.cros-time', 'color'), bars: cs('.cros-grid', 'scrollbarColor') };
     });
     assert.deepEqual(look, { shelf: 48, shelfBg: 'rgba(46, 49, 55, 0.9)', launcher: [36, 36], app: [48, 48], ico: [36, 36],
       run: ['6px', '2px'], date: [32, '16px 4px 4px 16px'], sys: [32, '4px 16px 16px 4px'], order: ['span', 'svg', 'svg'],
-      text: 'rgb(227, 227, 227)' });
+      text: 'rgb(227, 227, 227)', bars: 'rgba(116, 119, 117, 0.6) rgba(0, 0, 0, 0)' });
     assert.deepEqual(await page.$eval('#awx-panic .cros-shelf .cros-app', (b) => [b.getAttribute('aria-label'), b.querySelector('img')?.src.startsWith('data:image/svg+xml')]), ['Chromium', true]);
     const notices = fs.readFileSync(path.join(__dirname, '..', 'THIRD_PARTY_NOTICES.md'), 'utf8');
     assert.match(notices, /The Chromium Authors/);
@@ -104,8 +113,8 @@ test('panic key', { skip: chrome ? false : 'no Chrome found', timeout: 150000 },
     const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'core', 'cros-screen.js'), 'utf8');
     assert.ok(source.includes('IN NO EVENT SHALL THE COPYRIGHT'), 'the licence travels with the logo, in the file browsers download');
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
-    assert.deepEqual(await page.evaluate(() => { const q = (s) => getComputedStyle(document.querySelector(`#awx-panic ${s}`)); return [q('.cros-shelf').backgroundColor, q('.cros-time').color]; }),
-      ['rgba(226, 234, 246, 0.9)', 'rgb(31, 31, 31)'], 'the light theme repaints');
+    assert.deepEqual(await page.evaluate(() => { const q = (s) => getComputedStyle(document.querySelector(`#awx-panic ${s}`)); return [q('.cros-shelf').backgroundColor, q('.cros-time').color, q('.cros-grid').scrollbarColor]; }),
+      ['rgba(226, 234, 246, 0.9)', 'rgb(31, 31, 31)', 'rgba(142, 145, 143, 0.6) rgba(0, 0, 0, 0)'], 'the light theme repaints');
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
     await page.click('#awx-panic .cros-launcher');
     assert.equal(await page.$eval('#awx-panic .cros-bubble[data-panel=launcher]', (e) => e.hidden), false, 'the launcher opens');
@@ -185,13 +194,13 @@ test('panic key', { skip: chrome ? false : 'no Chrome found', timeout: 150000 },
     const foot = await page.evaluate(() => {
       const p = document.querySelector('#awx-panic [data-panel=qs]'), r = (s) => p.querySelector(s).getBoundingClientRect(), css = (s) => getComputedStyle(p.querySelector(s));
       const rows = [...p.querySelectorAll('.cros-slidewrap')].map((w) => { const b = w.querySelector('.cros-slidebar').getBoundingClientRect(), f = w.querySelector('.cros-fill').getBoundingClientRect(), t = w.querySelector('.cros-track').getBoundingClientRect();
-        return { fill: [Math.round(f.width / b.width * 100), Math.round(f.height)], track: Math.round(t.height), decoys: [w.querySelectorAll('button').length, w.querySelectorAll('.icon').length] }; });
+        return { fill: [Math.round(f.width / b.width * 100), Math.round(f.height)], track: Math.round(t.height), extras: [w.querySelectorAll('button').length, w.querySelectorAll('.icon').length] }; });
       return { power: [Math.round(r('button[aria-label=Power]').height), css('button[aria-label=Power]').backgroundColor === getComputedStyle(p.querySelector('.cros-tile[aria-pressed=false]')).backgroundColor, p.querySelectorAll('button[aria-label=Power] .icon').length],
         order: r('button[aria-label=Power]').right < r('.cros-battery').left && r('.cros-battery').right <= r('button[aria-label=Settings]').left,
         battery: [css('.cros-battery').fontSize, p.querySelectorAll('.cros-battery svg').length, css('.cros-battery').color],
         rows, focusTile: [...p.querySelectorAll('.cros-tile')].filter((t) => t.textContent.startsWith('Focus')).map((t) => [t.classList.contains('wide'), t.querySelector('.cros-tile-sub')?.textContent ?? null, t.querySelectorAll('.icon').length]) };
     });
-    assert.deepEqual(foot, { power: [32, true, 2], order: true, battery: ['13px', 0, 'rgb(196, 199, 197)'], rows: [{ fill: [60, 32], track: 4, decoys: [1, 3] }, { fill: [80, 32], track: 4, decoys: [1, 3] }], focusTile: [[true, null, 2]] });
+    assert.deepEqual(foot, { power: [32, true, 2], order: true, battery: ['13px', 0, 'rgb(196, 199, 197)'], rows: [{ fill: [60, 32], track: 4, extras: [2, 3] }, { fill: [80, 32], track: 4, extras: [2, 3] }], focusTile: [[true, '', 2]] });
     const fillOf = () => page.$eval('#awx-panic [aria-label=Volume]', (i) => Math.round(i.parentElement.querySelector('.cros-fill').getBoundingClientRect().width));
     const w60 = await fillOf();
     await page.focus('#awx-panic [aria-label=Volume]');

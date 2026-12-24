@@ -39,7 +39,8 @@ test('Tor in the AWprox engine: /axt/ addresses only go out through Tor', { time
   const upgrades = [];
   const waited = []; // for each time the big script was asked for: was it still wanted at its end?
   const target = http.createServer((q, s) => {
-    if (q.url === '/huge.js') { s.writeHead(200, { 'content-type': 'text/javascript', etag: '"h1"' }); s.write(`${'function a(b){return b/2}\n'.repeat(12000)}`); setTimeout(() => { waited.push(!s.destroyed); s.end('location.host;'); }, 80); return; }
+    if (q.url === '/huge.js') { s.writeHead(200, { 'content-type': 'text/javascript', etag: '"h1"', 'cache-control': 'public, max-age=60' }); s.write(`${'function a(b){return b/2}\n'.repeat(12000)}`); setTimeout(() => { waited.push(!s.destroyed); s.end('location.host;'); }, 80); return; }
+    if (q.url === '/quiet') return;
     if (q.url === '/go') { s.writeHead(302, { location: '/page?from=go' }); s.end(); return; }
     s.writeHead(200, { 'content-type': 'text/html', 'set-cookie': 'sid=1; Path=/' });
     s.end('<!doctype html><html><head><title>Onion</title></head><body>hello from onion</body></html>');
@@ -72,6 +73,13 @@ test('Tor in the AWprox engine: /axt/ addresses only go out through Tor', { time
     assert.deepEqual(r.headers.getSetCookie(), [`axc_sid=1; Path=/axt/${b64(onion)}/; SameSite=Lax`]); // never sent to direct pages
   });
 
+  await t.test('a second try goes to the same port as the first', async () => {
+    const asked = fake.requests.length;
+    fake.drop = 1; // the first try dies on its way
+    await get(axt('https://hidden.onion/'));
+    assert.deepEqual(fake.requests.slice(asked).map((r) => r.port), [443, 443]);
+  });
+
   await t.test('a site cannot tell what was loaded here before: every download is taken to its end', async () => {
     for (let i = 0; i < 2; i++) {
       const r = await fetch(srv.base + axt(`${onion}/huge.js`).replace('/axt/', '/axt/~'), { headers: { cookie, 'x-awx-dest': 'script' } });
@@ -91,6 +99,16 @@ test('Tor in the AWprox engine: /axt/ addresses only go out through Tor', { time
     await socketStatus(srv.base, `/axt/~${b64(onion)}/ws?awx-from=${b64(onion)}`, cookie);
     assert.deepEqual(fake.requests.slice(asked), [{ atyp: 3, host: 'hidden.onion', port: 80 }]);
     assert.equal(upgrades.at(-1)?.origin, onion);
+  });
+
+  await t.test('a site that says nothing after a second try is given up on', async () => {
+    const { setTimeout: real } = net.Socket.prototype;
+    net.Socket.prototype.setTimeout = function (ms, fn) { return real.call(this, ms / 100, fn); }; // 30 seconds pass in 0.3
+    fake.drop = 1; // the first try dies on its way
+    try {
+      const r = await Promise.race([get(axt(`${onion}/quiet`)), new Promise((done) => { setTimeout(done, 4000); })]);
+      assert.equal(r?.status, 504);
+    } finally { net.Socket.prototype.setTimeout = real; }
   });
 
   await t.test('only the Tor port: the server opens no connection anywhere else', async () => {

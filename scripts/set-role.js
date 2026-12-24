@@ -7,7 +7,7 @@
  * and printed once, so write it down. Running this needs access to the server's files, which is why owners
  * can only be made here and never through sign-up.
  */
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 const crypto = require('node:crypto');
 const { loadConfig } = require('../server/config');
 const { createLogger } = require('../server/util/log');

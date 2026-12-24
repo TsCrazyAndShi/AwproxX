@@ -9,7 +9,7 @@ import { vfs, ROOT } from './vfs.js';
 import { profile } from './profile.js';
 import { runtime } from '../proxy/runtime.js';
 
-const DBS = ['awx-vfs-nodes', 'awx-vfs-blobs', 'awx-wallpaper', 'awx-history', 'awx-site-icons', '__scramjet_controller', '__op', 'uv', 'uv$cookies'];
+const DBS = ['awx-vfs-nodes', 'awx-vfs-blobs', 'awx-wallpaper', 'awx-history', 'awx-site-icons', '__scramjet_controller', '__op', 'uv', 'uv$cookies', 'awx-cros-files'];
 
 async function deleteDb(name) {
   await new Promise((resolve) => { try { const r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = () => resolve(); } catch { resolve(); } });

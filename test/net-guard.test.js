@@ -2,6 +2,7 @@
 /* The address guard (server/net-guard.js) the AWprox engine uses: private, local and reserved addresses stay closed. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const dns = require('node:dns');
 const { classify, createGuard } = require('../server/net-guard');
 
 test('address guard: private, loopback and reserved addresses are refused unless allowed', () => {
@@ -39,3 +40,21 @@ test('address guard: a name that looks up to a private address is refused', asyn
   assert.equal(err?.code, 'EAWXBLOCKED');
 });
 
+
+test('address guard: many connections to one name look it up once, and a name server that fails for a moment does no harm', async (t) => {
+  const { lookup: real } = dns; t.after(() => { dns.lookup = real; });
+  const there = [null, [{ address: '93.184.215.14', family: 4 }]]; const no = (code) => [Object.assign(new Error(code), { code })];
+  let answers = []; let asked = 0;
+  dns.lookup = (_name, _options, done) => { asked += 1; setTimeout(() => done(...(answers.shift() || there)), 20); };
+  const { lookup } = createGuard({ dnsTtlSeconds: 0.1 });
+  const find = (name) => new Promise((resolve) => { lookup(name, { all: true }, (err, list) => resolve(err ? err.code : list[0].address)); });
+  assert.deepEqual([...new Set(await Promise.all(Array.from({ length: 30 }, () => find('busy.example'))))], ['93.184.215.14']);
+  assert.equal(asked, 1);
+  await new Promise((r) => { setTimeout(r, 150); }); // the answer is too old now
+  answers = [no('ENOTFOUND')];
+  assert.equal(await find('busy.example'), '93.184.215.14', 'most likely it still is where it was');
+  answers = [no('EAI_AGAIN')];
+  assert.equal(await find('shaky.example'), '93.184.215.14', 'asked again');
+  answers = [no('ENOTFOUND')];
+  assert.equal(await find('nobody.example'), 'ENOTFOUND');
+});

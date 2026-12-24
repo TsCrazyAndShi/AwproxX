@@ -106,8 +106,9 @@ async function createApp(overrides = {}) {
   const server = config.tls
     ? https.createServer({ cert: fs.readFileSync(config.tls.cert), key: fs.readFileSync(config.tls.key) }, requestListener)
     : http.createServer(requestListener);
-  server.keepAliveTimeout = 65_000;
-  server.headersTimeout = 70_000;
+  // Longer than Cloudflare's tunnel program keeps an idle connection (90 seconds): else it sends a request into one that is just closing.
+  server.keepAliveTimeout = 100_000;
+  server.headersTimeout = 105_000;
 
   const corsOptions = corsOptionsFor(config);
   const io = new SocketServer(server, {
@@ -221,12 +222,13 @@ async function createApp(overrides = {}) {
   app.get(/^\/os\/?$/, (_req, res) => res.set('Cache-Control', 'no-store').redirect(302, '/'));
   for (const view of VIEWS) if (view.match) app.get(view.match, sendView(view));
 
-  // The "remote browser" setting (a cloud browser of the visitor's own) shows inside this page, which may hold any https frame.
+  // The "remote browser" setting (a cloud browser of the visitor's own) shows inside this page, which may hold any https frame. It may use
+  // what a website in a tab may (FRAME_ALLOW in public/js/proxy/runtime.js).
   app.get('/remote', (req, res, next) => {
     const url = String(req.query.url || '');
     if (!framedHere(req) || !/^https:\/\//i.test(url)) return next();
     return res.set({ 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; frame-src https:; style-src 'unsafe-inline'; frame-ancestors 'self'" }).type('html')
-      .send(`<!doctype html><title>Remote browser</title><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block}</style><iframe src="${escapeHtml(url)}" allow="fullscreen; autoplay; clipboard-read; clipboard-write; microphone; camera"></iframe>`);
+      .send(`<!doctype html><title>Remote browser</title><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block}</style><iframe src="${escapeHtml(url)}" allow="fullscreen; autoplay; clipboard-read; clipboard-write; encrypted-media; picture-in-picture; geolocation; microphone; camera; gamepad"></iframe>`);
   });
 
   // Unknown /api paths must be JSON, not an HTML page.

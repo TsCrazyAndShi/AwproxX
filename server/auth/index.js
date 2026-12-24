@@ -8,7 +8,7 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 const { hashPassword, verifyPassword, needsRehash, dummyVerify } = require('./passwords');
 const { createSessions } = require('./sessions');

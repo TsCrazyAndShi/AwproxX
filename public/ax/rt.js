@@ -8,7 +8,7 @@
 /* global awx, given, module */
 const { AwxCookies, AwxHtml, AwxScript, AwxSite } = module.exports;
 const me = given ? null : document.currentScript;
-const flag = me?.dataset.awx || ''; // "full": the server saw no worker; "sealed": a sandboxed frame with its own HTML; "error": the engine's own error page
+const flag = me?.dataset.awx || ''; // "full": the server saw no worker; "form": nor for the answer to a form, which is not loaded again; "sealed": a sandboxed frame with its own HTML; "error": the engine's own error page
 me?.remove(); // the page finds its document as the site wrote it
 const loc = window.location;
 const outer = window.parent; // as the browser has it: the page's scripts are shown stand-ins
@@ -508,10 +508,12 @@ function start() {
   }
   if (full) withoutWorker();
   // Ctrl+Shift+R leaves the worker out. The page works a little worse then, so it is loaded once more, with the worker.
-  if (flag === 'full' && !opaque && !strict) {
+  if (!opaque && !strict) {
     try {
-      if (sessionStorage.getItem('awx.again') === loc.href) sessionStorage.removeItem('awx.again');
-      else navigator.serviceWorker?.getRegistration(loc.href).then((r) => { if (r?.active) { sessionStorage.setItem('awx.again', loc.href); loc.reload(); } }).catch(() => {});
+      const marks = sessionStorage; // the browser's own: from AwxSite.isolate on, the page gets one with only its site's names in it
+      const again = marks.getItem('awx.again') === loc.href;
+      if (again) marks.removeItem('awx.again');
+      else if (flag === 'full') navigator.serviceWorker?.getRegistration(loc.href).then((r) => { if (r?.active) { marks.setItem('awx.again', loc.href); loc.reload(); } }).catch(() => {});
     } catch { /* no storage here */ }
   }
 
@@ -570,14 +572,16 @@ function start() {
   const tell = (message) => { if (inTab) parentPost.call(outer, { id: ID, ...message }, holder); return inTab; };
   const media = () => [...document.querySelectorAll('video, audio')];
   const playing = () => { if (media().some((v) => v.videoWidth > 0 && !v.paused && v.readyState >= 2)) return true; for (let i = 0; i < window.length; i++) if (near(window[i])?.playing()) return true; return false; };
+  let laid = false; // Chrome has laid this page out; it never does while the tab is out of view
   function report() {
+    laid ||= document.documentElement?.getClientRects().length > 0;
     const icon = document.querySelector('link[rel~="icon" i][href]'); let href = '';
     try { href = icon ? real(getAttribute.call(icon, 'href')).href : ''; } catch { /* not an address */ }
     const nav = window.navigation;
     const state = {
       awx: 'page', url: now().href, title: document.title, icon: /^https?:/.test(href) ? href : '', ready: document.readyState, filled: Boolean(document.body?.childElementCount),
       status: performance.getEntriesByType('navigation')[0]?.responseStatus || 0, error: flag === 'error' ? document.querySelector('p')?.textContent.slice(0, 300) || ' ' : '',
-      back: nav ? nav.canGoBack : history.length > 1, forward: nav ? nav.canGoForward : true, playing: playing(),
+      back: nav ? nav.canGoBack : history.length > 1, forward: nav ? nav.canGoForward : true, playing: playing(), laid,
     };
     const s = JSON.stringify(state);
     if (s !== told) { told = s; tell(state); }
@@ -637,7 +641,7 @@ function start() {
   Object.defineProperty(window, '__awx', { value: {
     at, shared, location, tell, ask, playing, send, keys: () => keys,
     /** The blank frame this was made for got its page, in the same window. */
-    settle(place, newFlag) { Object.assign(at, place); full = strict || newFlag === 'full' || !underWorker(); if (full) withoutWorker(); seen = ''; writer = null; frames = 0; begin(); },
+    settle(place, newFlag) { Object.assign(at, place); full = strict || newFlag === 'full' || newFlag === 'form' || !underWorker(); if (full) withoutWorker(); seen = ''; writer = null; frames = 0; begin(); },
   } });
   begin();
 }

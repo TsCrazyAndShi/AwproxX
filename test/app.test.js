@@ -1,6 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { startTestServer, client, FRAMED } = require('./helpers');
 
 test('app: public routes, pages and the admin guard stay in their lanes', async (t) => {
@@ -89,6 +91,9 @@ test('app: public routes, pages and the admin guard stay in their lanes', async 
       assert.equal(r.headers.get('cache-control'), 'private, no-store', 'an app opened in place is never kept by any cache');
     }
     assert.match((await c.get('/?p=os')).text, /data-view="xds"/, 'the query alone opens nothing');
+    const remote = await c.get('/remote?url=https://browser.test/', { headers: FRAMED });
+    const [, allowed] = /FRAME_ALLOW = '([^']+)'/.exec(fs.readFileSync(path.join(__dirname, '../public/js/proxy/runtime.js'), 'utf8'));
+    assert.equal(/ allow="([^"]*)"/.exec(remote.text)?.[1], allowed, 'the remote browser may use what a website in a tab may: films with a lock, for one');
     // Browsers too old to send Sec-Fetch-* (Safari before 16.4): a frame on this site still sends this site as Referer.
     assert.equal((await c.get('/ai', { headers: { referer: `${srv.base}/` } })).status, 200);
     assert.equal((await c.get('/ai', { headers: { referer: 'https://elsewhere.example/' } })).status, 404);

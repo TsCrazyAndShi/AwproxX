@@ -115,7 +115,7 @@ function loadConfig(env = process.env) {
       // Mail relay ports are blocked by default to avoid spam abuse.
       blockedPorts: r.list('PROXY_BLOCKED_PORTS', ['25', '465', '587', '2525']).map(Number).filter(Number.isFinite),
       blockedHostnames: r.list('PROXY_BLOCKED_HOSTNAMES', []),
-      connectionsPerIp: r.int('PROXY_CONNECTIONS_PER_IP', 16, { min: 1 }), // open WebSockets per visitor
+      connectionsPerIp: r.int('PROXY_CONNECTIONS_PER_IP', 300, { min: 1 }), // open WebSockets of websites per internet address: a whole school can share one
       dnsTtlSeconds: r.int('PROXY_DNS_TTL', 300, { min: 5, max: 86400 }),
     },
 

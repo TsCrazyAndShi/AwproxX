@@ -87,6 +87,18 @@ class ProxyFrame extends Emitter {
   /** Adds a style to every page this frame shows, or takes it away (`text` ""). */
   css(id, text) { if (text) this.sheets.set(id, text); else this.sheets.delete(id); this.send({ do: 'css', id, text }); }
 
+  /**
+   * When a frame comes into view while its next page is on the way, Chrome (158) does not tell that page, if websites have an
+   * address of their own: it would stay blank for good. Hidden and shown once more, it hears.
+   */
+  wake() {
+    const { iframe } = this;
+    if (!iframe.getClientRects().length) return; // out of view, and rightly so
+    iframe.style.display = 'none';
+    iframe.getClientRects(); // so that Chrome notices
+    iframe.style.display = '';
+  }
+
   send(message) {
     const w = this.iframe.contentWindow;
     // On one address the page has put its own postMessage over the window's, and through that the sender would look like the page.
@@ -107,6 +119,7 @@ class ProxyFrame extends Emitter {
       if (!m.silent) this.last = m.url;
       if (fresh) {
         this.left = '';
+        if (m.laid === false) this.wake(); // a picture or a PDF cannot say
         this.sendKeys();
         for (const [id, text] of [...this.runtime.sheets, ...this.sheets]) this.send({ do: 'css', id, text });
       }
@@ -180,9 +193,9 @@ class ProxyRuntime extends Emitter {
     for (const f of this.frames) if (e.source ? f.iframe.contentWindow === e.source : f.page && f.page.id === e.data.id) { f.hear(e.data); return; }
   }
 
-  /** A file the browser saves, told by the engine's worker (public/ax/sw.js). `first`: the address its frame set out for. */
+  /** A file the browser saves, or `nothing` where a page should have come, told by the engine's worker (public/ax/sw.js). `first`: the address its frame set out for. */
   saved(file) {
-    for (const f of this.frames) if (f.next && (f.next === file.first || f.next === file.url)) { f.stayed(); f.saved(file); }
+    for (const f of this.frames) if (f.next && (f.next === file.first || f.next === file.url)) { f.stayed(); if (!file.nothing) f.saved(file); }
   }
 
   /** What is running, for people: "AWprox", or "AWprox through Tor" or "through I2P". */

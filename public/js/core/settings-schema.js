@@ -121,7 +121,7 @@ export const SETTINGS = [
   c('cloak.config', 'cloak', 'Tab cloak', 'Change the title and icon this browser tab shows, or open the page in an about:blank or blob: tab.', 'tab-cloak', { on: false, title: '', icon: 'default', href: '' }, { device: true, // synced through account sync instead (it can be bigger than the settings blob)
      keywords: 'cloak disguise hide tab title favicon icon about:blank blob address url rename' }),
 
-  c('panic.config', 'cloak', 'Panic key', 'One keystroke that hides the screen, closes the tab, or leaves for another page, and a backup key that shows a Chromebook-style desktop.', 'panic-key', { on: false, combo: 'Alt+Shift+KeyX', action: 'hide', url: '', silence: true, backup: false, backupCombo: 'Alt+Shift+KeyC' }, { device: true, keywords: 'panic key hotkey shortcut hide boss close tab quick backup chromebook chrome os decoy desktop' }),
+  c('panic.config', 'cloak', 'Panic key', 'One keystroke that hides the screen, closes the tab, or leaves for another page, and a backup key that shows a Chromebook-style desktop with working apps.', 'panic-key', { on: false, combo: 'Alt+Shift+KeyX', action: 'hide', url: '', silence: true, backup: false, backupCombo: 'Alt+Shift+KeyC' }, { device: true, keywords: 'panic key hotkey shortcut hide boss close tab quick backup chromebook chrome os decoy desktop' }),
 
   // ---- proxy
   c('proxy.profile', 'proxy', 'Connection', 'Browse straight from this server, or through Tor or I2P (signed-in accounts only).', 'proxy-profiles', 'builtin', { device: true, keywords: 'server connect tor onion i2p eepsite' }),

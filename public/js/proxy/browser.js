@@ -206,7 +206,6 @@ export class ProxyBrowser {
   showInternal(tab, page) {
     tab.internal = page;
     tab.loading = false;
-    if (tab.id !== this.activeId) this.activate(tab.id);
     this.renderTabs();
     this.updateView();
     this.syncChrome();
@@ -378,6 +377,7 @@ export class ProxyBrowser {
     for (const t of this.tabs) {
       if (t.iframe) t.iframe.hidden = !(t === tab && !t.internal && !showConnect && (t.frame || t.remote));
     }
+    tab?.iframe?.getClientRects(); // Chrome hears of it at once, not only when it has the next page ready (see wake() in runtime.js)
     // internal page
     const page = tab?.internal || (tab?.blockedReason ? 'blocked' : ''); // 'blocked': a Tor tab that could not connect
     const wantPage = page && !showConnect;

@@ -10,7 +10,8 @@ let started = false;
 
 export function locale() {
   const v = prefs.get('appearance.locale');
-  return v === 'auto' ? navigator.language || 'en-US' : v;
+  if (v !== 'auto') return v;
+  try { return Intl.getCanonicalLocales(navigator.language)[0]; } catch { return undefined; /* "en-US@posix", on some Linux: as the browser likes it */ }
 }
 
 export function formatTime(date = new Date(), { seconds = false } = {}) {

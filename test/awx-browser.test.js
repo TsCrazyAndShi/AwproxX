@@ -7,8 +7,10 @@ const { chrome, sleep } = require('./panic-helpers');
 
 const options = { skip: chrome ? false : 'no Chrome found', timeout: 50000 };
 const js = (body) => ({ type: 'text/javascript', body });
+const dot = () => ({ type: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>' });
 
 let away = true; // a website that does not answer
+let arrived = () => {}; // called when somebody asks for "/moved-on"
 const PAGES = {
   '/': () => '<h1>start</h1><a id="blank" target="_blank" href="/second">new tab</a> <a id="top" target="_top" href="/second">top</a> <a id="picture" href="/picture.svg">picture</a>',
   '/second': () => '<h1>second</h1>',
@@ -18,6 +20,9 @@ const PAGES = {
     window.result = []; const next = document.createElement('a'); next.href = 'login'; result.push(next.href); window.follow = () => { location.href = 'login'; };
     fetch('../../two/data').then((r) => r.text()).then((t) => result.push(t));</script>`,
   '/hash': () => '<base href="/deep/"><h1>hash</h1>',
+  // One address from the top of the site, and one next to the page: they take different ways through the engine.
+  '/blink': () => `<script>const there = []; const tell = (what) => { there.push(what); if (there.length === 2) result = there.join(); };</script>${['/blinked.svg', 'blinking.svg'].map((src) => `<img src="${src}" onload="tell('loaded')" onerror="tell('lost')">`).join('')}`,
+  '/blinked.svg': dot, '/blinking.svg': dot,
   '/moved-file': () => ({ status: 302, headers: { location: '/get?moved' }, body: '' }),
   '/members': (req) => (req.headers.authorization === `Basic ${Buffer.from('ann:pass').toString('base64')}` ? '<h1>members</h1>' : { status: 401, headers: { 'www-authenticate': 'Basic realm="Members"' }, body: '<h1>refused</h1>' }),
   '/two/data': () => ({ type: 'text/plain', body: 'above the top' }),
@@ -30,6 +35,10 @@ const PAGES = {
   '/files': () => '<a id="said" href="/get?1">a</a> <a id="zip" href="/some%20thing.zip">b</a> <a id="save" href="/picture.svg" download="mine.svg">c</a>',
   '/get': () => ({ type: 'text/plain', body: 'text', headers: { 'content-disposition': "attachment; filename=\"plain.txt\"; filename*=UTF-8''r%C3%A9sum%C3%A9.txt" } }),
   '/some%20thing.zip': () => ({ type: 'application/zip', body: 'PK' }),
+  '/kinds': () => `<script>const hosts = [];</script>${['kind.*?next', '/kind.*?top'].map((u) => `<link rel="stylesheet" href="${u.replace('*', 'css')}"><script src="${u.replace('*', 'js')}"></script><img src="${u.replace('*', 'svg')}">`).join('')}<script>Promise.all(['kind.txt?next', '/kind.txt?top'].map((u) => fetch(u))).then(() => { result = hosts.join(); });</script>`,
+  '/kind.css': () => ({ type: 'text/css', body: 'p{color:red}' }), '/kind.js': () => js('hosts.push(location.host);'), '/kind.svg': dot, '/kind.txt': () => ({ type: 'text/plain', body: 'text' }),
+  '/nothing': () => ({ status: 204, body: '' }),
+  '/moved-on': () => { arrived(); return '<h1>moved on</h1>'; },
   '/away': (req) => { if (away) req.socket.destroy(); return '<h1>here again</h1>'; },
   '/picture.svg': () => ({ type: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>' }),
   // What a page sees of itself.
@@ -179,6 +188,13 @@ for (const own of [false, true]) {
       for (const k of ['written', 'srcdoc']) await until(() => lab.seen.some((s) => s.path === `/dot.png?${k}`), `the picture in the ${k} frame`);
     });
 
+    await t.test('wherever a file lies, the site hears what it is for, and a script reads the site\'s address', async () => {
+      assert.equal(await result(await open(`${A}/kinds`)), `${host},${host}`);
+      const heard = (way) => lab.seen.filter((s) => s.path.startsWith('/kind.') && s.path.endsWith(way)).map((s) => `${/\w+(?=\?)/.exec(s.path)} ${s.headers['sec-fetch-dest']} ${s.headers['sec-fetch-mode']}`).sort();
+      const kinds = ['css style no-cors', 'js script no-cors', 'svg image no-cors', 'txt empty cors'];
+      assert.deepEqual([heard('?next'), heard('?top')], [kinds, kinds]);
+    });
+
     await t.test('workers of every kind run, with the site\'s address, its files and WebSockets', async () => {
       const r = await result(await open(`${A}/workers`));
       assert.deepEqual(r, { file: `part http: data hi ${host}`, blob: r.blob, module: 'module /module.js', shared: `shared ${host}` });
@@ -222,6 +238,32 @@ for (const own of [false, true]) {
       for (const name of names) assert.equal(await tab.evaluate((n) => { window.__awproxBrowser.navigate(`awprox://${n}`); return window.__awproxBrowser.active.internal; }, name), name);
     });
 
+    const onScreen = (f, label) => until(() => f.evaluate(() => document.querySelector('h1').getClientRects().length), label, 2000);
+    await t.test('a website opened from one of AWprox\'s own pages is not left blank', async () => {
+      for (let i = 0; i < 12; i++) {
+        const url = `${A}/${i % 2 ? '' : 'second'}`;
+        await tab.evaluate(() => window.__awproxBrowser.navigate('awprox://about')); // the page's frame is out of view
+        await sleep(40);
+        // In view again at once, but Chrome hears of it some ms later, while it is getting the page ready.
+        await tab.evaluate((u, ms) => { window.__awproxBrowser.navigate(u); const end = performance.now() + ms; while (performance.now() < end); }, url, (i % 4) * 5);
+        await onScreen(await frameOf(url), `page ${i}`);
+      }
+    });
+
+    await t.test('a page that arrives just as its tab comes back into view is not left blank', async () => {
+      for (let i = 0; i < 9; i++) {
+        const f = await open(`${A}/`);
+        const id = await tab.evaluate(() => { const b = window.__awproxBrowser; const was = b.active.id; b.newTab({ activate: true }); return was; });
+        await sleep(40);
+        const asked = new Promise((r) => { arrived = r; });
+        await f.evaluate(() => { setTimeout(() => { const a = document.createElement('a'); a.href = '/moved-on'; document.body.append(a); a.click(); }); });
+        await asked;
+        await sleep((i % 3) * 3);
+        await tab.evaluate((x) => { const b = window.__awproxBrowser; const { id: other } = b.active; b.activate(x); b.closeTab(other); }, id);
+        await onScreen(await frameOf(`${A}/moved-on`), `page ${i}`);
+      }
+    });
+
     await t.test('a file to save is listed under Downloads, and the tab is as it was', async () => {
       const listed = () => tab.evaluate(async () => (await import('/js/proxy/library.js')).downloads.all().map((d) => `${d.name} ${new URL(d.url).pathname}`).reverse());
       const state = () => tab.evaluate(() => { const { url, loading, internal } = window.__awproxBrowser.active; return { url, loading, internal }; });
@@ -236,9 +278,13 @@ for (const own of [false, true]) {
       assert.deepEqual(await state(), { url: `${A}/files`, loading: false, internal: null });
       // Typed into the address bar: over a page, which stays, and in a new tab, where nothing was.
       await tab.evaluate((u) => window.__awproxBrowser.navigate(u), `${A}/get?2`);
-      await until(async () => { const s = await state(); return s.url === `${A}/files` && !s.loading; }, 'the page is still there');
+      const stays = () => until(async () => { const s = await state(); return s.url === `${A}/files` && !s.loading; }, 'the page is still there');
+      await stays();
+      for (const url of [`${A}/nothing`, 'https://doubleclick.net/']) { await tab.evaluate((u) => window.__awproxBrowser.navigate(u), url); await stays(); } // a site with nothing to say, and an address the ad blocker stops
       await tab.evaluate((u) => window.__awproxBrowser.newTab({ url: u }), `${A}/get?3`);
       await until(async () => { const s = await state(); return s.internal === 'newtab' && !s.loading; }, 'a new tab again');
+      const [onScreen, behind] = await tab.evaluate((u) => { const b = window.__awproxBrowser; const was = b.activeId; const { id } = b.newTab({ url: u }); b.activate(was); return [was, id]; }, `${A}/get?4`);
+      assert.deepEqual(await until(() => tab.evaluate((id) => { const b = window.__awproxBrowser; const t = b.tabs.find((x) => x.id === id); return !t.loading && t.internal && [b.activeId, t.internal]; }, behind), 'a file opened in a tab nobody looks at'), [onScreen, 'newtab'], 'the tab on screen stays');
       await tab.evaluate((u) => window.__awproxBrowser.newTab({ url: u }), `${A}/moved-file`);
       await until(async () => { const s = await state(); return s.internal === 'newtab' && !s.loading; }, 'also when the file was somewhere else');
       const all = (await listed()).length;
@@ -246,6 +292,32 @@ for (const own of [false, true]) {
       await until(async () => { const s = await state(); return s.internal === 'newtab' && !s.loading; }, 'incognito');
       assert.equal((await listed()).length, all, 'of an incognito tab nothing is kept');
       await tab.evaluate(() => { const b = window.__awproxBrowser; b.closeTab(b.active.id); });
+    });
+
+    await t.test('Ctrl+Shift+R loads a page without the worker: it loads once more, with it, and only once', async () => {
+      const page = await lab.browser.newPage();
+      await page.goto((await open(`${A}/second`)).url());
+      const cdp = await page.createCDPSession();
+      for (const time of ['first', 'second']) {
+        await page.evaluate(() => { window.before = true; });
+        await cdp.send('Page.reload', { ignoreCache: true });
+        await until(() => page.evaluate(() => !window.before && document.readyState === 'complete' && performance.getEntriesByType('navigation')[0].workerStart > 0), `the worker has it, the ${time} time`, 4000);
+        assert.deepEqual(await page.evaluate(() => Object.keys(sessionStorage)), [], 'the site sees nothing of it');
+      }
+      // What a form was answered with is not loaded once more: the browser would send the form again.
+      await page.goto((await open(`${A}/edge`)).url());
+      const sent = () => lab.seen.filter((s) => s.path === '/sent').length; const first = sent();
+      await Promise.all([page.waitForNavigation(), page.evaluate(() => window.send())]);
+      await cdp.send('Page.reload', { ignoreCache: true });
+      await sleep(1000);
+      assert.deepEqual([sent() - first, await page.evaluate(() => document.querySelector('h1').textContent)], [2, 'POST sent'], 'by the visitor, and by the visitor once more');
+      await page.goto((await open(`${A}/second`)).url());
+      await page.setBypassServiceWorker(true); // a browser that never lets the worker have it
+      const asked = () => lab.seen.filter((s) => s.path === '/second').length; const before = asked();
+      await page.reload();
+      await sleep(1000);
+      assert.ok(asked() - before <= 2, `loaded ${asked() - before} times`);
+      await page.close();
     });
 
     await t.test('a site that does not answer: AWprox says so, and Try again opens it once it does', async () => {
@@ -315,6 +387,19 @@ for (const own of [false, true]) {
       assert.equal(await status('/api/auth/me'), 200, 'AWprox answers at its own address');
       const asWeb = (path, method = 'GET') => new Promise((resolve) => { require('node:http').request({ port: lab.srv.port, host: '127.0.0.1', path, method, headers: { host: new URL(lab.web).host } }, (res) => { res.resume(); resolve(res.statusCode); }).end(); });
       for (const path of ['/', '/api/auth/me', '/api/proxy/ticket', '/js/proxy/runtime.js', '/socket.io/?EIO=4&transport=polling']) assert.ok([403, 404].includes(await asWeb(path)), path);
+    });
+
+    await t.test("a line that drops for a moment (a school's Wi-Fi) costs no page and no file", async () => {
+      const first = new Map(); // address -> when it was asked for the first time: all of its requests are cut off until 0.3 seconds later
+      const cut = (req) => {
+        const [name] = /\/blink(?:(?:ed|ing)\.svg)?$/.exec(req.url) || [];
+        if (!name) return;
+        if (!first.has(name)) first.set(name, Date.now());
+        if (Date.now() - first.get(name) < 300) req.socket.destroy();
+      };
+      lab.srv.app.server.prependListener('request', cut);
+      try { assert.equal(await result(await open(`${A}/blink`)), 'loaded,loaded'); } finally { lab.srv.app.server.off('request', cut); }
+      assert.equal(first.size, 3);
     });
 
     await t.test('with "clear when closing" what websites kept is gone the moment AWprox closes', async () => {

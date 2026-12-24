@@ -47,6 +47,24 @@ async function pageOf(event) {
   return { url: new URL(site.url.origin + shown.pathname + shown.search), mark: site.mark };
 }
 
+/** fetch() for a line that drops for a moment (a school's Wi-Fi, a tunnel that starts again): what only reads is asked for up to twice more. */
+async function load(what, init) {
+  const { method, signal } = init || what;
+  for (const wait of [400, 1500]) {
+    try { return await fetch(what, init); } catch (err) { if (!/^(?:GET|HEAD)$/.test(method) || signal.aborted) throw err; }
+    await new Promise((done) => { setTimeout(done, wait); });
+  }
+  return fetch(what, init);
+}
+
+/** The headers of a request this worker sends on. The browser calls each of those "empty", so what it is for goes along: the server changes scripts and guards workers by that. */
+function labelled(request) {
+  const headers = new Headers(request.headers);
+  headers.set('x-awx-dest', request.destination || 'empty');
+  headers.set('x-awx-mode', request.mode);
+  return headers;
+}
+
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil((async () => {
   // The browser asks for a page at once instead of waiting for this worker to wake up, and tells the server so in a header.
@@ -62,13 +80,15 @@ self.addEventListener('fetch', (event) => {
   if (own && FILES.test(url.pathname)) return;
   const here = own && url.pathname.startsWith(ROOT) && Boolean(realOf(url.href)); // already an engine address of this worker's kind
   const blocked = here && AwxBlock.blockedUrl(realOf(url.href)?.url.href);
+  const again = () => load(/^(?:GET|HEAD)$/.test(request.method) ? new Request(request, { mode: 'cors', headers: labelled(request), referrer: request.referrer }) : request);
   if (request.mode === 'navigate') {
     const page = url.href.split('#')[0];
     if (asks.get(page) === 1) asks.set(page, 2); // left to the browser: only for a page it loads itself does it ask
     else event.respondWith(open(event, blocked));
   }
   else if (!here) event.respondWith(send(event, url));
-  else if (blocked) event.respondWith(AwxBlock.enabled().then((on) => (on ? AwxBlock.answer(request) : fetch(request))));
+  else if (blocked) event.respondWith(AwxBlock.enabled().then((on) => (on ? AwxBlock.answer(request) : again())));
+  else if (/^(?:GET|HEAD)$/.test(request.method)) event.respondWith(again());
 });
 
 /** Whether a request takes its cookies along, by the browser's own rule: a script can ask for "same-origin" or "omit". */
@@ -77,8 +97,8 @@ const anonymous = (request, same) => request.credentials === 'omit' || (request.
 /** A page. The server has to know that this worker has it: what the page loads is routed here, so its addresses can stay. */
 async function open(event, blocked) {
   const { request } = event;
-  if (blocked && (await AwxBlock.enabled())) return AwxBlock.answer(request);
-  const early = await event.preloadResponse;
+  if (blocked && (await AwxBlock.enabled())) return answered(event, AwxBlock.answer(request));
+  const early = await Promise.resolve(event.preloadResponse).catch(() => null);
   if (early) return answered(event, early);
   const headers = new Headers(request.headers);
   headers.set('x-awx-worker', '1');
@@ -87,7 +107,7 @@ async function open(event, blocked) {
   // A redirect goes back to the browser as it is, so the page ends up with its own address.
   const init = { method: request.method, headers, credentials: 'same-origin', redirect: 'manual', referrer: request.referrer, cache: request.cache, signal: request.signal };
   if (request.method !== 'GET' && request.method !== 'HEAD') init.body = await request.blob();
-  return answered(event, await fetch(request.url, init));
+  return answered(event, await load(request.url, init));
 }
 
 /** The answer to a page load, on its way to the browser. */
@@ -105,14 +125,15 @@ function answered(event, res) {
   return res;
 }
 
-/** A page load that turned out to be a file to save. No page will ever say so, so AWprox hears it from here (by public/ax/host.js). */
+/** A page load that brings no page: a file to save, or nothing at all (204). No page will ever say so, so AWprox hears it from here (by public/ax/host.js). */
 async function tellSaved(request, res, first) {
   const said = res.headers.get('content-disposition') || '';
   const real = realOf(request.url);
-  if (!real || !res.ok || !(/^\s*attachment/i.test(said) || SAVED.test(res.headers.get('content-type') || ''))) return;
+  const nothing = res.status === 204 || res.status === 205;
+  if (!real || !res.ok || !(nothing || /^\s*attachment/i.test(said) || SAVED.test(res.headers.get('content-type') || ''))) return;
   const plain = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
   const name = plain(/filename\*\s*=\s*utf-8''([^;\s]+)/i.exec(said)?.[1] || '') || /filename\s*=\s*"?([^";]+)/i.exec(said)?.[1] || plain(real.url.pathname.split('/').pop()) || real.url.hostname;
-  const news = { awx: 'download', first: realOf(first)?.url.href, url: real.url.href, name, size: Number(res.headers.get('content-length')) || 0 };
+  const news = { awx: 'download', nothing, first: realOf(first)?.url.href, url: real.url.href, name, size: Number(res.headers.get('content-length')) || 0 };
   for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) if (new URL(c.url).pathname === '/ax/host') c.postMessage(news);
 }
 
@@ -127,9 +148,7 @@ async function send(event, url) {
   if (AwxBlock.blockedUrl(target.href) && (await AwxBlock.enabled())) return AwxBlock.answer(request);
   const same = !page || target.origin === page.url.origin;
   const mark = page ? page.mark : '~';
-  const headers = new Headers(request.headers);
-  headers.set('x-awx-dest', request.destination || 'empty');
-  headers.set('x-awx-mode', request.mode);
+  const headers = labelled(request);
   if (page) headers.set('x-awx-from', page.url.origin);
   if (anonymous(request, same)) headers.set('x-awx-cookies', 'no');
   // The Referer the site would have seen: the full page address on the same site, only its origin on another one.
@@ -141,5 +160,5 @@ async function send(event, url) {
     cache: request.cache === 'only-if-cached' ? 'force-cache' : request.cache, keepalive: request.keepalive, signal: request.signal,
   };
   if (request.method !== 'GET' && request.method !== 'HEAD') init.body = await request.blob();
-  return fetch(`${ROOT}${mark}${enc(target.origin)}${target.pathname}${target.search}`, init);
+  return load(`${ROOT}${mark}${enc(target.origin)}${target.pathname}${target.search}`, init);
 }

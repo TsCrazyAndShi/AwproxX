@@ -162,6 +162,7 @@ test('os: desktop, terminal and task manager', { skip: chrome ? false : 'no Chro
       await page.$eval('.modal input', (e) => e.select());
       await page.keyboard.type('Trip');
       await page.keyboard.press('Enter');
+      await page.waitForFunction((n) => [...document.querySelectorAll('.wm-win.active .fm-name')].filter((e) => /^Trip/.test(e.textContent)).length === n, { timeout: 8000 }, want.length); // saving takes a moment on a busy computer
       await sleep(500);
       assert.deepEqual([await names(), await page.$$eval('.modal', (e) => e.length)], [want, 0]);
     }

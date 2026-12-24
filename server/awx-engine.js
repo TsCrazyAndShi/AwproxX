@@ -19,6 +19,7 @@
 const http = require('node:http');
 const https = require('node:https');
 const net = require('node:net');
+const os = require('node:os');
 const tls = require('node:tls');
 const zlib = require('node:zlib');
 const { Transform, pipeline } = require('node:stream');
@@ -29,13 +30,18 @@ const { AwxHtml } = require('../public/ax/html.js');
 const { AwxScript } = require('../public/ax/script.js');
 const { createFiles } = require('./awx-files.js');
 const { createScripts, linker, UNPACK } = require('./awx-scripts.js');
+const { createShared } = require('./awx-shared.js');
 
 const ADDRESS = /^\/(ax[ti]?)\/(~?)([A-Za-z0-9_-]+)(\/[^?]*)?(\?.*)?$/;
 const OWN = /^\/ax[ti]?\/(?:rt\.js|worker\.js|sw\.js|host|enter)(?:\?|$)/; // the engine's own addresses
 const PLAIN = /(?:^|\.)now\.gg$/; // with its scripts changed now.gg shows more ads and stops loading some games (tried 2026-12-22)
-const MAX_BUSY = 256; // requests one visitor may have in flight; a heavy page makes 100-200 at once
+const MAX_BUSY = 2048; // requests one internet address may have in flight: a whole school can share one, and a heavy page makes 100-200 at once
+const LANES = 16; // see createLanes
+const SOON = 500; // ms
+const KNOCK = 4000; // ms a site has for a connection to come about before a second one is tried: the first knock can get lost, and the system takes 20 seconds to notice
+const BODY_KEPT = 64 * 1024; // bytes of a form that are kept until the site answers, in case it has to be sent again
 const FILE_MAX = 32 * 1024 * 1024; // a bigger script goes on as it is
-const WAIT_MAX = 64 * 1024 * 1024; // bytes one visitor may have waiting here for the rest of their files
+const waitMax = () => Math.max(64 * 1024 * 1024, os.totalmem() / 8); // bytes one internet address, so maybe a whole school, may have waiting here for the rest of their files
 const DAY = 86400;
 // A page that names no type of its own: a browser would look inside, and may well find one.
 const UNSAID = /^\s*(?:$|;|\*\/\*|(?:application|unknown)\/unknown)/i;
@@ -90,6 +96,37 @@ function tunnelAgents(network) {
     return agent;
   };
   return { 'http:': via(http.Agent, false), 'https:': via(https.Agent, true) };
+}
+
+/**
+ * A page asks one site for a hundred files at once, and a new connection for each, with its own encryption, takes longer than a few that are
+ * used again and again (2026-12-24: GitHub's 90 files were there after 0.87 instead of 1.13 seconds). So a request
+ * waits its turn while LANES others are on their way to the same site; more may go when many wait. Nobody waits longer than SOON, and a
+ * request that takes longer than that no longer counts: films, chats and slow sites hold nobody up.
+ * Returns turn(site, go): go(done) runs when it is this request's turn; done() says that its connection is free again.
+ */
+function createLanes() {
+  const sites = new Map(); // site -> { busy, waiting }
+  return (name, go) => {
+    const site = sites.get(name) || { busy: 0, waiting: new Set() };
+    const next = () => {
+      for (const first of site.waiting) { if (site.busy >= LANES + site.waiting.size / 8) break; first(); }
+      if (!site.busy) sites.delete(name);
+    };
+    const start = () => {
+      clearTimeout(timer);
+      site.waiting.delete(start);
+      let counts = true;
+      const done = () => { if (!counts) return; counts = false; clearTimeout(timer); site.busy -= 1; next(); };
+      timer = setTimeout(done, SOON);
+      site.busy += 1;
+      go(done);
+    };
+    let timer = setTimeout(start, SOON);
+    sites.set(name, site);
+    site.waiting.add(start);
+    next();
+  };
 }
 
 // Never sent to a website: hop-by-hop headers, the visitor's address (added by Cloudflare or another proxy in front) and
@@ -181,7 +218,8 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
     axt: tor?.connect ? tunnelAgents(tor) : null,
     axi: i2p?.connect ? tunnelAgents(i2p) : null,
   };
-  const backends = { axt: tor, axi: i2p };
+  const turn = createLanes();
+  const shared = createShared();
   const busy = new Map();
   const sockets = new Map();
   const waiting = new Map(); // visitor -> bytes of files not all here yet
@@ -234,7 +272,10 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
     return (await signedIn(req).catch(() => false)) ? null : [403, `Sign in to use ${NETWORK[root]}.`];
   }
 
-  /** At most PROXY_CONNECTIONS_PER_IP open WebSockets per visitor. */
+  /** How to ask for something on a connection of its own, never a kept one. */
+  const alone = (root, protocol) => (root === 'ax' ? { agent: false, lookup: guard.lookup } : { createConnection: agents[root][protocol].createConnection });
+
+  /** At most PROXY_CONNECTIONS_PER_IP open WebSockets per internet address. */
   function limitConnections(req, socket) {
     const ip = ipOf(req);
     const n = sockets.get(ip) || 0;
@@ -269,7 +310,12 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
     if (!origin) { fail(req, res, 400, 'That is not a web address the AWprox engine can open.'); return true; }
     // AWprox's own address only serves files it shows itself (icons, films), never a page or a script of a website.
     if (here.kind === 'app' && (mark || !/^(?:image|audio|video|track|empty|)$/.test(dest))) { fail(req, res, 403, `Websites open at ${here.web}.`); return true; }
-    const move = (to) => { res.writeHead(302, { location: to, 'cache-control': 'no-store' }); res.end(); return true; };
+    const reads = req.method === 'GET' || req.method === 'HEAD';
+    const move = (to) => { // a form keeps its text (307), and the page of a tab is still that
+      res.writeHead(reads ? 302 : 307, { location: to, 'cache-control': 'no-store', ...(AwxCookies.opening(req.headers.cookie, req.url) && { 'set-cookie': AwxCookies.open(to, `/${root}/`) }) });
+      res.end();
+      return true;
+    };
     if (req.headers['service-worker']) { fail(req, res, 403, 'Websites cannot add service workers inside the AWprox engine.'); return true; } // one of theirs would answer for its pages instead of ours
     if (path === undefined) return move(`/${root}/${mark}${segment}/${query}`);
     const target = new URL(origin + path + query);
@@ -277,10 +323,18 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
     const why = guard.refusal(target.hostname, portOf(target));
     if (why) { fail(req, res, 403, `Refused: ${why}.`); return true; }
 
+    if (res.destroyed) return true; // the visitor left while somebody looked up who they are
     const ip = ipOf(req);
     if ((busy.get(ip) || 0) >= MAX_BUSY) { fail(req, res, 429, 'Too many pages are loading at once. Try again in a moment.'); return true; }
     busy.set(ip, (busy.get(ip) || 0) + 1);
-    res.once('close', () => { const left = (busy.get(ip) || 1) - 1; if (left > 0) busy.set(ip, left); else busy.delete(ip); });
+    let keep = () => {}; // told of the site's answer, for the next visitor (server/awx-shared.js)
+    let asked = null; // the request to the site
+    res.once('close', () => {
+      const left = (busy.get(ip) || 1) - 1;
+      if (left > 0) busy.set(ip, left); else busy.delete(ip);
+      keep();
+      if (!res.writableFinished) asked?.destroy(); // the visitor went away: stop fetching
+    });
 
     const opens = dest ? OPENS.test(dest) : null; // null: an old browser that does not say
     // The worker asked for this page, or the browser did while the worker was waking up: it will route what the page loads.
@@ -292,11 +346,27 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
     const ours = variant && `~awx${files.version}${variant}"`;
     const base = `/${root}/${mark}${segment}/`;
     let tab = false; // this is the page of a tab, not one inside a page
-    if (root === 'ax') send();
+    const limit = opens === false ? 120000 : 30000; // some sites hold a page's own requests open until there is news
+    let tries = 0;
+    let sent = []; // the form so far, null when it is too big to keep
+    const { headers, page } = outgoing();
+    const fetchIt = () => turn(origin, (done) => { if (res.destroyed) done(); else send(done); });
+    const name = root === 'ax' && opens === false && req.method === 'GET' ? shared.nameOf(headers, page, target.href) : '';
+    if (name) {
+      shared.ask(name, headers, (up) => { if (!res.destroyed) take(up); }, (told) => { keep = told; fetchIt(); });
+    } else if (root === 'ax') fetchIt();
     else tunnelRefusal(req, root).then((no) => (no ? fail(req, res, ...no) : send()));
     return true;
 
-    function send(again = false) {
+    /** Sends the request once more, on a new connection, when that is still possible: a request goes out twice at most. */
+    function again() {
+      if (tries > 1 || res.headersSent || res.destroyed) return false;
+      send();
+      return true;
+    }
+
+    /** What the site is told: { headers, page: the origin of the page that asks }. */
+    function outgoing() {
       const headers = {};
       for (const [k, v] of Object.entries(req.headers)) if (!dropOut(k)) headers[k] = v;
       headers.host = target.host;
@@ -321,34 +391,57 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
         if (opens || mode) headers['sec-fetch-mode'] = opens ? 'navigate' : mode;
         headers['sec-fetch-site'] = !from ? (opens ? 'none' : 'same-origin') : from.origin === origin ? 'same-origin' : together(from.hostname, target.hostname) ? 'same-site' : 'cross-site';
       }
+      return { headers, page: from ? from.origin : '' };
+    }
 
+    /** `done()` is called when the connection is free again. */
+    function send(done = () => {}) {
+      tries += 1;
+      const at = Date.now();
       let out;
       try {
-        out = (target.protocol === 'https:' ? https : http).request({ protocol: target.protocol, hostname: target.hostname.replace(/^\[|\]$/g, ''), port: target.port || undefined, path: target.pathname + target.search, method: req.method, headers, agent: agents[root][target.protocol] });
+        out = (target.protocol === 'https:' ? https : http).request({ protocol: target.protocol, hostname: target.hostname.replace(/^\[|\]$/g, ''), port: portOf(target), path: target.pathname + target.search, method: req.method, headers, timeout: limit, ...(tries > 1 ? alone(root, target.protocol) : { agent: agents[root][target.protocol] }) });
       } catch (err) {
+        done();
         fail(req, res, 502, `${target.host} could not be reached ${reason(err)}.`);
         return;
       }
-      const reads = req.method === 'GET' || req.method === 'HEAD';
-      out.setTimeout(30000, () => out.destroy(Object.assign(new Error('the website did not answer in 30 seconds'), { code: 'ETIMEDOUT' })));
+      out.once('close', () => setImmediate(done)); // the agent has the connection back by then
+      const wait = tries === 1 ? KNOCK : limit;
+      let there = false; // the connection
+      out.once('socket', (s) => {
+        there = !s.connecting;
+        s.setTimeout(there ? limit : wait);
+        if (!there) s.once('connect', () => { there = true; s.setTimeout(limit); });
+      });
+      out.on('timeout', () => out.destroy(Object.assign(new Error('no answer'), { code: 'ETIMEDOUT' })));
       out.on('error', (err) => {
-        if (out.res?.complete) return; // all of the answer is here; the site only sent more than it had announced
-        // The site closed a kept connection just as it was used again: ask once more on a new one.
-        if (!again && reads && out.reusedSocket && !res.headersSent && !res.destroyed && /^(?:ECONNRESET|EPIPE)$/.test(err.code)) { send(true); return; }
+        if (out.res) return; // the answer had begun (whoever reads it sees it break off), or is all here and the site sent more than it had announced
+        // The connection broke before any answer. A form only goes out again when a kept connection broke at once: the site was just closing
+        // it. Otherwise it may have arrived.
+        if (/^(?:ECONNRESET|EPIPE)$/.test(err.code) && (reads || (out.reusedSocket && sent && Date.now() - at < 1000)) && again()) return;
+        if (err.code === 'ETIMEDOUT' && !there && sent && again()) return; // nothing of the request went out yet
         if (err.code === 'EAWXBLOCKED') fail(req, res, 403, `Refused: ${err.message}.`);
-        else if (err.code === 'ETIMEDOUT') fail(req, res, 504, `${target.host}: ${err.message}.`);
+        else if (err.code === 'ETIMEDOUT') fail(req, res, 504, `${target.host} did not answer.`);
         else fail(req, res, 502, `${target.host} could not be reached${NETWORK[root] ? ` through ${NETWORK[root]}` : ''} ${reason(err)}.`);
       });
       out.on('response', (up) => {
         out.setTimeout(0); // headers are here; a slow stream (video, long polling) is not an error
-        try { answer(up); } catch (err) { up.destroy(); fail(req, res, 502, `${target.host} sent an answer AWprox could not pass on (${err.code || err.message}).`); }
+        keep(up);
+        take(up);
       });
-      res.once('close', () => { if (!res.writableFinished) out.destroy(); }); // the visitor went away: stop fetching
-      if (reads) out.end(); else req.pipe(out);
+      asked = out;
+      if (reads) { out.end(); return; }
+      if (tries > 1) for (const c of sent) out.write(c);
+      else req.on('data', (c) => { if (sent && sent.reduce((n, x) => n + x.length, c.length) <= BODY_KEPT) sent.push(c); else sent = null; });
+      req.pipe(out);
     }
 
-    // A throw here would otherwise end the whole server, so the response handler above catches it. `seen`: { body, type } of an answer that
-    // named no type, once its start was looked at.
+    function take(up) {
+      try { answer(up); } catch (err) { up.destroy(); fail(req, res, 502, `${target.host} sent an answer AWprox could not pass on (${err.code || err.message}).`); }
+    }
+
+    /** Passes the site's answer on. `seen`: { body, type } of one that named no type, once its start was looked at. */
     function answer(up, seen = null) {
       const back = {};
       for (const [k, v] of Object.entries(up.headers)) if (!DROP_IN.has(k)) back[k] = v;
@@ -442,20 +535,21 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
         res.once('close', free);
         const take = (c) => {
           parts.push(c); size += c.length;
-          if (hold(c.length) <= WAIT_MAX && size <= FILE_MAX) return;
+          if (hold(c.length) <= waitMax() && size <= FILE_MAX) return;
           source.off('data', take); source.off('end', finish);
-          res.writeHead(200, back); res.write(Buffer.concat(parts)); free();
+          if (size <= FILE_MAX) { back['cache-control'] = 'no-store'; delete back.etag; } // next time there may be room for it
+          res.writeHead(up.statusCode, back); res.write(Buffer.concat(parts)); free();
           pipeline(source, res, () => {});
         };
         const finish = async () => { try { await then(Buffer.concat(parts)); } catch { res.destroy(); } finally { free(); } };
         source.on('data', take);
         source.once('end', finish);
-        source.once('error', () => res.destroy());
+        source.once('error', () => { free(); if (!reads || !again()) res.destroy(); }); // broke off: nothing of it has gone out yet
       };
       const send = (got, body) => {
         if (res.destroyed || res.headersSent) return;
         if (got) { edited(); if (got.coding) back['content-encoding'] = got.coding; back['content-length'] = got.body.length; }
-        res.writeHead(200, back);
+        res.writeHead(up.statusCode, back);
         res.end(got ? got.body : body);
       };
 
@@ -474,7 +568,7 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
           return;
         }
         edited();
-        const stream = pageStream({ to, base: target.href, tag: tagFor(full && 'full'), full, type, text: decoder(type), script: mark ? (s, b) => AwxScript.rewrite(s, link(b)) : null, modules: strict });
+        const stream = pageStream({ to, base: target.href, tag: tagFor(full && (reads ? 'full' : 'form')), full, type, text: decoder(type), script: mark ? (s, b) => AwxScript.rewrite(s, link(b)) : null, modules: strict });
         if (pack) back['content-encoding'] = pack;
         res.writeHead(up.statusCode, back);
         pipeline(...[source, coding && DECODERS[coding](), stream, pack && PACK[pack](), res].filter(Boolean), () => {});
@@ -484,9 +578,9 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
       if (style || (mark && /^(?:script|worker|sharedworker)$/.test(dest) && !/json|html|css|wasm|image/i.test(type))) {
         if (up.statusCode === 200 && readable && coding in UNPACK) {
           const kind = style ? 'style' : dest === 'script' ? 'script' : 'worker';
-          // What a site makes for one visitor is never handed to another.
+          // What a site makes for one visitor is never handed to another. Two of those can have the same date and length, so these name a file only for visitors without cookies.
           const everybodys = !strict && !up.headers['set-cookie'] && !/\b(?:private|no-store)\b/i.test(back['cache-control']) && !/cookie|\*/i.test(up.headers.vary);
-          const version = everybodys && (up.headers.etag || (up.headers['last-modified'] && back['content-length'] && `${up.headers['last-modified']} ${back['content-length']}`));
+          const version = everybodys && (up.headers.etag || (!headers.cookie && up.headers['last-modified'] && back['content-length'] && `${up.headers['last-modified']} ${back['content-length']}`));
           const job = { kind, coding, pack, start: kind === 'worker' ? `${files.worker}\n` : '', who: ip, keep: !strict, name: version && `${kind} ${pack} ${target.href} ${version}`, ...(strict && { base: target.href, prefix: `/${root}/${mark}` }) };
           const known = version ? scripts.known(job.name) : undefined;
           if (known) { up.destroy(); send(known); return; } // the same file as before, says the site: no need to wait for all of it
@@ -521,9 +615,7 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
       for (const name of ['Sec-WebSocket-Key', 'Sec-WebSocket-Version', 'Sec-WebSocket-Protocol', 'Sec-WebSocket-Extensions', 'User-Agent', 'Accept-Language']) { const v = req.headers[name.toLowerCase()]; if (v) headers[name] = v; }
       const jar = AwxCookies.visible(req.headers.cookie, target.hostname);
       if (jar) headers.Cookie = jar;
-      // On a connection of its own, as in any browser: a kept one may be closing just now.
-      const via = root === 'ax' ? { agent: false, lookup: guard.lookup } : { createConnection: agents[root][target.protocol].createConnection };
-      const out = (target.protocol === 'https:' ? https : http).request({ protocol: target.protocol, hostname: target.hostname.replace(/^\[|\]$/g, ''), port: portOf(target), path: target.pathname + target.search, headers, ...via });
+      const out = (target.protocol === 'https:' ? https : http).request({ protocol: target.protocol, hostname: target.hostname.replace(/^\[|\]$/g, ''), port: portOf(target), path: target.pathname + target.search, headers, ...alone(root, target.protocol) }); // as in any browser: a kept connection may be closing just now
       out.setTimeout(30000, () => out.destroy(new Error('no answer in 30 seconds')));
       out.on('error', (err) => { log.debug?.('[awx] websocket', err.message); if (!socket.destroyed) deny(502); });
       out.on('response', (up) => { deny(up.statusCode); up.destroy(); });
@@ -551,4 +643,4 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
   return { shouldRoute, handleRequest, handleUpgrade, place, info: (req) => ({ enabled, web: place(req).web }), close: () => scripts.close() };
 }
 
-module.exports = { createAwxEngine, tunnelAgents };
+module.exports = { createAwxEngine, createLanes, tunnelAgents };

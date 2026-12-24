@@ -75,18 +75,25 @@ function createGuard({ allowPrivate = false, allowLoopback = false, allowDirectI
       return callback(null, list[0].address, list[0].family);
     });
   };
-  // Answers are remembered for PROXY_DNS_TTL, so a page's many connections to one host do not each wait for a lookup.
-  // Every answer is still checked on every use.
+  // Answers are remembered for PROXY_DNS_TTL, so a page's many connections to one host do not each wait for a lookup, and those that ask at
+  // the same moment share one. When a lookup fails, the last answer counts. Every answer is still checked on every use.
   const ttl = Math.max(0, Number(dnsTtlSeconds) || 0) * 1000;
   const answers = new Map();
+  const asking = new Map(); // name -> who waits for its answer
   const remembered = (hostname, options, callback) => {
     const key = `${hostname}|${options.family || 0}`;
-    const hit = ttl && answers.get(key);
+    const hit = answers.get(key);
     if (hit && Date.now() - hit.at < ttl) { process.nextTick(callback, null, hit.addresses); return; }
-    dns.lookup(hostname, options, (err, addresses) => {
+    if (asking.has(key)) { asking.get(key).push(callback); return; }
+    asking.set(key, [callback]);
+    const ask = (again) => dns.lookup(hostname, options, (err, addresses) => {
+      if (err?.code === 'EAI_AGAIN' && !again && !hit) { setTimeout(ask, 250, true); return; } // the name server was busy
       if (!err && ttl) { if (answers.size >= 2000) answers.clear(); answers.set(key, { at: Date.now(), addresses }); }
-      callback(err, addresses);
+      const all = asking.get(key);
+      asking.delete(key);
+      for (const done of all) if (err && hit) done(null, hit.addresses); else done(err, addresses);
     });
+    ask(false);
   };
   const lookup = checked(remembered);
 

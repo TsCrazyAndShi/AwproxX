@@ -122,6 +122,7 @@ test('site shortcuts on the new tab page and the AWprox OS desktop', { skip: chr
     const showing = (i, title) => page.waitForFunction(`(() => { try { return ${frame(i)}.contentDocument.title === ${JSON.stringify(title)}; } catch { return false; } })()`, { timeout: 20000, polling: 100 });
     await openIt();
     await showing(0, 'Site app');
+    await page.waitForFunction(`${win(0)}.body.querySelector('.site-veil').hidden`, { timeout: 10000, polling: 100 }); // the page has its title a moment before it is all there
     assert.deepEqual(await page.evaluate(`(() => {
       const w = ${win(0)};
       return { windows: window.__os.desktop.wm.byApp(${JSON.stringify(id)}).length, title: w.title, browser: window.__os.desktop.wm.byApp('browser').length, loaded: w.body.querySelector('.site-veil').hidden, browserBars: Boolean(w.body.querySelector('input, .pb-tabs')), taskbar: Boolean(document.querySelector('.os-dock-item[data-app="' + CSS.escape(${JSON.stringify(id)}) + '"]')) };

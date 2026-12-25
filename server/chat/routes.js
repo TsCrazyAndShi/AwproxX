@@ -1,10 +1,11 @@
 'use strict';
 const express = require('express');
-const { HttpError, id: validId, cleanText } = require('../util/validate');
+const { HttpError, id: validId, cleanText, oneOf } = require('../util/validate');
 const { buildIceServers } = require('../util/ice');
+const { actorOf } = require('../roles');
 
 /** Chat REST API. Realtime delivery happens in sockets.js through the `notify` hooks. */
-function createChatRouter({ config, auth, service, uploads, notify }) {
+function createChatRouter({ config, auth, audit, service, uploads, notify }) {
   const router = express.Router();
   const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
   router.use('/chat', auth.requireAccount);
@@ -124,9 +125,12 @@ function createChatRouter({ config, auth, service, uploads, notify }) {
   }));
 
   router.post('/admin/reports/:id/resolve', auth.requireAdmin, wrap(async (req, res) => {
-    const action = ['none', 'delete_message', 'ban_24h'].includes(req.body?.action) ? req.body.action : 'none';
-    const out = await service.resolveReport(req.user?.id || 'admin-key', req.params.id, { resolution: cleanText(req.body?.resolution ?? '', { max: 300 }), action });
+    const action = oneOf(req.body?.action ?? 'none', ['none', 'delete_message', 'ban_24h'], 'action');
+    const actor = actorOf(req);
+    const resolution = cleanText(req.body?.resolution ?? '', { max: 300 });
+    const out = await service.resolveReport(actor, req.params.id, { resolution, action });
     if (out.messageId) await notify.messageDeleted({ id: out.messageId, conversationId: out.conversationId });
+    await audit.record(actor, 'report.resolve', out.about, [action === 'none' ? '' : action, resolution].filter(Boolean).join(': '));
     res.json({ ok: true });
   }));
 

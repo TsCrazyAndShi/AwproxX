@@ -193,7 +193,7 @@ async function register(ctx) {
 
   router.get('/admin/effects', ...staff, wrap(async (req, res) => {
     const list = live.active().map((e) => ({ ...live.view(e), target: e.targetName, canStop: live.mayStop(req.actor, e) }));
-    res.set('Cache-Control', 'no-store').json({ catalog: catalogFor(req.actor.rank, live.now()), you: req.actor.id ? { online: await live.isOnline(req.actor.id) } : null, limits: LIMITS[ROLES[req.actor.rank]], active: list, enabled: site.effective('effects'), online: live.online(), announcement: live.current() });
+    res.set('Cache-Control', 'no-store').json({ catalog: catalogFor(req.actor.rank, live.now()), you: req.user ? { online: await live.isOnline(req.user.id) } : null, limits: LIMITS[ROLES[req.actor.rank]], active: list, enabled: site.effective('effects'), online: live.online(), announcement: live.current() });
   }));
   router.post('/admin/effects', ...staff, wrap(async (req, res) => { res.status(201).json({ effect: await live.start(req.actor, req.body) }); }));
   router.delete('/admin/effects', ...staff, wrap(async (req, res) => {

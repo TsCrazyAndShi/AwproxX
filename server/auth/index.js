@@ -8,7 +8,7 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const express = require('express');
-const { rateLimit } = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 
 const { hashPassword, verifyPassword, needsRehash, dummyVerify } = require('./passwords');
 const { createSessions } = require('./sessions');
@@ -18,6 +18,7 @@ const { isStaff, OG_NOW } = require('../roles');
 const { HttpError } = v;
 const { token: makeToken, sha256, safeEqual, timeId, shortCode } = require('../util/ids');
 const { createLimiter } = require('../util/rate');
+const { NAMED_KEY } = require('../api-keys');
 
 const LOCK_AFTER = 8;
 const LOCK_MS = 15 * 60_000;
@@ -104,12 +105,28 @@ async function createAuth(ctx) {
   }
 
   // ---------------------------------------------------------------- middleware
+  /**
+   * Bots and scripts send a key instead of a cookie: a named one (server/api-keys.js), or the server's own. A person chose that
+   * one, so wrong tries count per address. A named key is 256 random bits, which nobody guesses: not counting those keeps a bot
+   * with a switched-off key from locking its address.
+   */
+  async function attachKey(req, key) {
+    const named = NAMED_KEY.test(key);
+    const guesses = `key|${ipKeyGenerator(req.ip)}`; // one IPv6 line has endless addresses: they count together
+    const tries = failures.hit(guesses, 0); // a look, not a try
+    if (!named && !tries.remaining) throw new HttpError(429, 'key_locked', `Too many wrong keys. Try again in ${Math.ceil(tries.retryMs / 60000)} minute(s).`);
+    if (config.auth.adminApiKey && safeEqual(key, config.auth.adminApiKey)) req.adminKey = true;
+    else if (named) req.apiKey = await ctx.apiKeys?.find(key);
+    else failures.hit(guesses);
+  }
+
   const attachUser = async (req, _res, next) => {
     try {
       const hit = await fromCookieHeader(req.headers.cookie);
       req.auth = hit;
       req.user = hit?.user || null;
-      if (!hit && config.auth.adminApiKey && safeEqual(req.get('x-admin-key'), config.auth.adminApiKey)) req.adminKey = true;
+      const key = hit ? '' : req.get('x-admin-key');
+      if (key) await attachKey(req, key);
     } catch (err) {
       return next(err);
     }
@@ -122,7 +139,12 @@ async function createAuth(ctx) {
     if (req.user.is_guest) return next(new HttpError(403, 'account_required', 'Create an account to use this feature.'));
     return next();
   };
-  const requireAdmin = (req, _res, next) => (req.adminKey || isStaff(req.user?.role) ? next() : next(new HttpError(403, 'forbidden', 'Administrator access required.')));
+  const requireAdmin = (req, _res, next) => {
+    if (req.adminKey || isStaff((req.user || req.apiKey)?.role)) return next();
+    const why = !req.get('x-admin-key') ? 'Administrator access required.'
+      : req.user ? 'You are signed in, so the key is not used. Sign out first.' : 'That key does not work. It may be mistyped or switched off.';
+    return next(new HttpError(403, 'forbidden', why));
+  };
 
   /** True when the browser's Origin is this site. HTTPS usually ends at nginx, so Node itself only sees plain HTTP: an https Origin
    *  for this same host is this site, and an http one counts only if the request really arrived over http. */

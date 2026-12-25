@@ -241,6 +241,22 @@ const MIGRATIONS = [
     // Custom name tags (server/user-tags.js): the ids of the owner's tags someone was given, as a JSON list.
     statements: ["ALTER TABLE users ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'"],
   },
+  {
+    version: 9,
+    name: 'api_keys',
+    // Keys for bots and scripts (server/api-keys.js). Only a hash of each key is kept; created_by is empty for the server key.
+    statements: [
+      `CREATE TABLE IF NOT EXISTS api_keys (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        role TEXT NOT NULL,
+        key_hash TEXT NOT NULL UNIQUE,
+        created_by TEXT,
+        created_at BIGINT NOT NULL,
+        last_used_at BIGINT NOT NULL DEFAULT 0
+      )`,
+    ],
+  },
 ];
 
 module.exports = { MIGRATIONS };

@@ -37,7 +37,7 @@ function readInput(body, { partial = false } = {}) {
 }
 
 async function register(ctx) {
-  const { app, db, auth } = ctx;
+  const { app, db, auth, audit } = ctx;
   const router = express.Router();
   const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
   const staff = [auth.requireAdmin, (req, _res, next) => { req.actor = actorOf(req); next(); }];
@@ -61,6 +61,7 @@ async function register(ctx) {
     const input = readInput(req.body);
     const id = timeId();
     await db.run('INSERT INTO updates (id, title, body, kind, version, pinned, author_id, author_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [id, input.title, input.body, input.kind, input.version || '', input.pinned || 0, req.actor.id, req.actor.name || 'Staff', Date.now()]);
+    await audit.record(req.actor, 'update.post', input.title);
     res.status(201).json({ update: card(await db.get('SELECT * FROM updates WHERE id = ?', [id])) });
   }));
 
@@ -77,12 +78,14 @@ async function register(ctx) {
     const input = readInput(req.body, { partial: true });
     const keys = Object.keys(input);
     if (keys.length) await db.run(`UPDATE updates SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, [...keys.map((k) => input[k]), Date.now(), row.id]);
+    await audit.record(req.actor, 'update.edit', input.title ?? row.title);
     res.json({ update: card(await db.get('SELECT * FROM updates WHERE id = ?', [row.id])) });
   }));
 
   router.delete('/admin/updates/:id', ...staff, wrap(async (req, res) => {
     const row = await editable(req);
     await db.run('DELETE FROM updates WHERE id = ?', [row.id]);
+    await audit.record(req.actor, 'update.delete', row.title);
     res.json({ ok: true });
   }));
 

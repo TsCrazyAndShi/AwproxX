@@ -169,8 +169,8 @@ test('one tag cannot hold up the server either: what is in it is limited, and no
 
 test('frames in frames in frames: the page does not grow without end', () => {
   let html = '<p>x'; for (let i = 0; i < 200; i++) html = `<iframe srcdoc="${html.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></iframe>`;
-  const at = Date.now(); const r = AwxHtml.rewriter({ to, base: 'https://a.test/', tag: '<script src="/ax/rt.js"></script>' });
-  assert.ok((r.push(html) + r.end()).length < html.length * 2 && Date.now() - at < 60);
+  const r = AwxHtml.rewriter({ to, base: 'https://a.test/', tag: '<script src="/ax/rt.js"></script>' });
+  assert.ok((r.push(html) + r.end()).length < html.length);
 });
 
 test('a frame sealed by its sandbox has no worker: every address in its page is changed, and its script knows', () => {

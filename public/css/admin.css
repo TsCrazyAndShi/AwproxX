@@ -85,3 +85,18 @@ html.embed .adm-os-link { display: none; }
 .fx-btn .fx-note { color: var(--panel-text); font-size: 0.72rem; font-style: normal; font-weight: 650; }
 .fx-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .fx-btn:disabled:hover { border-color: var(--border); background: var(--bg-2); }
+
+/* API keys and the list of commands */
+.api-key { display: flex; align-items: center; gap: 0.8rem; }
+.api-key + .api-key { padding-top: 0.5rem; border-top: 1px solid var(--border); }
+.api-secret { -webkit-text-security: disc; }
+.api-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.8rem; }
+.api-tools ~ h3 { margin-top: 1.2rem; }
+.api-cmd { margin-top: 0.35rem; background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-m); }
+.api-cmd summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; padding: 0.5rem 0.8rem; cursor: pointer; }
+.api-cmd summary .grow { flex-basis: 16rem; font-size: 0.85rem; }
+.api-cmd[open] summary > svg { transform: rotate(90deg); }
+.api-cmd summary svg + .chip { min-width: 4.3rem; justify-content: center; }
+.api-cmd form { padding: 0.2rem 0.8rem 0.8rem; }
+.api-code { max-height: 22rem; margin-bottom: 0; padding: 0.7rem 0.8rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-0); border: 1px solid var(--border); border-radius: var(--radius-s); }
+.api-answer:empty { margin: 0; padding: 0; border: 0; }

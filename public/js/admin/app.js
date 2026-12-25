@@ -53,7 +53,7 @@ async function render() {
     if (!groups.some((g) => g.items.some((i) => i.id === tab))) tab = 'overview';
     body = await VIEWS[tab](call, done, { you, viewAs, embedded, open: openPanel });
     state = 'ok';
-  } catch (e) { state = e.status === 403 || e.status === 401 ? 'denied' : 'error'; body = deniedOrError(e); }
+  } catch (e) { state = e.status === 403 || e.status === 401 || e.code === 'key_locked' ? 'denied' : 'error'; body = deniedOrError(e); }
   if (!you) { mount(root, h('div', { class: 'adm' }, h('div', { class: 'adm-head' }, h('h1', {}, 'AWprox X staff')), body)); return; }
   const panel = PANELS[viewAs || you.role] || PANELS.admin;
   const current = groups.flatMap((g) => g.items).find((i) => i.id === tab);
@@ -70,8 +70,9 @@ async function render() {
 
 function deniedOrError(e) {
   if (state !== 'denied') return h('div', { class: 'notice err' }, `Could not load this page: ${e.message}`);
-  const key = h('input', { class: 'input', type: 'password', placeholder: 'Admin key', 'aria-label': 'Admin key', autocomplete: 'off' });
-  return h('div', { class: 'card stack-sm' }, h('h2', {}, 'Administrator access needed'), h('p', { class: 'muted' }, 'Sign in with an administrator account, or enter the server admin key. The key is kept in this tab only.'),
+  const key = h('input', { class: 'input', type: 'password', placeholder: 'Admin key', 'aria-label': 'Admin key', autocomplete: 'off', pattern: '[\\x20-\\xff]*', title: 'It has a character that no key can have. Copy it again.' });
+  return h('div', { class: 'card stack-sm' }, h('h2', {}, 'Administrator access needed'), h('p', { class: 'muted' }, 'Sign in with an administrator account, or enter an admin key. The key is kept in this tab only.'),
+    sessionStorage.getItem('awx.adminKey') ? h('div', { class: 'notice err', role: 'alert' }, e.message) : null,
     h('div', { class: 'row' }, h('button', { class: 'btn btn-primary', type: 'button', onclick: async () => { await openAuthDialog(); render(); } }, 'Sign in')),
     h('form', { class: 'adm-key', onsubmit: (ev) => { ev.preventDefault(); sessionStorage.setItem('awx.adminKey', key.value); render(); } }, key, h('button', { class: 'btn', type: 'submit' }, 'Use key')));
 }

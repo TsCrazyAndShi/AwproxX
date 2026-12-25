@@ -1,7 +1,7 @@
 'use strict';
 /**
  * Staff tools: overview, people, roles and suspensions. See server/roles.js for who may do what.
- * Access: a signed-in staff account (admin, coowner, owner) or the x-admin-key header (ADMIN_API_KEY, owner level).
+ * Access: a signed-in staff account (admin, coowner, owner) or the x-admin-key header (an API key, or ADMIN_API_KEY at owner level).
  * (Chat report moderation lives in server/chat/routes.js under /api/admin/reports; the update log is server/updates.js.)
  */
 const express = require('express');

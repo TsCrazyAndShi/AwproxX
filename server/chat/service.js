@@ -5,7 +5,7 @@
  */
 const { HttpError, cleanText } = require('../util/validate');
 const { timeId } = require('../util/ids');
-const { isStaff } = require('../roles');
+const { isStaff, rankOf } = require('../roles');
 const { createLimiter } = require('../util/rate');
 
 const DEFAULT_PERMS = { send: 'all', add: 'admins', call: 'all', rename: 'admins' };
@@ -428,17 +428,20 @@ function createChatService({ db, config, auth }) {
     return rows.map((r) => ({ id: r.id, status: r.status, reason: r.reason, details: r.details, createdAt: r.created_at, conversationId: r.conversation_id, messageId: r.message_id, reporter: cards.get(r.reporter_id) || null, target: cards.get(r.target_user_id) || null, snapshot: (() => { try { return JSON.parse(r.snapshot || '[]'); } catch { return []; } })(), resolution: r.resolution, resolvedAt: r.resolved_at }));
   }
 
-  async function resolveReport(adminId, reportId, { resolution = '', action = 'none' }) {
+  async function resolveReport(actor, reportId, { resolution = '', action = 'none' }) {
     const r = await db.get('SELECT * FROM reports WHERE id = ?', [String(reportId).slice(0, 64)]);
     if (!r) throw new HttpError(404, 'not_found', 'Unknown report.');
     const note = cleanText(resolution, { max: 300, field: 'resolution' });
+    const about = r.target_user_id ? await db.get('SELECT username, role FROM users WHERE id = ?', [r.target_user_id]) : null;
+    if (action === 'ban_24h' && about && rankOf(about.role) >= actor.rank) throw new HttpError(403, 'forbidden', 'You can only suspend people ranked below you.');
     if (action === 'delete_message' && r.message_id) await db.run('UPDATE messages SET deleted_at = ?, body = ? WHERE id = ? AND deleted_at = 0', [Date.now(), '', r.message_id]);
     if (action === 'ban_24h' && r.target_user_id) {
-      await db.run("UPDATE users SET banned_until = ?, ban_reason = ? WHERE id = ? AND role = 'user'", [Date.now() + 86400_000, 'Reported for: ' + r.reason, r.target_user_id]);
+      const until = Date.now() + 86400_000;
+      await db.run('UPDATE users SET banned_until = ?, ban_reason = ? WHERE id = ? AND banned_until < ?', [until, 'Reported for: ' + r.reason, r.target_user_id, until]); // a longer suspension stays
       await auth.sessions.revokeAllFor(r.target_user_id);
     }
-    await db.run("UPDATE reports SET status = 'resolved', resolved_by = ?, resolved_at = ?, resolution = ? WHERE id = ?", [adminId, Date.now(), `${action === 'none' ? '' : `[${action}] `}${note}`, r.id]);
-    return { ok: true, messageId: action === 'delete_message' ? r.message_id : null, conversationId: r.conversation_id };
+    await db.run("UPDATE reports SET status = 'resolved', resolved_by = ?, resolved_at = ?, resolution = ? WHERE id = ?", [actor.id || 'admin-key', Date.now(), `${action === 'none' ? '' : `[${action}] `}${note}`, r.id]);
+    return { ok: true, messageId: action === 'delete_message' ? r.message_id : null, conversationId: r.conversation_id, about: about?.username || '' };
   }
 
   return {

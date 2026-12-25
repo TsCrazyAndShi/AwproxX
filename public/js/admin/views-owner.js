@@ -63,7 +63,7 @@ export async function tagsView(call) {
   return root;
 }
 
-const TOOLS = [['users', 'users', 'Users'], ['abuse', 'zap', 'Admin abuse'], ['messages', 'message', 'Home messages'], ['broadcast', 'send', 'Broadcast'], ['reports', 'flag', 'Reports'], ['updates', 'bell', 'Updates'], ['staff', 'shield-check', 'Staff and roles'], ['audit', 'list', 'Audit log'], ['site', 'sliders', 'Site controls'], ['tags', 'tag', 'User tags'], ['server', 'server', 'Server']];
+const TOOLS = [['users', 'users', 'Users'], ['abuse', 'zap', 'Admin abuse'], ['messages', 'message', 'Home messages'], ['broadcast', 'send', 'Broadcast'], ['reports', 'flag', 'Reports'], ['updates', 'bell', 'Updates'], ['staff', 'shield-check', 'Staff and roles'], ['audit', 'list', 'Audit log'], ['site', 'sliders', 'Site controls'], ['tags', 'tag', 'User tags'], ['keys', 'key', 'API keys'], ['server', 'server', 'Server']];
 
 export function appsView(_call, _done, ctx) {
   const tile = (label, ic, sub, as, view, colors) => h('button', { class: 'adm-app', type: 'button', 'data-open': `${as}:${view}`, onclick: () => ctx.open(as, view) },

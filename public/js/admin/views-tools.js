@@ -17,7 +17,7 @@ export async function broadcastView(call, done) {
     section('New announcement', h('div', { class: 'card stack-sm' }, text, h('div', { class: 'row', style: { gap: '.5rem', flexWrap: 'wrap' } }, tone, minutes, h('button', { class: 'btn btn-primary', type: 'button', onclick: send }, icon('send'), 'Send to everyone')))));
 }
 
-const ACTIONS = [['', 'Everything'], ['effect.start', 'Effects'], ['announce', 'Announcements'], ['message.post', 'Messages'], ['message.photo', 'Photos'], ['message.delete', 'Deleted messages'], ['user.suspend', 'Suspensions'], ['user.kick', 'Kicks'], ['user.warn', 'Warnings'], ['user.mute', 'Mutes'], ['user.role', 'Role changes'], ['user.reset_link', 'Reset links'], ['site.change', 'Site controls']];
+const ACTIONS = [['', 'Everything'], ['effect.start', 'Effects'], ['announce', 'Announcements'], ['message.post', 'Messages'], ['message.photo', 'Photos'], ['message.delete', 'Deleted messages'], ['user.suspend', 'Suspensions'], ['user.kick', 'Kicks'], ['user.warn', 'Warnings'], ['user.mute', 'Mutes'], ['user.role', 'Role changes'], ['user.reset_link', 'Reset links'], ['report.resolve', 'Reports'], ['update.post', 'Updates'], ['site.change', 'Site controls'], ['keys.create', 'New API keys']];
 
 export async function auditView(call, _done, ctx) {
   const list = h('tbody', {});
@@ -29,7 +29,7 @@ export async function auditView(call, _done, ctx) {
     if (reset) { last = 0; list.replaceChildren(); }
     const r = await call(`/audit?limit=60${last ? `&before=${last}` : ''}${filter ? `&action=${encodeURIComponent(filter)}` : ''}`);
     scopeEl.textContent = r.scope === 'mine' ? "Your own actions. Co-owners and owners can see everyone's." : 'Every staff action on this server.';
-    for (const e of r.entries) list.append(h('tr', {}, h('td', { title: new Date(e.createdAt).toLocaleString() }, timeAgo(e.createdAt)), h('td', {}, h('strong', {}, e.actorName), h('div', { class: 'dim' }, ROLE[e.actorRole] || e.actorRole)), h('td', {}, h('code', {}, e.action)), h('td', {}, e.target || '-'), h('td', { class: 'adm-detail' }, e.detail || '-')));
+    for (const e of r.entries) list.append(h('tr', {}, h('td', { title: new Date(e.createdAt).toLocaleString() }, timeAgo(e.createdAt)), h('td', {}, h('strong', {}, e.actorName), h('div', { class: 'dim' }, `${ROLE[e.actorRole] || e.actorRole}${e.viaKey ? ', API key' : ''}`)), h('td', {}, h('code', {}, e.action)), h('td', {}, e.target || '-'), h('td', { class: 'adm-detail' }, e.detail || '-')));
     if (r.entries.length) last = r.entries[r.entries.length - 1].createdAt;
     more.hidden = r.entries.length < 60;
     if (reset && !r.entries.length) list.append(h('tr', {}, h('td', { colspan: 5, class: 'dim' }, 'Nothing here yet.')));

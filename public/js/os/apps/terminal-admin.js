@@ -119,7 +119,7 @@ const ACTIONS = {
   async audit(args) {
     const n = /^[0-9]+$/.test(args[0] || '') ? Math.min(Number(args[0]), 100) : 15;
     const { entries } = await call(`/audit?limit=${n}`);
-    return entries.length ? entries.map((e) => `${new Date(e.createdAt).toLocaleTimeString()}  ${pad(e.actorName, 16)} ${pad(e.action, 16)} ${e.target} ${e.detail}`.trimEnd()).join('\n') : 'nothing logged yet';
+    return entries.length ? entries.map((e) => `${new Date(e.createdAt).toLocaleTimeString()}  ${pad(e.actorName + (e.viaKey ? ' (API key)' : ''), 16)} ${pad(e.action, 16)} ${e.target} ${e.detail}`.trimEnd()).join('\n') : 'nothing logged yet';
   },
   async site(args) {
     if (args.length >= 2) { if (!['on', 'off'].includes(args[1])) throw new Error('usage: admin site <switch> on|off'); await call('/site', { method: 'PUT', body: { [args[0]]: args[1] === 'on' } }); }

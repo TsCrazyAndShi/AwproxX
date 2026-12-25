@@ -15,7 +15,6 @@ const rankOf = (role) => RANK[role] ?? 0;
 const isStaff = (role) => rankOf(role) >= RANK.admin;
 /** Roles this rank may hand out: always below their own, never owner. */
 const grantable = (actorRank) => ROLES.filter((r) => RANK[r] < actorRank && r !== 'owner');
-/** Who is acting: the signed-in account, or the server admin key (owner level, no account). */
 /** OG tag: accounts made while the app version (package.json) is in 1.0.0 - 1.1.0. A pre-release counts as its version. */
 function isOgVersion(version) {
   const [a, b, c] = String(version).split('-')[0].split('.').map(Number);
@@ -24,7 +23,14 @@ function isOgVersion(version) {
 }
 /** Saved on each new account (0/1), so raising the version past 1.1.0 ends OG for newcomers only. */
 const OG_NOW = isOgVersion(require('../package.json').version) ? 1 : 0;
-const actorOf = (req) => ({ id: req.user?.id || null, rank: req.adminKey ? RANK.owner : rankOf(req.user?.role), name: req.user?.display_name || (req.adminKey ? 'Server admin key' : '') });
+/**
+ * Who is acting: the signed-in account, a named API key (server/api-keys.js), or the server's own key (owner level, no account).
+ * A named key has an id of its own: null would make it the author of everything that has none, such as the starter posts.
+ */
+const actorOf = (req) => {
+  const who = req.user || req.apiKey;
+  return { id: who?.id || null, rank: req.adminKey ? RANK.owner : rankOf(who?.role), name: who?.display_name || who?.name || (req.adminKey ? 'Server admin key' : '') };
+};
 
 /** Custom name tags (server/user-tags.js): co-owners and owners give them to accounts ranked below them and to themselves. */
 const canTag = (actor, user) => actor.rank >= RANK.coowner && !user.is_guest && (user.id === actor.id || rankOf(user.role) < actor.rank);

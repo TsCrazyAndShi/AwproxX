@@ -20,7 +20,7 @@ export const serverViews = {
         row('Email', f.email, f.email ? 'Password reset emails are sent.' : 'Not configured. Reset links are written to the server log.', true),
         row('Call relay (TURN)', f.turn, f.turn ? 'Messenger calls can use a relay.' : 'Not configured. Calls may fail on strict networks.', true),
         row('AI', f.ai, f.ai ? `OpenRouter key set${s.ai.freeModels === null ? '' : `, ${s.ai.freeModels} free models right now`}. ${s.ai.requestsPerMinute} requests a minute per person.` : 'No OpenRouter key. The AI page says it is not set up.', true),
-        row('Server admin key', f.adminKey, f.adminKey ? 'The x-admin-key header works (owner level).' : 'Not set. Only staff accounts can use /admin.', true))),
+        row('Server admin key', f.adminKey, f.adminKey ? 'The x-admin-key header works (owner level).' : 'Not set. Staff accounts and API keys work without it.', true))),
       section('People', h('div', { class: 'adm-grid' }, stat('Accounts', s.counts.accounts, `${s.counts.guests} guest sessions`), stat('Owners', s.counts.owners), stat('Co-owners', s.counts.coowners), stat('Admins', s.counts.admins), stat('Suspended', s.counts.suspended))),
       section('Content', h('div', { class: 'adm-grid' }, stat('Conversations', s.counts.conversations), stat('Updates posted', s.counts.updates), stat('Open reports', s.counts.openReports))),
       h('p', { class: 'dim' }, 'This view is read-only. Change settings in the .env file and restart the server. Secrets and keys are never shown here.'));

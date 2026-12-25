@@ -88,10 +88,11 @@ async function register(ctx) {
   }));
 
   router.delete('/admin/notes/:id', ...staff, wrap(async (req, res) => {
-    const n = await db.get('SELECT id, author_id FROM staff_notes WHERE id = ?', [validId(req.params.id)]);
+    const n = await db.get('SELECT n.id, n.author_id, u.username FROM staff_notes n JOIN users u ON u.id = n.user_id WHERE n.id = ?', [validId(req.params.id)]);
     if (!n) throw new HttpError(404, 'not_found', 'That note is gone.');
     if (n.author_id !== req.actor.id && req.actor.rank < RANK.coowner) throw new HttpError(403, 'forbidden', 'Only its author or a co-owner can delete a note.');
     await db.run('DELETE FROM staff_notes WHERE id = ?', [n.id]);
+    await audit.record(req.actor, 'user.note_delete', n.username);
     res.json({ ok: true });
   }));
 

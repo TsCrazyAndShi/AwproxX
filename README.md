@@ -177,7 +177,7 @@ Roles, lowest to highest: **user, admin, co-owner, owner**. No email is needed f
 
 - **Nobody can change or suspend someone of the same or higher rank, or change their own role.** Guests cannot hold roles.
 - **Owners are made on the server only**, so nobody can claim the role through sign-up: `npm run set-role -- yourname owner`. If the account does not exist it is created with no email and a random password, printed once (or pass `--password`). The same command makes co-owners and admins, or sets someone back to `user`.
-- Co-owners and owners can also change roles in `/admin` on the Users and Staff tabs. `ADMIN_API_KEY` still works and counts as owner level. (The old `ADMIN_EMAILS` setting is gone: it made anyone who signed up with a listed address an admin, without checking the address.)
+- Co-owners and owners can also change roles in `/admin` on the Users and Staff tabs. `ADMIN_API_KEY` still works and counts as owner level (see [Admin API](#admin-api)). (The old `ADMIN_EMAILS` setting is gone: it made anyone who signed up with a listed address an admin, without checking the address.)
 - An account with no email cannot receive a password-reset email. A co-owner or owner can make a reset link for it in `/admin` (Users tab).
 - A reset link opens XDS Global (`/#reset=...`). Open AWprox from there the usual way and it asks for the new password.
 
@@ -191,7 +191,7 @@ Roles, lowest to highest: **user, admin, co-owner, owner**. No email is needed f
 | --- | --- |
 | Admin | Overview, Users, Reports, Updates |
 | Co-owner | Those, plus Staff and roles |
-| Owner | Those, plus Server (runtime, feature switches, people and content counts) |
+| Owner | Those, plus API keys and Server (runtime, feature switches, people and content counts) |
 
 The app is pinned to the dock the first time a staff account signs in, and it appears or disappears as the signed-in role changes. The Server view is owner-only on the server too, is read-only, and only ever shows numbers and on/off flags, never keys. The menu only decides what is shown; the server checks the role on every request.
 
@@ -247,9 +247,33 @@ Safety rules built in: every effect ends by itself; everyone gets them, includin
 | Password reset link | Co-owner, owner | A one-time link, the way back in for accounts with no email |
 | Audit log | Admins see their own; co-owners and owners see everyone's | Every staff action. The owner can export it as CSV |
 | Site controls | Owner | Turn sign-ups, guests, AI, home messages and events on or off without a restart, or switch on **maintenance mode** (everyone but staff gets a "back soon" page and the proxy stops for them) |
+| API keys | Owner | Keys for bots and scripts, and the list of every command (see [Admin API](#admin-api)) |
 | Admin apps | Owner | One place to open the Admin Panel, Co-owner Panel and every staff tool. In the OS each opens in its own window |
 
-The Terminal has all of it too: type `admin` for the list (`admin abuse disto 20`, `admin say "text"`, `admin kick name`, `admin site maintenance on`, ...).
+The Terminal has all of it too, except API keys, password reset links and staff notes: type `admin` for the list (`admin abuse disto 20`, `admin say "text"`, `admin kick name`, `admin site maintenance on`, ...).
+
+## Admin API
+
+A bot or a script can do what staff do in the panels: suspend people, post updates and home messages, start events, read the audit log and so on. Every command is an address under `/api/admin` that takes and answers JSON (only `/messages/photo` takes the picture itself, and `/audit.csv` answers CSV).
+
+1. Open **Owner Panel, API keys**, name the key after what will use it ("Discord bot") and give it a rank: Admin or Co-owner.
+2. Copy the key. It is shown only once, because the server keeps just a fingerprint (hash) of it.
+3. Send it as the `x-admin-key` header:
+
+```js
+await fetch('https://your-site.example/api/admin/announce', {
+  method: 'POST',
+  headers: { 'x-admin-key': 'YOUR_KEY', 'content-type': 'application/json' },
+  body: JSON.stringify({ text: 'Back in five minutes', tone: 'info', minutes: 5 }),
+});
+```
+
+The same page lists every command with the rank it needs, an example in JavaScript, PowerShell or curl, and a **Run** button that shows the answer. Run does it for real, so try big things on a test copy first.
+
+- **A key has the limits of its rank**, the same ones as a person: it cannot touch people of the same or a higher rank, and its events have the same time limits. The audit log shows its name and marks it as an API key.
+- **Switch off** stops a key at once and for good. A key also stops while the owner who made it is not an owner. A new password does not stop it.
+- Commands marked **Owner** (site controls, server, tags, keys) refuse every key made here. A script can run them with `ADMIN_API_KEY` from `.env`, which counts as the owner. Make that one long and random: a person chooses it, so 8 wrong tries from one address block it there for up to 15 minutes. If it ever gets out, change it and look through **Staff and roles** and **API keys**: what was made with it stays.
+- Keep keys in a bot, on a server or in a private script. Browsers do not let the web pages of other sites use the API, except the sites in `APP_ORIGINS`.
 
 ## Account sync (your data follows your account)
 

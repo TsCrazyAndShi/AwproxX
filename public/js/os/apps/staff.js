@@ -3,7 +3,7 @@
 import { h } from '../../core/dom.js';
 
 const PANEL_NAMES = { admin: 'Admin Panel', coowner: 'Co-owner Panel' };
-const TOOL_NAMES = { abuse: 'Admin Abuse', messages: 'Home Messages', broadcast: 'Broadcast', audit: 'Audit Log', users: 'Users', reports: 'Reports', updates: 'Updates', staff: 'Staff and Roles', site: 'Site Controls', server: 'Server' };
+const TOOL_NAMES = { abuse: 'Admin Abuse', messages: 'Home Messages', broadcast: 'Broadcast', audit: 'Audit Log', users: 'Users', reports: 'Reports', updates: 'Updates', staff: 'Staff and Roles', site: 'Site Controls', tags: 'User Tags', keys: 'API Keys', server: 'Server' };
 
 export function mount(body, ctx) {
   const as = ['admin', 'coowner'].includes(ctx.args?.as) ? ctx.args.as : '';

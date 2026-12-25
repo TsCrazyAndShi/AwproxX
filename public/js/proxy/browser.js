@@ -13,6 +13,7 @@ import { siteIcon, captureIcon, cachedIcon, siteIconEvents } from './site-icons.
 import { createConnectPanel, statusInfo } from './connect-panel.js';
 import { INTERNAL_RENDERERS, INTERNAL_TITLES } from './browser-pages.js';
 import { go, viewUrl, setViewUrl } from '../core/views.js';
+import { playSound } from '../os/sounds.js';
 
 const MAX_TABS = 30;
 /** What onKey() below answers to: a page that has the keyboard passes these on (public/ax/rt.js). */
@@ -108,8 +109,9 @@ export class ProxyBrowser {
   /** `tor`: a Tor tab, whatever the other tabs use. It is always incognito too, so nothing from it is kept. */
   newTab({ url = '', activate = true, incognito = prefs.get('privacy.incognitoDefault'), internal = 'newtab', tor = false } = {}) {
     if (this.tabs.length >= MAX_TABS) { toast('Too many tabs', { body: `Close a tab before opening another (limit ${MAX_TABS}).`, type: 'warn' }); return null; }
-    const tab = { id: uid('t_'), url: url || '', title: '', icon: '', liveIcon: '', iconSource: '', loading: false, incognito: incognito || tor, tor, blockedReason: '', internal: url ? null : internal, iframe: null, frame: null, needsLoad: Boolean(url), pendingUrl: '', remote: false };
+    const tab = { id: uid('t_'), url: url || '', title: '', icon: '', liveIcon: '', iconSource: '', loading: false, incognito: incognito || tor, tor, blockedReason: '', internal: url ? null : internal, iframe: null, frame: null, heard: '', quiet: false, needsLoad: Boolean(url), pendingUrl: '', remote: false };
     this.tabs.push(tab);
+    if (activate && this.tabs.length > 1) playSound('tabopen'); // the first tab is there by itself
     if (activate) this.activate(tab.id);
     else this.renderTabs();
     if (url && activate) this.loadUrl(tab, url);
@@ -121,6 +123,7 @@ export class ProxyBrowser {
     const i = this.tabs.findIndex((t) => t.id === id);
     if (i < 0) return;
     const [tab] = this.tabs.splice(i, 1);
+    playSound('tabclose');
     tab.frame?.destroy();
     tab.iframe?.remove();
     if (this.internalView?.tabId === id) { this.internalView.destroy?.(); this.internalView = null; }
@@ -274,6 +277,7 @@ export class ProxyBrowser {
       tab.iframe = null;
       tab.frame = null;
       tab.blockedReason = `Tor is not available: ${err.message}`;
+      this.loaded(tab, 'pagefail');
     }
     this.renderTabs();
     this.updateView();
@@ -283,7 +287,7 @@ export class ProxyBrowser {
   ensureIframe(tab) {
     if (!tab.iframe) {
       tab.iframe = h('iframe', { class: 'pb-frame', allow: FRAME_ALLOW, sandbox: FRAME_SANDBOX, title: 'Web page', referrerpolicy: 'no-referrer', hidden: true });
-      tab.iframe.addEventListener('load', () => { if (tab.remote) { tab.loading = false; this.renderTabs(); } });
+      tab.iframe.addEventListener('load', () => { if (tab.remote && tab.iframe.src) { tab.loading = false; this.renderTabs(); this.loaded(tab, 'pageopen'); } }); // without one: the empty page it starts with
       this.viewport.insertBefore(tab.iframe, this.pageHost);
     }
     return tab.iframe;
@@ -306,6 +310,7 @@ export class ProxyBrowser {
     frame.on('page', (page) => this.onPage(tab, page));
     frame.on('open', (url) => this.newTab({ url, activate: true, incognito: tab.incognito, tor: tab.tor })); // a Tor tab's links stay on Tor
     frame.on('key', (e) => this.onKey(e, true));
+    frame.on('saved', () => playSound('download'));
     frame.on('download', (file) => { if (!tab.incognito) downloads.record(file); });
     frame.on('empty', () => { tab.url = ''; tab.title = ''; this.showInternal(tab, 'newtab'); });
   }
@@ -343,6 +348,16 @@ export class ProxyBrowser {
   }
 
   // ================================================================= what the page says
+  /** False while the OS window around it is minimized. */
+  get onScreen() { return this.el.getClientRects().length > 0; }
+
+  /** A page is there: heard only when it is on screen, and not when it came back by itself at the start. */
+  loaded(tab, sound) {
+    const { quiet } = tab;
+    tab.quiet = false;
+    if (!quiet && tab === this.active && !tab.internal && this.onScreen) playSound(sound);
+  }
+
   onPage(tab, page) {
     const look = () => [tab.url, tab.title, tab.loading, tab.liveIcon].join('\n');
     const before = look();
@@ -351,6 +366,10 @@ export class ProxyBrowser {
     tab.url = page.url;
     tab.title = page.title || (moved ? hostOf(page.url) : tab.title);
     tab.loading = page.ready !== 'complete';
+    if (!tab.loading && page.id !== tab.heard) { // once a page: it speaks again when a file came instead of the next one
+      tab.heard = page.id;
+      this.loaded(tab, page.silent ? '' : page.error ? 'pagefail' : 'pageopen'); // silent: a picture, a PDF or the browser's own page about an error, and nobody knows which
+    }
     if (moved) { history.record({ url: tab.url, title: tab.title, incognito: tab.incognito }); this.saveSessionSoon(); }
     else if (named) history.updateTitle(tab.url, tab.title);
     const favicon = page.icon || fallbackFavicon(tab.url);
@@ -580,7 +599,7 @@ export class ProxyBrowser {
   }
 
   onKey(e, fromFrame) {
-    if (!this.el.isConnected || this.el.offsetParent === null) return;
+    if (!this.onScreen) return;
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
     if ((mod || e.altKey) && e.shiftKey && key === 'n') { e.preventDefault(); this.newTab({ activate: true, incognito: true }); }
@@ -602,6 +621,7 @@ export class ProxyBrowser {
       runtime.on('latency', () => this.renderStatus()),
       runtime.on('log', (message) => { if (this.bootEl) this.setBootStep(message); }),
       runtime.on('started', ({ modeChanged }) => {
+        playSound('connected');
         this.renderStatus();
         if (modeChanged) {
           for (const t of this.tabs) { t.frame?.destroy(); t.iframe?.remove(); t.frame = null; t.iframe = null; if (t.url && !t.internal) t.needsLoad = true; }
@@ -683,6 +703,6 @@ export class ProxyBrowser {
     if (open) {
       const blank = this.active && this.active.internal === 'newtab' && !this.active.url;
       this.navigate(open, { newTab: !blank });
-    }
+    } else this.active.quiet = Boolean(this.active.url);
   }
 }

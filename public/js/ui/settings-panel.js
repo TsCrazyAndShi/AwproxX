@@ -172,6 +172,12 @@ registerSettingRenderer('accent', (item) => {
 
 registerSettingRenderer('site-shortcuts', () => h('button', { class: 'btn btn-sm', type: 'button', onclick: () => import('../proxy/shortcuts.js').then((m) => { m.shortcuts.restore(); toast('The built-in sites are back', { type: 'ok' }); }) }, icon('refresh'), 'Restore the built-in sites'));
 
+registerSettingRenderer('sound-picks', (item, ctx) => {
+  const host = h('div', { class: 'snd-picks' }, h('div', { class: 'skeleton', style: { height: '8rem' } }));
+  import('../sound/picks.js').then((m) => mount(host, m.soundPicks(ctx)));
+  return host;
+});
+
 registerSettingRenderer('proxy-profiles', () => {
   const host = h('div', { class: 'set-proxy' }, h('div', { class: 'skeleton', style: { height: '8rem' } }));
   Promise.all([import('../proxy/connect-panel.js')]).then(([m]) => {

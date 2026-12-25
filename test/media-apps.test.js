@@ -1,7 +1,7 @@
 'use strict';
 /**
- * Movies (free, legal films through the AWprox engine, and free movie sites), the Soundboard (CC0 sound files) and the
- * AWprox OS system sounds (Web Audio tones, Settings > Sound). The Chrome part needs Chrome or Edge.
+ * Movies (free, legal films through the AWprox engine, and free movie sites) and the AWprox OS system sounds (Web Audio
+ * tones, Settings > Sound). The Soundboard is in sounds.test.js and sounds-ui.test.js. The Chrome part needs Chrome or Edge.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -32,18 +32,7 @@ test('movies list: free, legal films with a still each, and free movie sites wit
   }
 });
 
-test('soundboard: every sound ships with its credit', () => {
-  const credits = fs.readFileSync(pub('sounds', 'CREDITS.txt'), 'utf8');
-  const app = fs.readFileSync(pub('js', 'os', 'apps', 'soundboard.js'), 'utf8');
-  const files = fs.readdirSync(pub('sounds')).filter((f) => f.endsWith('.mp3'));
-  assert.equal(files.length, 15);
-  for (const f of files) {
-    assert.match(credits, new RegExp(`^${f.replace('.', '\\.')} .*https://freesound\\.org/people/`, 'm'), `${f}: credited`);
-    assert.ok(app.includes(`['${f.slice(0, -4)}', `), `${f}: on a pad`);
-  }
-});
-
-test('movies, soundboard and system sounds in AWprox OS', { skip: chrome ? false : 'no Chrome found', timeout: 180000 }, async (t) => {
+test('movies and system sounds in AWprox OS', { skip: chrome ? false : 'no Chrome found', timeout: 180000 }, async (t) => {
   const puppeteer = require('puppeteer-core');
   // archive.org is refused here, so a film cannot load (the app must say so) and nothing leaves this machine.
   const srv = await startTestServer({ PROXY_BLOCKED_HOSTNAMES: 'archive\\.org$' });
@@ -57,13 +46,10 @@ test('movies, soundboard and system sounds in AWprox OS', { skip: chrome ? false
     localStorage.setItem('awx.os.profile', JSON.stringify({ deviceName: 'T', displayName: 'Sam', avatarColor: 10, mode: 'guest', setupDone: true, setupStep: 0, setupDraft: {}, pin: null, fails: 0, lockedUntil: 0, createdAt: Date.now() }));
     localStorage.setItem('awx.os.welcomed', 'true');
     localStorage.removeItem('awx.os.session');
-    // Count the OS's tones, and note every sound or film that starts playing.
+    // Count the OS's tones.
     window.__tones = 0;
     const osc = AudioContext.prototype.createOscillator;
     AudioContext.prototype.createOscillator = function () { window.__tones++; return osc.call(this); };
-    window.__played = [];
-    const play = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () { window.__played.push(this.src); return play.call(this); };
   });
   await gotoApp(page, srv.base, '/os', { waitUntil: 'networkidle2' });
   await page.waitForSelector('.os-dock', { timeout: 20000 });
@@ -107,13 +93,6 @@ test('movies, soundboard and system sounds in AWprox OS', { skip: chrome ? false
     assert.equal(await page.$$eval('.movie-site', (s) => s.length), 4);
     await page.click('.movie-site');
     assert.equal(await page.evaluate(() => window.__opened), 'site:https://tubitv.com/', 'a movie site opens in a window of its own, not the Browser');
-  });
-
-  await t.test('a Soundboard pad plays its sound', async () => {
-    await page.evaluate(() => window.__os.desktop.launch('soundboard'));
-    await page.waitForSelector('.soundboard-pad');
-    await page.click('.soundboard-pad');
-    await page.waitForFunction(() => window.__played.some((s) => s.endsWith('/sounds/applause.mp3')), { timeout: 5000 });
   });
 
   assert.deepEqual(problems, []);

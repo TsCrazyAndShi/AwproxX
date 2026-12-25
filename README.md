@@ -250,7 +250,7 @@ Safety rules built in: every effect ends by itself; everyone gets them, includin
 | API keys | Owner | Keys for bots and scripts, and the list of every command (see [Admin API](#admin-api)) |
 | Admin apps | Owner | One place to open the Admin Panel, Co-owner Panel and every staff tool. In the OS each opens in its own window |
 
-The Terminal has all of it too, except API keys, password reset links and staff notes: type `admin` for the list (`admin abuse disto 20`, `admin say "text"`, `admin kick name`, `admin site maintenance on`, ...).
+The Terminal has most of it too (not reports, user tags, API keys, password reset links, staff notes and the CSV file): type `admin` for the list (`admin abuse disto 20`, `admin say "text"`, `admin kick name`, `admin site maintenance on`, ...).
 
 ## Admin API
 
@@ -314,8 +314,12 @@ The **Movies** app lists free, legal full-length films and plays them in AWprox 
 
 ## Sounds
 
-- **System sounds:** AWprox OS plays short tones of its own, made in the browser with Web Audio (no sound files), when it starts, when windows open and close, for notifications and error messages, and when the screen unlocks (`public/js/os/sounds.js`). **Settings > Sound** turns them off and sets the volume. They stay quiet while the panic screen is up, while the tab is hidden, and until you have clicked or typed on the page (browsers only allow sound after that).
-- **Soundboard:** an app with 15 sound effects (applause, drum roll, air horn, sad trombone and more). They are CC0 recordings from Freesound; who made each one is in `public/sounds/CREDITS.txt`. They play at the Settings > Sound volume.
+- **System sounds:** AWprox OS plays short tones of its own, made in the browser with Web Audio, when it starts, when windows open and close, for notifications and error messages, and when the screen unlocks (`public/js/os/sounds.js`).
+- **Proxy browser sounds:** quiet tones for a new tab, a closed tab, a page that opened, a page that could not open, a download, and the proxy connecting. Pages are heard only in the tab on screen, and what comes back by itself at the start is silent. Also silent: a page that is only a picture or a PDF, and a file that a page makes by itself.
+- **Settings > Sound**, in AWprox OS and in the proxy browser, turns either kind off, sets the volume, and gives each of these twelve sounds another one: any from the Soundboard, one of your own, or none. They stay quiet while the panic screen is up, while the tab is hidden, and until you have clicked or typed on the page (browsers only allow sound after that). An iPhone or iPad plays sound files at its own volume; there only 0 counts.
+- **Soundboard:** an app with 1,244 sounds in 16 groups, each with a picture, and a search. A click plays one at the Settings > Sound volume; **Stop all** ends them.
+- **Your own sounds:** **Add your own** takes a sound file (up to 10 MB; MP3, WAV and OGG work), a name and a picture. They stay in that browser and are not uploaded, so account sync does not carry them: where a picked sound is missing, the default plays. Recovery's **Erase everything** removes them.
+- **Where they come from:** all 1,244 are CC0 (no rights reserved), from Kenney, Wyzowl, and authors on OpenGameArt and Freesound (`public/sounds/CREDITS.txt`), about 30 MB together. `scripts/build-sounds.js` copied them and wrote the list; its first lines say from what.
 
 ## Site shortcuts
 
@@ -373,6 +377,6 @@ Verified by automated tests in this repository (`npm test`): accounts and sessio
 
 ## Data and trademarks
 
-The films in the Movies app are public domain in the US or under Creative Commons BY licenses, as their Internet Archive records say; the stills in `public/img/movies` are frames from those films. The Soundboard's sounds are CC0 (`public/sounds/CREDITS.txt`). The Movies and Soundboard app pictures are Fluent Emoji 3D (MIT, `public/img/apps/LICENSE.txt`).
+The films in the Movies app are public domain in the US or under Creative Commons BY licenses, as their Internet Archive records say; the stills in `public/img/movies` are frames from those films. The Soundboard's sounds are CC0 (`public/sounds/CREDITS.txt`). The pictures of the sounds and of the Movies and Soundboard apps are Fluent Emoji 3D (MIT, `public/img/sounds/LICENSE.txt` and `public/img/apps/LICENSE.txt`).
 
 `public/js/games/nowgg-data.js` lists 760 now.gg games (names, genres, ratings where now.gg shows them, play links) gathered from now.gg's public pages, and `public/img/games` holds small copies of their icons and covers; regenerate both with `npm run build:catalog`. Game names, icons and covers belong to their publishers. The site icons in `public/img/sites` belong to their sites and are only used to link to them. This project does not distribute games: they run on now.gg. Use now.gg and other sites only in line with their terms of service and the rules of your network.

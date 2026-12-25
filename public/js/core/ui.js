@@ -2,13 +2,14 @@
 import { h, on, motionOn } from './dom.js';
 import { icon } from './icons.js';
 
+/** Where all of these go. In full screen only what is inside the full-screen element shows: a window, or the proxy browser. Never the panic screen. */
+const place = () => { const full = document.fullscreenElement; return full?.matches('.wm-win, .pb') ? full : document.body; };
+
 // ---------------------------------------------------------------- toasts
 let toastHost = null;
 function host() {
-  if (!toastHost || !toastHost.isConnected) {
-    toastHost = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' });
-    document.body.appendChild(toastHost);
-  }
+  toastHost ||= h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' });
+  if (toastHost.parentNode !== place()) place().appendChild(toastHost);
   return toastHost;
 }
 
@@ -90,7 +91,7 @@ export function modal(content, { title = '', actions = [], onClose, dismissible 
   };
   document.addEventListener('keydown', onKey, true);
   if (dismissible) backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) api.close(undefined); });
-  document.body.appendChild(backdrop);
+  place().appendChild(backdrop);
   openModals.push(api);
   setTimeout(() => (box.querySelector('[autofocus],input,textarea,select') || bar.querySelector('.btn-primary') || bar.querySelector('button'))?.focus(), 30);
   return api;
@@ -172,7 +173,7 @@ export function contextMenu(items, { x = 0, y = 0, anchor, align = 'left' } = {}
     });
     el.appendChild(row);
   }
-  document.body.appendChild(el);
+  place().appendChild(el);
   const r = { width: el.offsetWidth, height: el.offsetHeight }; // its real size: a measured box would include the pop-in shrink, and the menu would not fit
   if (anchor) {
     const a = anchor.getBoundingClientRect();
@@ -214,7 +215,7 @@ export function enableTooltips() {
     hideTip();
     tipTimer = setTimeout(() => {
       tipEl = h('div', { class: 'tooltip', role: 'tooltip' }, text);
-      document.body.appendChild(tipEl);
+      place().appendChild(tipEl);
       const a = target.getBoundingClientRect();
       const t = tipEl.getBoundingClientRect();
       const below = target.getAttribute('data-tip-pos') !== 'top';

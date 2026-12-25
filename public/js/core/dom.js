@@ -75,6 +75,15 @@ export function* windowsIn(win, depth = 0) {
   if (depth < 4) for (const f of win.document.querySelectorAll('iframe')) if (f.contentWindow) yield* windowsIn(f.contentWindow, depth + 1);
 }
 
+/** This window and AWprox's own pages around it, up to the tab. */
+export function* windowsAround() {
+  for (let w = window; ; w = w.parent) {
+    try { if (!w.document) return; } catch { return; /* another address */ }
+    yield w;
+    if (w === w.parent) return;
+  }
+}
+
 export function on(target, type, handler, options) {
   target.addEventListener(type, handler, options);
   return () => target.removeEventListener(type, handler, options);

@@ -74,6 +74,7 @@ class ProxyFrame extends Emitter {
 
   /** The browser saves a file from here. Of Tor and I2P nothing is listed. */
   saved({ url, name, size }) {
+    this.emit('saved');
     if (this.route === 'ax' && isWeb(url)) this.emit('download', { url, name: String(name || '').slice(0, 200) || new URL(url).pathname.split('/').pop() || url, size: Number(size) || 0 });
   }
 

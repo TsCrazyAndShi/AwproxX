@@ -5,7 +5,7 @@ import { prefs } from './prefs.js';
 import { cloakConfig, setCloakOverride } from './cloak.js';
 import { forgetView, isTop } from './views.js';
 import { crosDesktop } from './cros-screen.js';
-import { windowsIn } from './dom.js';
+import { windowsAround, windowsIn } from './dom.js';
 
 export const PANIC_ACTIONS = [
   { id: 'hide', label: 'Hide the screen', desc: 'Covers the page with a blank screen, silences media and swaps the tab title and icon. Press the key again to come back.' },
@@ -62,7 +62,8 @@ export const panicKeys = () => { const c = panicConfig(); return [c.on && c.comb
 let cover = null;
 let paused = [];
 
-export const isHidden = () => Boolean(cover);
+/** Whether a panic screen covers this page: its own, or the one of a page around it. */
+export const isHidden = () => [...windowsAround()].some((w) => w.document.getElementById('awx-panic'));
 
 /** Covers the page: look 'blank' is a white screen, 'cros' the backup key's Chromebook-style desktop. */
 export function hideScreen({ silence = true, look = 'blank' } = {}) {
@@ -103,7 +104,7 @@ export function showScreen() {
   cover = null;
   if (document.body) document.body.inert = false;
   window.dispatchEvent(new CustomEvent('awx:panic', { detail: { hidden: false } }));
-  for (const m of paused) { try { m.play()?.catch(() => {}); } catch { /* ignore */ } }
+  for (const m of paused) if (m.isConnected) { try { m.play()?.catch(() => {}); } catch { /* ignore */ } } // what left the page meanwhile, no key would find again
   paused = [];
   for (const w of windowsIn(window)) w.__awxPages?.play();
   setCloakOverride(null);

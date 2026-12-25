@@ -255,7 +255,7 @@ function settingsPage() {
   const root = h('div', { class: 'pb-settings-host' }, h('div', { class: 'skeleton', style: { height: '16rem' } }));
   import('../ui/settings-panel.js')
     .then((m) => {
-      const panel = m.createSettingsPanel({ categories: ['browser', 'proxy', 'privacy', 'appearance', 'performance'] });
+      const panel = m.createSettingsPanel({ categories: ['browser', 'proxy', 'privacy', 'appearance', 'sound', 'performance'] });
       mount(root, panel.el);
       root._destroy = panel.destroy;
     })

@@ -1,6 +1,20 @@
-Sound effects for the Soundboard app (public/js/os/apps/soundboard.js). Every one is from Freesound (https://freesound.org)
-and was released under Creative Commons 0 (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/): no rights reserved.
-Saved as Freesound's MP3 previews. Thank you to the people who recorded them.
+The sounds of the Soundboard app and of Settings > Sound. Every one was released under Creative Commons 0
+(CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/): no rights reserved. Thank you to the people who made them.
+
+In lib/, copied by scripts/build-sounds.js:
+
+casino-audio, digital-audio, impact-sounds, interface-sounds, music-jingles, rpg-audio, sci-fi-sounds, ui-audio
+  606 sounds by Kenney, https://kenney.nl
+opengameart
+  290 sounds by authors on OpenGameArt, https://opengameart.org
+freesound
+  13 sounds by authors on Freesound, https://freesound.org, through the FSD50K dataset, https://zenodo.org/records/4060432
+  These three sets come from the npm package game-sound-effects 0.2.5, which trimmed and levelled them. Its list of who
+  made each OpenGameArt and Freesound sound is more-sounds.json in https://github.com/ChrisWu132/game-sfx
+all other folders
+  320 sounds of the SFX Kit by Wyzowl, https://github.com/wyzowl/sfx-kit, from the npm package sfx-brain-kit 1.0.1
+
+In this folder, saved as Freesound's MP3 previews:
 
 applause.mp3  Applause: "applause006.mp3" by tec_studio, https://freesound.org/people/tec_studio/sounds/361557/
 drumroll.mp3  Drum roll: "Christmas Drum Roll.wav" by Teaganbear, https://freesound.org/people/Teaganbear/sounds/672596/

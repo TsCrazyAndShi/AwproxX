@@ -77,6 +77,32 @@
 .panic-action input { margin-top: 0.25rem; }
 .panic-action .dim { font-size: 0.82rem; }
 
+/* The board of sounds (js/sound/board.js): the Soundboard app, and picking a sound here */
+.snd { display: flex; flex-direction: column; gap: 0.7rem; flex: 1; container-type: inline-size; }
+.snd-bar { flex-wrap: wrap; }
+.snd-bar .set-search-wrap { flex-basis: 12rem; }
+.snd-groups { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.snd-groups .chip { flex: none; min-height: 1.75rem; cursor: pointer; }
+.snd-groups .chip:hover { color: var(--text); border-color: var(--border-strong); }
+.snd-groups .chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+@container (max-width: 34rem) { .snd-groups { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.3rem; } }
+.snd-list { flex: 1 1 0; min-height: 11.5rem; overflow-y: auto; } /* two rows at least: on a small screen the app or the dialog scrolls */
+.snd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); gap: 0.55rem; padding: 3px; }
+.snd-tile { position: relative; }
+.snd-pad { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; width: 100%; height: 100%; padding: 0.7rem 0.4rem; border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--glass); font-size: 0.78rem; font-weight: 560; line-height: 1.25; overflow-wrap: anywhere; transition: transform 0.08s ease, background var(--dur); }
+.snd-pad:hover { background: var(--glass-hover); }
+.snd-pad:active { transform: scale(0.96); }
+.snd-pad[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.snd-pad img { width: 2.6rem; height: 2.6rem; object-fit: contain; }
+.snd-del { position: absolute; top: 0.25rem; right: 0.25rem; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; padding: 0; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--bg-3); font-size: 0.72rem; }
+.snd-del:hover { background: var(--err); color: #fff; }
+.snd-more { display: flex; margin: 0.8rem auto 0.2rem; }
+.modal .snd { min-height: min(34rem, 60vh); }
+.snd-picks { flex: 1; min-width: 0; }
+.snd-picks h3 { margin: 0.6rem 0 0.2rem; font-size: 0.85rem; color: var(--text-2); }
+.snd-picks .sync-row { gap: 0.4rem; }
+.snd-picks .truncate { flex: none; max-width: 45%; }
+
 /* Account sync panel */
 .sync-row { display: flex; align-items: center; gap: 0.8rem; padding: 0.35rem 0; }
 .sync-row + .sync-row { border-top: 1px solid var(--border); }

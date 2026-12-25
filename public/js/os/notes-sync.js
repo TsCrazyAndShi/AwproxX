@@ -12,6 +12,7 @@ const MAX_TOTAL = 450 * 1024;
 const KEEP_TOMBSTONES = 30 * 86_400_000;
 const KNOWN = 'sync.notes.known'; // ids of the files here at the last read or write, to notice a deletion
 const TOMB = 'sync.notes.tomb'; // id -> when it was deleted
+const HOME = 'sync.notes.home'; // when the file system was made that those files were in
 
 const empty = () => ({ notes: {}, deleted: {} });
 
@@ -49,6 +50,12 @@ async function folderAt(path) {
 async function read() {
   await vfs.init();
   const out = empty();
+  const home = vfs.get(ROOT).created;
+  if (local.get(HOME) !== home) { // new, or only in memory: the browser had no room to open or to keep the old one, and nobody deleted what was in it
+    local.remove(KNOWN);
+    sync.mark('notes', { at: 1, hash: '' }); // so the account's copy is merged into it, not replaced by it
+    local.set(HOME, home);
+  }
   const tomb = local.get(TOMB, {});
   const known = new Set(local.get(KNOWN, []));
   let total = 0;
@@ -73,25 +80,26 @@ async function read() {
 async function write(value) {
   await vfs.init();
   const here = new Map(textFiles().filter((n) => n.sid).map((n) => [n.sid, n]));
-  for (const [sid, note] of Object.entries(value?.notes || {})) {
-    const hasText = typeof note.text === 'string';
-    let node = here.get(sid);
-    if (!node && !hasText) continue; // too big to sync, and never on this device
-    const folder = await folderAt(note.path ?? 'Notes'); // copies saved before folders synced hold only notes
-    if (!node) {
-      node = await vfs.writeFile(folder, note.name, note.text, note.mime || 'text/markdown');
-    } else {
-      if (node.parent !== folder) await vfs.move(node.id, folder);
-      if (hasText && (await vfs.readText(node.id).catch(() => '')) !== note.text) await vfs.update(node.id, note.text);
-      if (vfs.get(node.id).name !== note.name && !vfs.byName(folder, note.name)) await vfs.rename(node.id, note.name);
-    }
-    await vfs.setMeta(node.id, { sid, pinned: Boolean(note.pinned), modified: hasText ? note.modified || Date.now() : node.modified, syncNewer: hasText ? 0 : note.modified || Date.now() });
-  }
-  for (const [sid, when] of Object.entries(value?.deleted || {})) {
+  for (const [sid, when] of Object.entries(value?.deleted || {})) { // first: that makes room
     const node = here.get(sid);
     if (node && (node.modified || 0) <= when) await vfs.remove(node.id);
   }
   local.set(TOMB, value?.deleted || {});
+  for (const [sid, note] of Object.entries(value?.notes || {})) { // one that is refused ends this with the reason, and the account keeps it
+    const hasText = typeof note.text === 'string';
+    const node = here.get(sid);
+    if (!node && !hasText) continue; // too big to sync, and never on this device
+    const folder = await folderAt(note.path ?? 'Notes'); // copies saved before folders synced hold only notes
+    const meta = { sid, pinned: Boolean(note.pinned), modified: hasText ? note.modified || Date.now() : node.modified, syncNewer: hasText ? 0 : note.modified || Date.now() };
+    if (!node) {
+      await vfs.writeFile(folder, note.name, note.text, note.mime || 'text/markdown', meta); // with its id at once: a file left without one would count as another note
+    } else {
+      if (node.parent !== folder) await vfs.move(node.id, folder);
+      if (hasText && (await vfs.readText(node.id).catch(() => '')) !== note.text) await vfs.update(node.id, note.text);
+      if (vfs.get(node.id).name !== note.name && !vfs.byName(folder, note.name)) await vfs.rename(node.id, note.name);
+      await vfs.setMeta(node.id, meta);
+    }
+  }
   local.set(KNOWN, textFiles().filter((n) => n.sid).map((n) => n.sid)); // only what is really here: a file this device never had is not "deleted"
 }
 

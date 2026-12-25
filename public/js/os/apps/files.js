@@ -86,7 +86,7 @@ export function mount(body, ctx) {
     mountEl(side, h('div', { class: 'fm-side-label' }, 'Places'),
       h('button', { class: `fm-place ${cwd === ROOT ? 'on' : ''}`, type: 'button', onclick: () => go(ROOT) }, icon('drive'), 'This device'),
       ...PLACES.map(([name, ic]) => { const d = vfs.dir(name); return d ? place(d, ic) : null; }),
-      h('div', { class: 'fm-quota' }, h('div', { class: 'dim' }, `${vfs.stats().files} files`), h('div', { class: 'fm-bar' }, h('span', { style: { width: `${Math.min(100, (vfs.stats().bytes / (200 * 1048576)) * 100)}%` } })), h('div', { class: 'dim' }, `${formatBytes(vfs.stats().bytes)} used`), vfs.persistent ? null : h('div', { class: 'notice warn', style: { marginTop: '0.5rem' } }, icon('alert'), h('div', {}, 'Browser storage is blocked, so files vanish when you close this tab.'))));
+      h('div', { class: 'fm-quota' }, h('div', { class: 'dim' }, `${vfs.stats().files} files`), h('div', { class: 'fm-bar' }, h('span', { style: { width: `${Math.min(100, (vfs.stats().bytes / (200 * 1048576)) * 100)}%` } })), h('div', { class: 'dim' }, `${formatBytes(vfs.stats().bytes)} used`), vfs.persistent ? null : h('div', { class: 'notice warn', style: { marginTop: '0.5rem' } }, icon('alert'), h('div', {}, 'Browser storage is full or blocked, so files vanish when you close this tab.'))));
   }
 
   function place(d, ic) {

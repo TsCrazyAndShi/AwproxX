@@ -88,6 +88,9 @@ class History extends Emitter {
 
   get persistent() { return this.store.persistent; }
 
+  /** Saves an entry. Without room for it, it is listed until the page closes. */
+  _keep(entry) { this.store.set(entry.id, entry).catch(() => {}); }
+
   /** Record a visit unless history is off or the tab is incognito. */
   async record({ url, title, icon, incognito }) {
     if (incognito || !prefs.get('browser.saveHistory') || !/^https?:/i.test(url)) return;
@@ -98,13 +101,13 @@ class History extends Emitter {
       recent.visitedAt = now;
       if (title) recent.title = title;
       if (icon) recent.icon = icon;
-      this.store.set(recent.id, recent);
+      this._keep(recent);
       this.emit('change');
       return;
     }
     const entry = { id: uid('h_'), url, title: (title || url).slice(0, 200), icon: icon || '', visitedAt: now };
     this.cache.unshift(entry);
-    this.store.set(entry.id, entry);
+    this._keep(entry);
     if (this.cache.length > MAX_HISTORY) {
       for (const old of this.cache.splice(MAX_HISTORY)) this.store.delete(old.id);
     }
@@ -117,7 +120,7 @@ class History extends Emitter {
     if (!e) return;
     if (title) e.title = title.slice(0, 200);
     if (icon) e.icon = icon;
-    this.store.set(e.id, e);
+    this._keep(e);
     this.emit('change');
   }
 

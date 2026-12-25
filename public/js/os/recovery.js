@@ -86,7 +86,7 @@ export async function showRecovery(root, { results = [], onExit }) {
         h('h2', {}, 'What was detected'),
         h('div', { class: 'card stack-sm' },
           h('div', { class: 'row' }, h('span', { class: `dot ${st.localStorage ? 'ok' : 'err'}` }), `Settings storage: ${st.localStorage ? 'available' : 'blocked by the browser'}`),
-          h('div', { class: 'row' }, h('span', { class: `dot ${st.indexedDB ? 'ok' : 'err'}` }), `File storage: ${st.indexedDB ? 'available' : 'blocked by the browser'}`),
+          h('div', { class: 'row' }, h('span', { class: `dot ${st.indexedDB ? 'ok' : 'err'}` }), `File storage: ${st.indexedDB ? 'available' : 'full, or blocked by the browser'}`),
           st.estimate ? h('div', { class: 'dim' }, `Using ${formatBytes(st.estimate.usage || 0)} of ${formatBytes(st.estimate.quota || 0)}`) : null,
           ...results.map((r) => h('div', { class: 'row' }, h('span', { class: `dot ${r.state === 'ok' ? 'ok' : r.state === 'warn' ? 'warn' : 'err'}` }), `${r.label}${r.detail ? `: ${r.detail}` : ''}`))),
         h('h2', {}, 'Activity'), log)));

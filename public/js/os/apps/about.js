@@ -28,7 +28,7 @@ export function mount_(body, ctx) {
       ['Server', server ? 'Online' : 'Not reachable'],
       ['Proxy', runtime.status === 'ready' ? `Connected via ${runtime.label}${runtime.latencyMs != null ? ` (${runtime.latencyMs} ms)` : ''}` : runtime.status === 'idle' ? 'Not connected' : runtime.status],
       ['Accounts', auth.offline ? 'Unavailable' : auth.features.signups ? 'Sign-ups open' : 'Sign-ups closed'],
-      ['Files', `${vs.files} file(s), ${formatBytes(vs.bytes)}${vfs.persistent ? '' : ' (not persistent: browser storage is blocked)'}`],
+      ['Files', `${vs.files} file(s), ${formatBytes(vs.bytes)}${vfs.persistent ? '' : ' (not persistent: browser storage is full or blocked)'}`],
       ['Browser storage', est ? `${formatBytes(est.usage || 0)} of ${formatBytes(est.quota || 0)}` : 'Unknown'],
       ['Secure context', window.isSecureContext ? 'Yes' : 'No (service workers and calls need https)'],
       ['Screen', `${screen.width} x ${screen.height} @${window.devicePixelRatio}x`],

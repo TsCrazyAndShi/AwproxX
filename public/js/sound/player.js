@@ -57,9 +57,7 @@ export async function addOwn({ file, name = '', picture, signal }) {
   if (!(await playable(file))) throw new Error('This browser cannot play that file. MP3, WAV and OGG files work.');
   const own = { name: (name.trim() || file.name.replace(/\.[^.]*$/, '')).slice(0, 60) || 'My sound', sound: new Blob([file], { type: file.type }), picture: picture ? await shrink(picture) : null, at: Date.now() };
   if (signal?.aborted) return;
-  const id = uid('own_');
-  await store.set(id, own);
-  if (!(await store.get(id))) throw new Error('This browser has no room left for it.'); // a full one takes it first and drops it afterwards
+  await store.set(uid('own_'), own);
 }
 
 export async function removeOwn(id) {

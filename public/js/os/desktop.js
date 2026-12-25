@@ -489,9 +489,11 @@ export class Desktop extends Emitter {
       const folder = vfs.dir('Desktop');
       const make = async (kind) => {
         if (!folder) return;
-        const node = kind === 'folder' ? await vfs.mkdir(folder.id, 'New folder') : await vfs.writeFile(folder.id, 'New note.md', '# New note\n\n', 'text/markdown');
-        this.icons.select(`node:${node.id}`);
-        if (kind === 'note') this.os.openFile(node);
+        try {
+          const node = kind === 'folder' ? await vfs.mkdir(folder.id, 'New folder') : await vfs.writeFile(folder.id, 'New note.md', '# New note\n\n', 'text/markdown');
+          this.icons.select(`node:${node.id}`);
+          if (kind === 'note') this.os.openFile(node);
+        } catch (err) { toast(`Could not create the ${kind}`, { body: err.message, type: 'err' }); }
       };
       contextMenu([
         { label: 'New folder', icon: 'folder-plus', onClick: () => make('folder') },

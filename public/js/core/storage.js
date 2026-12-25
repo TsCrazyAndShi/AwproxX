@@ -103,12 +103,24 @@ function reqToPromise(req) {
   });
 }
 
+const NO_ROOM = 'This browser has no room left.';
+const noRoom = (err) => err?.name === 'QuotaExceededError';
+
+/** Waits until the browser has really kept what was written: a full one takes every put() and drops it afterwards. */
+function kept(transaction) {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(noRoom(transaction.error) ? new Error(NO_ROOM) : transaction.error || new Error('This browser could not save it.'));
+  });
+}
+
 export function createIdbStore(name) {
   const dbName = `awx-${name}`;
   const fallback = new Map();
   const events = new Emitter();
   let dbPromise = null;
   let usingFallback = !idbState.available;
+  let full = false; // the disk had no room even to open the database: nothing can be read now, and nothing saved
 
   function open() {
     if (usingFallback) return Promise.resolve(null);
@@ -130,7 +142,8 @@ export function createIdbStore(name) {
         db.onversionchange = () => db.close();
         resolve(db);
       };
-      req.onerror = req.onblocked = () => {
+      req.onerror = req.onblocked = (e) => {
+        full = e.type === 'error' && noRoom(req.error);
         usingFallback = true;
         idbState.failed.add(name);
         resolve(null);
@@ -155,12 +168,14 @@ export function createIdbStore(name) {
     async get(key) {
       return tx('readonly', (s) => (s ? reqToPromise(s.get(key)) : fallback.get(key)));
     },
+    /** Settles once the browser has kept the value; rejects with a reason that can be shown when it did not. */
     async set(key, value) {
       await tx('readwrite', (s) => {
+        if (!s && full) throw new Error(NO_ROOM);
         if (!s) { fallback.set(key, value); return undefined; }
-        const done = reqToPromise(s.put(value, key));
+        s.put(value, key);
         s.transaction.commit?.(); // now: a browser drops what is still open when its page goes away
-        return done;
+        return kept(s.transaction);
       });
       events.emit('change', { key, type: 'set' });
     },

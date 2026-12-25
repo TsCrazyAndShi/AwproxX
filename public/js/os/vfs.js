@@ -14,38 +14,39 @@ class Vfs extends Emitter {
   constructor() {
     super();
     this.ready = null;
-    this.persistent = true;
     this.cache = new Map();
+    this.unsaved = new Set(); // default folders the browser had no room for: they are only in memory
   }
 
-  /** Opens storage and creates the default folders on first run. Throws if storage is unusable. */
+  get persistent() { return nodes.persistent && blobs.persistent && !this.unsaved.size; }
+
+  /** Opens storage and creates the default folders on first run; without room for them they stay in memory. Throws if storage cannot be read. */
   init() {
     if (!this.ready) {
       this.ready = (async () => {
-        const root = await nodes.get(ROOT);
-        if (!root) {
-          const now = Date.now();
-          await nodes.set(ROOT, { id: ROOT, parent: null, name: 'This device', type: 'dir', created: now, modified: now });
-          for (const name of DEFAULT_DIRS) {
-            const id = uid('n_');
-            await nodes.set(id, { id, parent: ROOT, name, type: 'dir', created: now, modified: now, system: true });
-          }
+        for (const [id, n] of await nodes.entries()) this.cache.set(id, n);
+        const first = !this.get(ROOT);
+        const now = Date.now();
+        for (const name of first ? DEFAULT_DIRS : ['Desktop']) { // installs from before the desktop existed lack only that one
+          if (!this.dir(name)) this.unsaved.add({ id: uid('n_'), parent: ROOT, name, type: 'dir', created: now, modified: now, system: true });
         }
-        this.persistent = nodes.persistent && blobs.persistent;
-        const all = await nodes.entries();
-        for (const [id, n] of all) this.cache.set(id, n);
-        if (!this.byName(ROOT, 'Desktop')) { // installs from before the desktop existed
-          const id = uid('n_'); const now = Date.now();
-          await this._put({ id, parent: ROOT, name: 'Desktop', type: 'dir', created: now, modified: now, system: true });
-        }
+        if (first) this.unsaved.add({ id: ROOT, parent: null, name: 'This device', type: 'dir', created: now, modified: now }); // last: when only some of them had room, the next start makes the rest
+        for (const n of this.unsaved) this.cache.set(n.id, n);
+        await this._saveFolders().catch(() => { /* no room: `persistent` says so */ });
       })();
     }
     return this.ready;
   }
 
+  /** Saves a node, and lists it only once the browser has kept it: what shows is there after a reload. */
   async _put(node) {
-    this.cache.set(node.id, node);
+    await this._saveFolders();
     await nodes.set(node.id, node);
+    this.cache.set(node.id, node);
+  }
+
+  async _saveFolders() {
+    for (const n of this.unsaved) { await nodes.set(n.id, n); this.unsaved.delete(n); }
   }
 
   list(parent) {
@@ -88,12 +89,12 @@ class Vfs extends Emitter {
     return node;
   }
 
-  async writeFile(parent, name, data, mime = '') {
+  async writeFile(parent, name, data, mime = '', meta = {}) {
     const blob = data instanceof Blob ? data : new Blob([data], { type: mime || 'text/plain' });
     const now = Date.now();
-    const node = { id: uid('n_'), parent, name: this.uniqueName(parent, Vfs.clean(name)), type: 'file', mime: blob.type || mime || 'application/octet-stream', size: blob.size, created: now, modified: now };
+    const node = { id: uid('n_'), parent, name: this.uniqueName(parent, Vfs.clean(name)), type: 'file', mime: blob.type || mime || 'application/octet-stream', size: blob.size, created: now, modified: now, ...meta };
     await blobs.set(node.id, blob);
-    await this._put(node);
+    try { await this._put(node); } catch (err) { await blobs.delete(node.id).catch(() => {}); throw err; } // or its content would take up room that nobody sees
     this.emit('change', { parent });
     return node;
   }
@@ -188,6 +189,7 @@ class Vfs extends Emitter {
     await nodes.clear();
     await blobs.clear();
     this.cache.clear();
+    this.unsaved.clear();
     this.ready = null;
   }
 }

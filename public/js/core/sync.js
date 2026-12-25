@@ -85,8 +85,8 @@ class SyncEngine extends Emitter {
 
   async one(adapter, remote) {
     const { key } = adapter;
+    const mine = await adapter.read(); // may find that this device starts over (os/notes-sync.js)
     const k = this.meta().keys[key] || {};
-    const mine = await adapter.read();
     const changed = hashOf(mine) !== k.hash;
     if (!remote) { if (adapter.isEmpty?.(mine)) return; await this.push(adapter, 0); return; }
     if (remote.updatedAt > (k.at || 0)) {

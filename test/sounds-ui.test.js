@@ -211,6 +211,7 @@ test('the Soundboard: search, groups, a picture on every sound, and your own', o
     assert.ok(await page.$eval('.snd-pad img', (i) => i.decode().then(() => i.naturalWidth > 0)), 'and a picture of ours');
 
     await start();
+    await page.waitForSelector('.snd-del'); // your own come out of the browser's storage a moment after the others
     assert.deepEqual((await names()).slice(0, 3), ['My horn', '<b>Horn</b> of mine', 'Applause'], 'on top of all');
     await find('horn mine');
     assert.deepEqual(await names(), ['<b>Horn</b> of mine']);
@@ -382,7 +383,7 @@ test('Settings > Sound: another sound for a moment, none, and back', options, as
     await button('Add your own');
     await (await page.waitForSelector('.modal input[type=file]')).uploadFile(long);
     await button('Add');
-    await page.waitForFunction(() => document.querySelector('.modal .error-text:not([hidden])')?.textContent === 'This browser has no room left for it.');
+    await page.waitForFunction(() => document.querySelector('.modal .error-text:not([hidden])')?.textContent === 'This browser has no room left.');
     assert.equal(await page.evaluate(async () => (await (await import('/js/sound/player.js')).ownSounds()).length), 0);
     await button('Cancel');
     await button('Done');

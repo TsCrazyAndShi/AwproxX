@@ -69,8 +69,8 @@ export function mount(body, ctx) {
       btn('Bold', 'bold', wrap('**')), btn('Italic', 'italic', wrap('*')), btn('Heading', 'hash', linePrefix('# ')), btn('List', 'list', linePrefix('- ')), btn('Code', 'terminal', wrap('`')),
       h('span', { class: 'grow' }),
       h('div', { class: 'segmented' }, h('button', { type: 'button', 'aria-pressed': String(!preview), onclick: () => { preview = false; paintEditor(); } }, 'Write'), h('button', { type: 'button', 'aria-pressed': String(preview), onclick: () => { preview = true; paintEditor(); } }, 'Preview')),
-      btn(vfs.get(current?.id)?.pinned ? 'Unpin note' : 'Pin note', 'pin', async () => { if (current) { await vfs.setMeta(current.id, { pinned: !vfs.get(current.id)?.pinned }); paintBar(); } }),
-      btn('Duplicate note', 'copy', async () => { if (current) { const base = titleOf(area.value); const copy = await vfs.writeFile(folder.id, `${base} copy.md`, area.value, 'text/markdown'); refresh(); await openNode(copy); } }),
+      btn(vfs.get(current?.id)?.pinned ? 'Unpin note' : 'Pin note', 'pin', async () => { if (current) { await vfs.setMeta(current.id, { pinned: !vfs.get(current.id)?.pinned }).catch((err) => toast('Could not save the pin', { body: err.message, type: 'err' })); paintBar(); } }),
+      btn('Duplicate note', 'copy', () => current && add(`${titleOf(area.value)} copy.md`, area.value)),
       btn('Export as .md', 'download', () => current && downloadBlob(new Blob([area.value], { type: 'text/markdown' }), `${titleOf(area.value)}.md`)),
       btn('Delete note', 'trash', async () => { if (current && await confirmDialog({ title: 'Delete this note?', body: titleOf(area.value), confirmText: 'Delete', danger: true })) { await vfs.remove(current.id); current = null; refresh(); if (notes[0]) openNode(notes[0]); else paintEditor(); } }));
   }
@@ -97,12 +97,23 @@ export function mount(body, ctx) {
     if (!preview) area.focus();
   }
 
+  /** Saves a new note and opens it. When it cannot be saved, that is said and what is open stays open. */
+  async function add(name, text) {
+    try {
+      const node = await vfs.writeFile(folder.id, name, text, 'text/markdown');
+      refresh();
+      await openNode(node);
+      return true;
+    } catch (err) {
+      toast('Could not create the note', { body: err.message, type: 'err' });
+      paintEditor();
+      return false;
+    }
+  }
+
   async function create() {
     await vfs.init();
-    const node = await vfs.writeFile(folder.id, 'Untitled note.md', '# Untitled note\n\n', 'text/markdown');
-    refresh();
-    await openNode(node);
-    area.setSelectionRange(2, 15);
+    if (await add('Untitled note.md', '# Untitled note\n\n')) area.setSelectionRange(2, 15);
   }
 
   async function save(flush = false) {

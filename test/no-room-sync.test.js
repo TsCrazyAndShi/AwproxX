@@ -2,8 +2,8 @@
 /** Account sync on a device with no storage room left: what it cannot keep stays on the account and on the other devices. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { setup, chrome } = require('./sync-helpers');
-const { roomIn, askAgain, refuseAfter, listing } = require('./room-helpers');
+const { setup, syncOnce: sync, writeNote: write, removeNote: remove, notesOn: notes, onAccount: accountOf, chrome } = require('./sync-helpers');
+const { roomIn, askAgain, refuseAfter } = require('./room-helpers');
 
 const REASON = 'This browser has no room left.';
 
@@ -17,18 +17,8 @@ test('a device without room takes no note away from the account', { skip: chrome
   const b = await phone.open('/os', { os: true });
   await b.evaluateOnNewDocument(refuseAfter);
 
-  /** Syncs once, after what is already under way, and returns the error shown for notes in Settings. */
-  const sync = (page) => page.evaluate(async () => {
-    const { sync: engine } = await import('/js/core/sync.js');
-    for (let i = 0; i < 400 && (!engine.active || engine.busy); i++) await new Promise((r) => setTimeout(r, 50));
-    await engine.syncNow();
-    return engine.snapshot().find((i) => i.key === 'notes').error;
-  });
-  const write = (page, name, text) => page.evaluate(async (n, x) => { const { vfs } = await import('/js/os/vfs.js'); await vfs.writeFile(vfs.dir('Notes').id, n, x, 'text/markdown'); }, name, text);
-  const remove = (page, name) => page.evaluate(async (n) => { const { vfs } = await import('/js/os/vfs.js'); await vfs.remove(vfs.byName(vfs.dir('Notes').id, n).id); }, name);
-  const notes = async (page) => (await page.evaluate(listing)).filter((l) => l.startsWith('Notes/')).map((l) => l.slice(6));
   const reload = async () => { await b.reload({ waitUntil: 'networkidle2' }); await b.waitForSelector('.os-dock', { timeout: 20000 }); };
-  const onAccount = async () => { const { value } = (await sam.c.get('/api/sync/notes')).json; return [Object.values(value.notes).map((n) => `${n.name}: ${n.text}`).sort(), Object.keys(value.deleted).length]; };
+  const onAccount = () => accountOf(sam);
   const full = async () => { await room(1); await b.evaluate(askAgain); };
 
   await write(a, 'Trip.md', 'pack bags');

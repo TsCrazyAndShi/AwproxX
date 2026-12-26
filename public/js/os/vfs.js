@@ -38,6 +38,14 @@ class Vfs extends Emitter {
     return this.ready;
   }
 
+  /** Takes in what other tabs changed: they share the storage, but each has a list of its own. */
+  async refresh() {
+    await this.init();
+    const was = this.cache;
+    this.cache = new Map([...await nodes.entries(), ...[...this.unsaved].map((n) => [n.id, n])]);
+    if (this.cache.size !== was.size || [...this.cache].some(([id, n]) => JSON.stringify(n) !== JSON.stringify(was.get(id)))) this.emit('change', {});
+  }
+
   /** Saves a node, and lists it only once the browser has kept it: what shows is there after a reload. */
   async _put(node) {
     await this._saveFolders();
@@ -163,8 +171,8 @@ class Vfs extends Emitter {
     const walk = (n) => { doomed.push(n); if (n.type === 'dir') for (const c of this.list(n.id)) walk(c); };
     walk(node);
     for (const n of doomed) {
-      this.cache.delete(n.id);
       await nodes.delete(n.id);
+      this.cache.delete(n.id); // after the storage, as in _put: refresh() may be reading it now
       if (n.type === 'file') await blobs.delete(n.id);
     }
     this.emit('change', { parent: node.parent });

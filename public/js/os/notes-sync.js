@@ -1,9 +1,8 @@
 /* Account sync for notes and other text files: they follow the account to every device, into the same folders.
- * Each file gets a stable id (`sid`) so it is recognised on every device. Text files up to 64 KB sync, about 450 KB
- * in all, newest first. A bigger one is listed without its text: other devices keep their own copy and never send
- * that older copy back over it. Pictures and other files stay on their device. */
+ * Each file is recognised everywhere by the id it was made with (`sid` where it arrived under another one). Text files
+ * up to 64 KB sync, about 450 KB in all, newest first. A bigger one is listed without its text: other devices keep
+ * their own copy and never send that older copy back over it. Pictures and other files stay on their device. */
 import { local } from '../core/storage.js';
-import { uid } from '../core/dom.js';
 import { sync } from '../core/sync.js';
 import { vfs, ROOT } from './vfs.js';
 
@@ -32,6 +31,7 @@ export function mergeNotes(mine, theirs) {
   return out;
 }
 
+const idOf = (n) => n.sid || n.id;
 const isText = (n) => /^text\//.test(n.mime || '') || /[.](md|txt)$/i.test(n.name);
 /** Every text file, in every folder. */
 const textFiles = (dir = ROOT) => vfs.list(dir).flatMap((n) => (n.type === 'dir' ? textFiles(n.id) : isText(n) ? [n] : []));
@@ -48,19 +48,20 @@ async function folderAt(path) {
 }
 
 async function read() {
-  await vfs.init();
+  let known = local.get(KNOWN, []); // before the files: what another tab adds to both in between must not look deleted
+  await vfs.refresh();
   const out = empty();
   const home = vfs.get(ROOT).created;
   if (local.get(HOME) !== home) { // new, or only in memory: the browser had no room to open or to keep the old one, and nobody deleted what was in it
     local.remove(KNOWN);
+    known = [];
     sync.mark('notes', { at: 1, hash: '' }); // so the account's copy is merged into it, not replaced by it
     local.set(HOME, home);
   }
   const tomb = local.get(TOMB, {});
-  const known = new Set(local.get(KNOWN, []));
   let total = 0;
   for (const n of textFiles().sort((x, y) => (y.modified || 0) - (x.modified || 0))) {
-    const sid = n.sid || (await vfs.setMeta(n.id, { sid: uid('s_') })).sid;
+    const sid = idOf(n);
     const note = { name: n.name, path: folderOf(n), mime: n.mime, modified: n.modified || 0, pinned: Boolean(n.pinned) };
     if (n.syncNewer) note.modified = Math.max(note.modified, n.syncNewer); // the account has a newer copy too big to take here: never send this older text
     else if ((n.size || 0) <= MAX_FILE && total + (n.size || 0) <= MAX_TOTAL) {
@@ -79,7 +80,7 @@ async function read() {
 
 async function write(value) {
   await vfs.init();
-  const here = new Map(textFiles().filter((n) => n.sid).map((n) => [n.sid, n]));
+  const here = new Map(textFiles().map((n) => [idOf(n), n]));
   for (const [sid, when] of Object.entries(value?.deleted || {})) { // first: that makes room
     const node = here.get(sid);
     if (node && (node.modified || 0) <= when) await vfs.remove(node.id);
@@ -92,7 +93,7 @@ async function write(value) {
     const folder = await folderAt(note.path ?? 'Notes'); // copies saved before folders synced hold only notes
     const meta = { sid, pinned: Boolean(note.pinned), modified: hasText ? note.modified || Date.now() : node.modified, syncNewer: hasText ? 0 : note.modified || Date.now() };
     if (!node) {
-      await vfs.writeFile(folder, note.name, note.text, note.mime || 'text/markdown', meta); // with its id at once: a file left without one would count as another note
+      await vfs.writeFile(folder, note.name, note.text, note.mime || 'text/markdown', { id: sid, ...meta }); // under the same id here too: two tabs that take it in at once save one file
     } else {
       if (node.parent !== folder) await vfs.move(node.id, folder);
       if (hasText && (await vfs.readText(node.id).catch(() => '')) !== note.text) await vfs.update(node.id, note.text);
@@ -100,7 +101,7 @@ async function write(value) {
       await vfs.setMeta(node.id, meta);
     }
   }
-  local.set(KNOWN, textFiles().filter((n) => n.sid).map((n) => n.sid)); // only what is really here: a file this device never had is not "deleted"
+  local.set(KNOWN, textFiles().map(idOf)); // only what is really here: a file this device never had is not "deleted"
 }
 
 export function registerNotesSync() {

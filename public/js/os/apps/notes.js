@@ -118,9 +118,8 @@ export function mount(body, ctx) {
 
   async function save(flush = false) {
     if (!current || status === 'Saved') return;
-    const node = vfs.get(current.id);
-    if (!node) return;
     try {
+      const node = vfs.get(current.id) || await vfs.writeFile(folder.id, 'Untitled note.md', area.value, 'text/markdown', { id: current.id }); // deleted in another tab or on another device: the later edit counts, as in the account sync
       await vfs.update(current.id, area.value, 'text/markdown');
       const want = `${titleOf(area.value).replace(/[\\/:*?"<>|]/g, '_')}.md`;
       if (want.toLowerCase() !== node.name.toLowerCase() && !vfs.byName(folder.id, want)) await vfs.rename(current.id, want);

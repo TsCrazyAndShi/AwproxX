@@ -85,12 +85,14 @@ class SyncEngine extends Emitter {
 
   async one(adapter, remote) {
     const { key } = adapter;
-    const mine = await adapter.read(); // may find that this device starts over (os/notes-sync.js)
+    let mine = await adapter.read(); // may find that this device starts over (os/notes-sync.js)
     const k = this.meta().keys[key] || {};
-    const changed = hashOf(mine) !== k.hash;
+    let changed = hashOf(mine) !== k.hash;
     if (!remote) { if (adapter.isEmpty?.(mine)) return; await this.push(adapter, 0); return; }
     if (remote.updatedAt > (k.at || 0)) {
       const r = await get(`/api/sync/${key}`);
+      mine = await adapter.read(); // once more: it may have changed during that wait, here or in another tab
+      changed = hashOf(mine) !== k.hash;
       const first = !k.at;
       const replace = first && this.meta().choice === 'replace';
       const value = (changed || first) && !replace ? adapter.merge(mine, r.value) : r.value;
@@ -111,8 +113,8 @@ class SyncEngine extends Emitter {
       this.setState({ usedBytes: r.usedBytes ?? this.state.usedBytes });
     } catch (err) {
       if (err.status !== 409 || !retry) throw err;
-      const cur = err.data?.current; // another device saved first: merge with its copy and try again
-      await adapter.write(adapter.merge(value, cur.value));
+      const cur = err.data?.current; // another device saved first: merge with its copy, and with what changed here during that wait, and try again
+      await adapter.write(adapter.merge(await adapter.read(), cur.value));
       await this.push(adapter, cur.updatedAt, false);
     }
   }

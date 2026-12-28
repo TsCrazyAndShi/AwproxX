@@ -142,3 +142,86 @@ test('ai ui: guest session, free models, streamed reply, OS app', { skip: chrome
 
   assert.deepEqual(problems, []);
 });
+
+test('ai ui: open in two tabs', { skip: chrome ? false : 'no Chrome found', timeout: 120000 }, async (t) => {
+  const puppeteer = require('puppeteer-core');
+  const fake = await fakeOpenRouter();
+  fake.setMode('thinking'); // an answer takes 1.6 seconds
+  const srv = await startTestServer({ OPENROUTER_API_KEY: KEY, OPENROUTER_BASE_URL: fake.base });
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-prefers-reduced-motion'] });
+  t.after(async () => { await browser.close(); await srv.stop(); fake.close(); });
+  const problems = [];
+  const open = async () => {
+    const page = await browser.newPage();
+    page.on('pageerror', (e) => problems.push(e.message));
+    await gotoApp(page, srv.base, '/ai', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.querySelector('.ai-input') || [...document.querySelectorAll('button')].find((b) => /guest/i.test(b.textContent))?.click(), { timeout: 20000 });
+    return page;
+  };
+  const one = await open();
+  const two = await open();
+  const ask = async (page, text) => { await page.bringToFront(); await page.type('.ai-input', text); await page.keyboard.press('Enter'); await page.waitForFunction((x) => [...document.querySelectorAll('.ai-msg.user .ai-body')].at(-1)?.textContent === x, { polling }, text); };
+  const polling = 100; // a tab in the background paints nothing, so waiting for its next picture never ends
+  const answered = (page) => page.waitForFunction(() => !document.querySelector('.ai-msg.typing'), { polling });
+  const press = (page, text) => page.evaluate((x) => [...document.querySelectorAll('.ai-side button')].find((b) => b.textContent === x).click(), text);
+  const listed = (page, title, there = true) => page.waitForFunction((x, want) => [...document.querySelectorAll('.ai-item-main')].some((e) => e.textContent === x) === want, { polling }, title, there);
+  const saved = () => one.evaluate(() => Object.fromEntries(JSON.parse(localStorage.getItem('awx.ai.v1')).chats.map((c) => [c.title, c.messages.map((m) => m.content)])));
+
+  await t.test('a chat of one tab is in the other, which keeps it when it saves its own', async () => {
+    await ask(one, 'chat of tab one');
+    await answered(one);
+    await listed(two, 'chat of tab one');
+    await press(two, 'New chat');
+    await ask(two, 'chat of tab two');
+    await answered(two);
+    assert.deepEqual(await saved(), { 'chat of tab one': ['chat of tab one', 'Hello'], 'chat of tab two': ['chat of tab two', 'Hello'] });
+  });
+
+  await t.test('a chat is saved in one tab while the other still waits for its answer', async () => {
+    await press(one, 'New chat');
+    await ask(one, 'quick');
+    await press(two, 'New chat');
+    await ask(two, 'slow');
+    await answered(one);
+    await answered(two);
+    const now = await saved();
+    assert.deepEqual([now.quick, now.slow], [['quick', 'Hello'], ['slow', 'Hello']]);
+  });
+
+  await t.test('both tabs go on with the same chat at the same time', async () => {
+    await listed(two, 'quick');
+    await press(two, 'quick');
+    await ask(one, 'and then?');
+    await ask(two, 'what else?');
+    await answered(one);
+    await answered(two);
+    const said = (await saved()).quick; // in the order in which the answers came
+    assert.deepEqual([said.length, said.filter((m) => m !== 'Hello').sort()], [6, ['and then?', 'quick', 'what else?']]);
+    await two.waitForFunction(() => document.querySelectorAll('.ai-msg.user').length === 3, { polling }); // and all of it is shown
+  });
+
+  await t.test('a chat gets its new name, although the other tab saves while the dialog is open', async () => {
+    await two.evaluate(() => document.querySelector('.ai-item .btn[aria-label="Rename chat of tab two"]').click());
+    await two.waitForSelector('.modal input');
+    await ask(one, 'still there?');
+    await answered(one);
+    await two.bringToFront();
+    await two.$eval('.modal input', (e) => { e.value = 'Trip'; });
+    await two.click('.modal .btn-primary');
+    await listed(one, 'Trip');
+    assert.equal((await saved()).quick.at(-2), 'still there?');
+  });
+
+  await t.test('a chat deleted in one tab does not come back when the other saves', async () => {
+    await one.bringToFront();
+    await one.evaluate(() => document.querySelector('.ai-item .btn[aria-label="Delete slow"]').click());
+    await (await one.waitForSelector('.modal .btn-danger')).click();
+    await listed(two, 'slow', false);
+    await press(two, 'New chat');
+    await ask(two, 'the last one');
+    await answered(two);
+    assert.deepEqual(Object.keys(await saved()).sort(), ['Trip', 'chat of tab one', 'quick', 'the last one']);
+  });
+
+  assert.deepEqual(problems, []);
+});

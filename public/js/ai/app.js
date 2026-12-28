@@ -64,6 +64,7 @@ function build() {
   async function renameChat(c) {
     if (abort) return;
     const name = await promptDialog({ title: 'Rename chat', value: c.title, okText: 'Rename', validate: (v) => (v.trim() ? null : 'Enter a name.') });
+    c = store.state.chats.find((x) => x.id === c.id) || c; // as it is now: another tab may have saved meanwhile
     if (name && name.trim()) { c.title = name.trim().slice(0, 80); c.updated = Date.now(); store.save(); paintList(); }
   }
 
@@ -110,6 +111,7 @@ function build() {
     if (screen) try { image = await snapshot(); } catch { toast('Could not take a picture of the screen', { type: 'warn' }); return; }
     const chat = store.chat || store.create();
     if (!chat.messages.length) chat.title = text.slice(0, 48);
+    const from = chat.messages.length;
     chat.messages.push({ role: 'user', content: text, ...(image ? { shot: true } : {}) }); // the picture itself is not kept
     chat.updated = Date.now();
     input.value = ''; input.style.height = '';
@@ -140,7 +142,10 @@ function build() {
       abort = null;
       sendBtn.replaceChildren(icon('send')); sendBtn.setAttribute('aria-label', 'Send');
       chat.updated = Date.now();
-      store.save(); paintList(); input.focus();
+      const more = store.keep(chat, from);
+      paintList();
+      if (more && !reply.el.querySelector('.ai-error')) paintFeed(); // with what another tab or device said in it meanwhile
+      input.focus();
     }
   }
 
@@ -148,7 +153,7 @@ function build() {
   input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 180)}px`; });
   const wipe = async () => { if (!abort && await confirmDialog({ title: 'Delete all chats?', body: 'Every chat is removed from this browser.', confirmText: 'Delete all', danger: true })) { store.clearAll(); store.create(); paintAll(); toast('Chats deleted'); } };
   paintAll();
-  window.addEventListener('awx:ai-synced', () => { if (!abort) paintAll(); }); // another device changed your chats
+  window.addEventListener('awx:ai-synced', () => { if (!abort) paintAll(); }); // another tab or device changed your chats
   root.replaceChildren(h('div', { class: 'ai' },
     h('aside', { class: 'ai-side' },
       h('div', { class: 'ai-brand' }, logoEl(26), h('strong', {}, 'AWprox AI')),

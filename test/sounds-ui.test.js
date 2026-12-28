@@ -146,7 +146,7 @@ test('the Soundboard: search, groups, a picture on every sound, and your own', o
   });
 
   const add = async ({ sound, name, picture }) => {
-    if (!(await page.$('.modal'))) { await button('Add your own'); await page.waitForSelector('.modal'); }
+    if (!(await page.$('.modal'))) { await button('Add your own'); await page.waitForFunction(() => document.querySelector('.modal')?.contains(document.activeElement)); } // it takes the focus a moment after it opens: what is typed at that moment is lost
     const [soundInput, pictureInput] = await page.$$('.modal input[type=file]');
     if (sound) await soundInput.uploadFile(sound);
     if (picture) await pictureInput.uploadFile(picture);

@@ -16,6 +16,13 @@ class Vfs extends Emitter {
     this.ready = null;
     this.cache = new Map();
     this.unsaved = new Set(); // default folders the browser had no room for: they are only in memory
+    this.looking = Promise.resolve(); // refresh(): the look under way, and the one after it
+    this.next = null;
+    try { // the other tabs of this browser: what one changes, all take in
+      const tabs = new BroadcastChannel('awx-files');
+      this.on('change', (e) => { if (!e.elsewhere) tabs.postMessage(''); });
+      tabs.onmessage = () => { if (this.ready) this.refresh().catch(() => {}); };
+    } catch { /* BroadcastChannel unavailable: they look again when the account syncs */ }
   }
 
   get persistent() { return nodes.persistent && blobs.persistent && !this.unsaved.size; }
@@ -28,7 +35,7 @@ class Vfs extends Emitter {
         const first = !this.get(ROOT);
         const now = Date.now();
         for (const name of first ? DEFAULT_DIRS : ['Desktop']) { // installs from before the desktop existed lack only that one
-          if (!this.dir(name)) this.unsaved.add({ id: uid('n_'), parent: ROOT, name, type: 'dir', created: now, modified: now, system: true });
+          if (!this.dir(name)) this.unsaved.add({ id: `n_${name}`, parent: ROOT, name, type: 'dir', created: now, modified: now, system: true }); // not a random id: two tabs that start at once would make two of each
         }
         if (first) this.unsaved.add({ id: ROOT, parent: null, name: 'This device', type: 'dir', created: now, modified: now }); // last: when only some of them had room, the next start makes the rest
         for (const n of this.unsaved) this.cache.set(n.id, n);
@@ -38,12 +45,18 @@ class Vfs extends Emitter {
     return this.ready;
   }
 
-  /** Takes in what other tabs changed: they share the storage, but each has a list of its own. */
-  async refresh() {
+  /** Takes in what other tabs changed: they share the storage, but each has a list of its own. One look at a time; each call gets
+   * one that begins after it, and calls that wait for the same one share it. */
+  refresh() {
+    this.next ||= this.looking.catch(() => {}).then(() => { this.looking = this.next; this.next = null; return this._look(); });
+    return this.next;
+  }
+
+  async _look() {
     await this.init();
     const was = this.cache;
     this.cache = new Map([...await nodes.entries(), ...[...this.unsaved].map((n) => [n.id, n])]);
-    if (this.cache.size !== was.size || [...this.cache].some(([id, n]) => JSON.stringify(n) !== JSON.stringify(was.get(id)))) this.emit('change', {});
+    if (this.cache.size !== was.size || [...this.cache].some(([id, n]) => JSON.stringify(n) !== JSON.stringify(was.get(id)))) this.emit('change', { elsewhere: true });
   }
 
   /** Saves a node, and lists it only once the browser has kept it: what shows is there after a reload. */

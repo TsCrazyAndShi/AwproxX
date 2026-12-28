@@ -97,6 +97,21 @@ export function mount(body, ctx) {
     if (!preview) area.focus();
   }
 
+  /** Shows what another tab or device has written into the open note. What was typed here and is not saved yet stays. */
+  async function follow() {
+    if (!current || status !== 'Saved') return;
+    const { id } = current;
+    const text = (await vfs.readText(id).catch(() => area.value)).replace(/\r\n?/g, '\n'); // as a text field has it; deleted elsewhere: it stays open
+    if (current?.id !== id || status !== 'Saved' || text === area.value) return;
+    const { selectionStart: caret, scrollTop } = area;
+    const atEnd = caret === area.value.length;
+    area.value = text; // puts the caret at the end
+    if (!atEnd) area.setSelectionRange(caret, caret);
+    area.scrollTop = scrollTop;
+    paintEditor();
+    ctx.setTitle(`Notes - ${titleOf(text)}`);
+  }
+
   /** Saves a new note and opens it. When it cannot be saved, that is said and what is open stays open. */
   async function add(name, text) {
     try {
@@ -118,14 +133,16 @@ export function mount(body, ctx) {
 
   async function save(flush = false) {
     if (!current || status === 'Saved') return;
+    const { id } = current;
+    const text = area.value;
     try {
-      const node = vfs.get(current.id) || await vfs.writeFile(folder.id, 'Untitled note.md', area.value, 'text/markdown', { id: current.id }); // deleted in another tab or on another device: the later edit counts, as in the account sync
-      await vfs.update(current.id, area.value, 'text/markdown');
-      const want = `${titleOf(area.value).replace(/[\\/:*?"<>|]/g, '_')}.md`;
-      if (want.toLowerCase() !== node.name.toLowerCase() && !vfs.byName(folder.id, want)) await vfs.rename(current.id, want);
-      status = 'Saved';
+      const node = vfs.get(id) || await vfs.writeFile(folder.id, 'Untitled note.md', text, 'text/markdown', { id }); // deleted in another tab or on another device: the later edit counts, as in the account sync
+      await vfs.update(id, text, 'text/markdown');
+      const want = `${titleOf(text).replace(/[\\/:*?"<>|]/g, '_')}.md`;
+      if (want.toLowerCase() !== node.name.toLowerCase() && !vfs.byName(folder.id, want)) await vfs.rename(id, want);
+      if (area.value === text) status = 'Saved'; // or you have typed on meanwhile, and the next save is on its way
       refresh();
-      ctx.setTitle(`Notes - ${titleOf(area.value)}`);
+      ctx.setTitle(`Notes - ${titleOf(text)}`);
     } catch (err) {
       status = 'Could not save';
       toast('Could not save the note', { body: err.message, type: 'err' });
@@ -136,10 +153,12 @@ export function mount(body, ctx) {
   const saveSoon = debounce(() => save(), 700);
   area.addEventListener('input', () => { status = 'Saving...'; paintEditor(); saveSoon(); });
   area.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveSoon.flush(); } if (e.key === 'Tab') { e.preventDefault(); area.setRangeText('  ', area.selectionStart, area.selectionEnd, 'end'); area.dispatchEvent(new Event('input')); } });
-  const off = vfs.on('change', () => { if (folder) refresh(); });
+  const leave = () => saveSoon.flush(); // at once: you may go on with this note in another tab
+  window.addEventListener('blur', leave);
+  const off = vfs.on('change', () => { if (folder) { refresh(); follow(); } });
   load().catch((err) => mountEl(body, h('div', { class: 'notice err', style: { margin: '1rem' } }, icon('alert'), h('div', {}, `Notes could not start: ${err.message}`))));
   return {
-    destroy() { off(); saveSoon.cancel(); save(); },
+    destroy() { off(); window.removeEventListener('blur', leave); saveSoon.cancel(); save(); },
     onLaunchArgs(args) { if (args.fileId) openNode(vfs.get(args.fileId)); else if (args.create) create(); },
     getState: () => ({ fileId: current?.id }),
   };

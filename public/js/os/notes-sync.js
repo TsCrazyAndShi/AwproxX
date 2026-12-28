@@ -111,6 +111,6 @@ export function registerNotesSync() {
     write,
     merge: mergeNotes,
     isEmpty: (v) => !Object.keys(v.notes).length && !Object.keys(v.deleted).length,
-    watch: (cb) => vfs.on('change', cb),
+    watch: (cb) => vfs.on('change', (e) => { if (!e.elsewhere) cb(); }), // the tab that changed it sends it
   });
 }

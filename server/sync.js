@@ -56,9 +56,9 @@ async function register(ctx) {
     if (size > cfg.maxItemBytes) throw new HttpError(413, 'payload_too_large', `This is too large to sync (limit ${Math.round(cfg.maxItemBytes / 1024)} KB).`);
     const base = Number(req.body.base) || 0;
     const now = Date.now();
-    const out = await db.tx(async (t) => {
-      // PostgreSQL runs two saves at once: the row stays locked until this one is written, so the other sees it (SQLite runs one at a time).
-      const row = await t.get(`SELECT value, size, updated_at FROM user_data WHERE user_id = ? AND key = ?${db.dialect === 'postgres' ? ' FOR UPDATE' : ''}`, [req.user.id, key]);
+    const save = () => db.tx(async (t) => {
+      // PostgreSQL and MySQL run two saves at once: the row stays locked until this one is written, so the other sees it (SQLite runs one at a time).
+      const row = await t.get(`SELECT value, size, updated_at FROM user_data WHERE user_id = ? AND key = ?${db.dialect === 'sqlite' ? '' : ' FOR UPDATE'}`, [req.user.id, key]);
       if (row && Number(row.updated_at) > base && !req.body.force) return { conflict: { value: JSON.parse(row.value), updatedAt: Number(row.updated_at) } };
       const total = Number((await t.get('SELECT COALESCE(SUM(size), 0) AS n FROM user_data WHERE user_id = ?', [req.user.id])).n) - Number(row?.size || 0) + size;
       if (total > cfg.quotaBytes) throw new HttpError(413, 'quota_exceeded', `Your synced data would pass the ${Math.round(cfg.quotaBytes / 1048576)} MB limit.`);
@@ -67,6 +67,8 @@ async function register(ctx) {
       else await t.run('INSERT INTO user_data (user_id, key, value, size, updated_at) VALUES (?, ?, ?, ?, ?)', [req.user.id, key, json, size, updatedAt]);
       return { updatedAt };
     });
+    // The first save of a document from two devices at once: there was no row to lock. The second finds it now, and merges.
+    const out = await save().catch((err) => (db.isDuplicate(err) ? save() : Promise.reject(err)));
     if (out.conflict) return res.status(409).json({ error: 'conflict', message: 'Changed on another device.', current: out.conflict });
     return res.json({ ok: true, updatedAt: out.updatedAt, usedBytes: await used(req.user.id) });
   }));

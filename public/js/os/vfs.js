@@ -34,7 +34,7 @@ class Vfs extends Emitter {
         for (const [id, n] of await nodes.entries()) this.cache.set(id, n);
         const first = !this.get(ROOT);
         const now = Date.now();
-        for (const name of first ? DEFAULT_DIRS : ['Desktop']) { // installs from before the desktop existed lack only that one
+        for (const name of DEFAULT_DIRS) { // also when one is missing later: apps look for them by name, and earlier versions let people rename and move them
           if (!this.dir(name)) this.unsaved.add({ id: `n_${name}`, parent: ROOT, name, type: 'dir', created: now, modified: now, system: true }); // not a random id: two tabs that start at once would make two of each
         }
         if (first) this.unsaved.add({ id: ROOT, parent: null, name: 'This device', type: 'dir', created: now, modified: now }); // last: when only some of them had room, the next start makes the rest
@@ -153,6 +153,7 @@ class Vfs extends Emitter {
   async rename(id, name) {
     const node = this.get(id);
     if (!node || node.id === ROOT) throw new Error('That item cannot be renamed.');
+    if (node.system) throw new Error('This is a system folder and keeps its name.');
     const clean = Vfs.clean(name);
     if (clean.toLowerCase() !== node.name.toLowerCase() && this.byName(node.parent, clean)) throw new Error(`"${clean}" already exists here.`);
     await this._put({ ...node, name: clean, modified: Date.now() });
@@ -169,6 +170,7 @@ class Vfs extends Emitter {
     const node = this.get(id);
     const dest = this.get(newParent);
     if (!node || !dest || dest.type !== 'dir' || node.id === ROOT) throw new Error('Cannot move there.');
+    if (node.system && newParent !== ROOT) throw new Error('This is a system folder and stays where it is.');
     if (this.isInside(newParent, id)) throw new Error('A folder cannot be moved into itself.');
     const old = node.parent;
     await this._put({ ...node, parent: newParent, name: this.uniqueName(newParent, node.name), modified: Date.now() });

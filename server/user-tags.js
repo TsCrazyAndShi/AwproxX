@@ -37,11 +37,7 @@ async function register(ctx) {
   };
   ctx.tags = { of };
 
-  const save = (by) => db.run(
-    `INSERT INTO site_settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?)
-     ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
-    [KEY, JSON.stringify([...tags.values()]), Date.now(), String(by || '').slice(0, 60)],
-  );
+  const save = (by) => db.upsert('site_settings', { key: KEY, value: JSON.stringify([...tags.values()]), updated_at: Date.now(), updated_by: String(by || '').slice(0, 60) }, ['key']);
   const name = (value, except = null) => {
     const n = cleanText(value, { min: 1, max: 16, field: 'tag name' });
     if ([...tags.values()].some((t) => t.id !== except && t.name.toLowerCase() === n.toLowerCase())) throw new HttpError(409, 'taken', `There is already a tag called ${n}.`);

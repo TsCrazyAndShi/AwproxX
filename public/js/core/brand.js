@@ -34,6 +34,14 @@ export function logoEl(size = 28) {
   return svg;
 }
 
+/** The logo for start screens, where its lines draw themselves (os-boot.css). */
+export function bootMark(size = 84) {
+  const svg = logoEl(size);
+  svg.classList.add('boot-mark');
+  svg.querySelectorAll('path, circle[stroke]').forEach((line) => line.setAttribute('pathLength', '1'));
+  return svg;
+}
+
 export function wordmark({ size = 28, text = 'AWprox' } = {}) {
   return h('span', { class: 'brand' }, logoEl(size), h('span', { class: 'brand-text' }, text, h('b', {}, ' X')));
 }

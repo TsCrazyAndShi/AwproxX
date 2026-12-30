@@ -1,7 +1,8 @@
-/* Built-in wallpapers, generated as SVG so there are no image files to ship. Blue ribbons by default, teal and navy next, and the original reds. */
+/* Built-in wallpapers, generated as SVG so there are no image files to ship. The layered silks first (wallpapers-silk.js), then ribbons, teal and navy, and the original reds. */
 import { createIdbStore } from '../core/storage.js';
 import { svgDataUrl } from '../core/brand.js';
 import { TEAL_ART, TEAL_LIST } from './wallpapers-teal.js';
+import { SILK_ART, SILK_LIST } from './wallpapers-silk.js';
 
 const wrap = (defs, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice"><defs>${defs}</defs>${body}</svg>`;
 
@@ -14,6 +15,7 @@ const stars = (n, seed = 7) => {
 };
 
 const ART = {
+  ...SILK_ART,
   ...TEAL_ART,
   ribbons: () => wrap(
     `<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#050f26"/><stop offset=".55" stop-color="#0a2658"/><stop offset="1" stop-color="#113b86"/></linearGradient>
@@ -112,6 +114,7 @@ const ART = {
 };
 
 export const WALLPAPERS = [
+  ...SILK_LIST,
   { id: 'ribbons', name: 'Ribbons' },
   ...TEAL_LIST,
   { id: 'ember', name: 'Ember' },
@@ -127,10 +130,12 @@ export const WALLPAPERS = [
 ];
 
 const urlCache = new Map();
-export function wallpaperUrl(id) {
-  if (!ART[id]) id = 'ribbons';
-  if (!urlCache.has(id)) urlCache.set(id, svgDataUrl(ART[id]()));
-  return urlCache.get(id);
+/** A built-in wallpaper as an address. Some have a day and a night version (`theme`). */
+export function wallpaperUrl(id, theme = 'dark') {
+  if (!ART[id]) id = 'tideline';
+  const key = `${id} ${theme}`;
+  if (!urlCache.has(key)) urlCache.set(key, svgDataUrl(ART[id](theme)));
+  return urlCache.get(key);
 }
 
 // ---------------------------------------------------------------- custom wallpaper (stored locally)
@@ -170,12 +175,27 @@ export async function clearCustomWallpaper() {
   customUrl = '';
 }
 
+/** Whether a wallpaper is so light that dark text reads better on it: its left side, where the icons are, on average. */
+export async function isBright(css) {
+  try {
+    const img = new Image();
+    img.src = css.slice(5, -2); // url("...")
+    await img.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: 36, height: 12 }).getContext('2d', { willReadFrequently: true });
+    c.drawImage(img, 0, 0, 36, 12);
+    const d = c.getImageData(0, 0, 12, 12).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+    return sum / (d.length / 4) > 165;
+  } catch { return false; }
+}
+
 /** CSS background-image value for a wallpaper id ('custom' uses the saved image). */
-export async function wallpaperCss(id) {
+export async function wallpaperCss(id, theme) {
   if (id === 'custom') {
     const url = customUrl || (await loadCustomWallpaper());
     if (url) return `url("${url}")`;
-    id = 'ribbons';
+    id = 'tideline';
   }
-  return `url("${wallpaperUrl(id)}")`;
+  return `url("${wallpaperUrl(id, theme)}")`;
 }

@@ -63,5 +63,5 @@ export const FAQ = [
   ['Does the AI use the proxy?', 'No. AWprox AI sends your message to the AWprox server, which asks OpenRouter for a reply from a free model. That path does not go through the proxy engine, so the proxy does not hide it from the server owner or from OpenRouter. Free models may keep what you send, so keep private details out of it. To use another AI website through the proxy, open it in the Browser.'],
   ['Can it run games itself?', 'No. The Cloud Gaming hub opens now.gg\'s games: Android games run on now.gg\'s servers, and web games come from now.gg and run in your browser. AWprox does not host or stream games, and it only says a game is streaming once the video is really playing.'],
   ['Where is my data stored?', 'Settings, bookmarks, history and files stay in your browser on this device. Account data and chat live on the server.'],
-  ['What do I need to run my own?', 'Node.js 22.23.5 or newer, a place to host it with WebSocket support, and HTTPS. Optional extras are a TURN server for calls and a PostgreSQL database.'],
+  ['What do I need to run my own?', 'Node.js 22.23.5 or newer, a place to host it with WebSocket support, and HTTPS. Optional extras are a TURN server for calls and a PostgreSQL or MySQL database.'],
 ];

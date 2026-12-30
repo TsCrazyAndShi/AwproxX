@@ -7,7 +7,7 @@ A web OS you run yourself: a desktop in the browser, a proxy browser with its ow
 | App | What it is |
 | --- | --- |
 | `/` | **XDS Global**, a Pre-K to Grade 12 practice site. Typing the entry phrase into its "First name" box opens AWprox OS in the same page (the address stays `/`). |
-| AWprox OS | The desktop, laid out like Windows: a taskbar (Start, Search and the apps in the middle, the status icons and clock at the right), a Start menu, windows with Windows-style title bars (each with **Full screen**, as on a game screen: the window fills the display and its title bar hides until the pointer reaches the top edge; where the browser refuses, it covers the whole page, taskbar too; Esc leaves), and desktop icons (apps, site shortcuts and games you add; a site shortcut opens as an app of its own, see Site shortcuts). Phones keep a phone layout (a bar at the top and a dock). App, file and folder icons are Fluent Emoji 3D pictures (MIT licence, see `public/img/apps/LICENSE.txt`); the rest of the artwork is original, with no Microsoft logos or wallpapers. Apps: Files, Browser, Terminal, Task Manager, Notes, Calculator, Cloud Gaming, Messenger, Settings. It has no address at all (`/os` just leads to `/`). First run is an 8-step wizard; there is a lock screen and a recovery mode (hold Shift while it starts, or offered after two failed starts). |
+| AWprox OS | The desktop: a floating taskbar, Start with a search over everything, windows that snap, quick settings, desktop icons (apps, site shortcuts and games you add; a site shortcut opens as an app of its own, see Site shortcuts), and the apps Files, Browser, Terminal, Task Manager, Notes, Calculator, Games, Movies, Soundboard, AI, Messenger, Settings (see [The desktop](#the-desktop)). Phones get a phone layout (a bar at the top and a dock). App, file and folder icons are Fluent Emoji 3D pictures (MIT licence, see `public/img/apps/LICENSE.txt`), the typeface is Inter (OFL, `public/fonts/LICENSE.txt`); the rest of the artwork is original, with no Microsoft logos or wallpapers. It has no address at all (`/os` just leads to `/`). First run is an 8-step setup; there is a lock screen, a [startup console](docs/CONSOLE.md) (Esc or F2 while it starts) and a recovery mode (hold Shift while it starts, or offered after two failed starts). |
 | AWprox home (`/home`) | A short boot animation, then an explainer (what a proxy is, how AWprox works, browser proxying vs cloud gaming, privacy and safety, setup, limits, FAQ) with buttons to every mode. Opened from the OS menu. |
 | AWprox browser (`/awprox`) | The proxy browser. In the OS it is the **Browser** app. The first time its engine starts in a window, a boot screen shows the logo, a gliding bar and the real step the engine is on (Settings, Startup, Boot animation turns it off; Animations off, Low power and Epilepsy mode keep it still). If the proxy is not connected it shows a Connect the proxy panel. It accepts `?url=`. |
 | Cloud Gaming (`/cloud`) | 760 games from now.gg (459 Android games and 301 web games), Roblox among them as one entry, with covers, genres, search and favorites. **Install** puts a game in Start and on the AWprox OS desktop, where it opens on a screen through the proxy, with fullscreen (the store itself has no Play button). Any other now.gg game can be added by its link. In the OS it is the **Games** app. |
@@ -27,9 +27,16 @@ npm run init-env     # creates .env with random keys (never overwrites an existi
 npm start            # node cloud-server.js  ->  http://localhost:8080
 ```
 
-Node.js 22.23.5 or newer (the current 22.x LTS; `.nvmrc` names it). After switching Node versions, run `npm ci` again so the database module (better-sqlite3) is rebuilt for the new version, or the server will not start. SQLite is used unless `DATABASE_URL` points at PostgreSQL. `npm test` runs the test suite (browser tests need Chrome or Edge and are skipped without one).
+Node.js 22.23.5 or newer (the current 22.x LTS; `.nvmrc` names it). After switching Node versions, run `npm ci` again so the database module (better-sqlite3) is rebuilt for the new version, or the server will not start. SQLite is used unless `DATABASE_URL` points at PostgreSQL or MySQL/MariaDB ([docs/DATABASE.md](docs/DATABASE.md)). `npm test` runs the test suite (browser tests need Chrome or Edge and are skipped without one).
 
-Service workers, camera and microphone need **HTTPS or localhost**. Use the reverse proxy in `deploy/nginx.conf` for a real deployment, or `docker compose up -d` (app + PostgreSQL, optional coturn with `--profile turn`).
+Service workers, camera and microphone need **HTTPS or localhost**. For a real deployment see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): nginx (`npm run nginx` writes the configuration, `deploy/nginx/` has it for xdsglobal.com), a Cloudflare Tunnel, or Docker (`docker-compose.yml` with PostgreSQL and an optional coturn, `docker-compose.mysql.yml` with MySQL).
+
+| Command | What it does |
+| --- | --- |
+| `npm run cli` | The server's console: settings with checks, network, Tor, I2P, packages, database, nginx ([docs/CONSOLE.md](docs/CONSOLE.md)) |
+| `npm run db:check` | Tries the database and says in plain words what is wrong |
+| `npm run test:databases` | The server tests on SQLite, PostgreSQL and MySQL/MariaDB, with the ones it finds here |
+| `npm run nginx -- --check` | Tries the nginx configuration with the nginx on this computer |
 
 **On a server behind a Cloudflare Tunnel or nginx**, put these in `.env` and restart:
 
@@ -42,7 +49,7 @@ TRUST_PROXY=loopback
 
 `TRUST_PROXY` says which proxy to believe about who each visitor is. `loopback`, the default, means a proxy on the same machine, such as a Cloudflare Tunnel, nginx or Caddy. If the proxy runs somewhere else, such as another machine or a Docker container, use `1`. With Cloudflare in front of nginx, use `2`, because there are two proxies. With a wrong value, every visitor looks like the same address, so they all share one set of sign-in, AI and connection limits. When that happens, the server log says once which value to set, and the owner's Server view shows it too. Without `NODE_ENV=production`, scripts and styles are still cached (their addresses change with every update), but other files are checked again on every visit and logs are plain text. With neither, sign-in cookies are not marked secure. Without `PUBLIC_URL`, password reset links point to localhost.
 
-**Any number of domains.** Every domain that points at the server shows the same site under its own name. Nothing redirects to one main domain (the app never did; `deploy/nginx.conf` now answers every name too). To add a domain:
+**Any number of domains.** Every domain that points at the server shows the same site under its own name. Nothing redirects to one main domain (the app never did; `deploy/nginx/any-domain.conf` answers every name too). To add a domain:
 
 - **Cloudflare Tunnel:** add the domain to Cloudflare and route it to the same service as the first one (`http://localhost:8080`) in the tunnel's settings. With a config file, one catch-all rule serves every name routed to the tunnel, and a DNS record `*` (a CNAME to `<tunnel id>.cfargotunnel.com`) gives you unlimited subdomains:
 
@@ -146,6 +153,7 @@ AWprox can also send browsing through the I2P network: `.i2p` sites open, and ot
 
 - **Setup on Windows:** `I2P_SAM=npm` (as in `.env.example`). No npm package ships an I2P router (unlike Tor), so AWprox downloads the official i2pd build itself the first time it starts (`server/i2p-process.js`, about 5 MB from i2pd's GitHub release), checks it against the SHA-512 the i2pd team publishes, and unpacks it into `data/i2pd/bin`. It runs with its own data in `data/i2pd/data` and only its SAM bridge open, on free local ports: no web console, HTTP or SOCKS proxy, UPnP or transit traffic for others. AWprox restarts it if it stops and stops it on shutdown; one left running by a killed server is stopped at the next start. Joining the I2P network takes a few minutes after the first start.
 - **Setup on Linux:** i2pd has no ready-made Linux build to download, so install it (`sudo apt install i2pd`, SAM is on at `127.0.0.1:7656` by default) and set `I2P_SAM=127.0.0.1:7656`. Any router you run yourself works the same way; with Java I2P, turn on the SAM application bridge first. Empty turns I2P off.
+- **When an antivirus removes i2pd** (Microsoft Defender has called it `Trojan:Win32/Kepavll!rfn`): AWprox says so in its log and leaves I2P off. Another way on Windows is [Java I2P](https://geti2p.net/en/download): install it, start **SAM application bridge** at `http://127.0.0.1:7657/configclients` (tick "Run at Startup" too), then set `I2P_SAM=127.0.0.1:7656` and restart AWprox.
 - **How it works:** the AWprox engine's third address space, `/axi/` (`server/awx-engine.js` with `server/i2p.js`), through the `@diva.exchange/i2p-sam` package (pinned in `package.json`). `.i2p` names go to the router as names. Every other site goes through the outproxy (`I2P_OUTPROXY`, default `exit.stormycloud.i2p`) as an HTTP CONNECT tunnel. Nothing is looked up on this server, and cookies of I2P pages are kept under `/axi/`.
 - **Slow by design of the library:** `@diva.exchange/i2p-sam` builds a new I2P session, with new tunnels, for every connection. That takes about 5 to 60 seconds each time, so pages through I2P load slowly (one page opens many connections). Expect minutes, not seconds, for a full page.
 - **In the browser:** open the connection panel and turn on **Through I2P**. Every tab then goes through I2P, and the chip starts with "I2P". When I2P cannot be used, the switch says why.
@@ -205,7 +213,7 @@ The **update log** is at `/updates` for everyone. Admins and above post from the
 - **Connections to websites are used again.** A page's files share about 16 connections to a site and wait at most half a second for one, instead of opening one each. That makes half as many new connections (GitHub's page of the Node project: 44 instead of 92). For a single visitor it is not faster: GitHub's 90 files were there after 1.1 seconds before and after (2026-12-24, medians of seven runs).
 - For one visitor on a fast line a first visit still takes about 1.5 to 2 times as long as without AWprox. Most of that is the browser's own work, so there is no "10x" left to win there.
 - Pages are re-checked on every visit. Scripts and styles are linked under a release address (`/v/<version>/js/...`, the version is a hash of those files), so in production they are kept for good and an update changes every address at once: a browser or Cloudflare can never mix files from two releases. A page left open across an update shows a **Reload** notice. Set `ASSET_VERSIONS=false` to turn this off.
-- `deploy/nginx.conf`: keep-alive to the app (it was sending `Connection: close` on every request), TLS session reuse, and unbuffered, uncompressed `/ax/` and `/axt/` locations for the engine. That file was not run through `nginx -t` here, so run `nginx -t` before reloading.
+- `deploy/nginx/`: keep-alive to the app, TLS session reuse, HTTP/2, and unbuffered `/ax/`, `/axt/` and `/axi/` locations for the engine. Checked with nginx's own parser library, not with `nginx -t`, so run that before reloading.
 - **Ad and tracker blocking** (Settings > Proxy > Block ads and trackers, on by default). Requests from proxied pages to about 230 known ad-exchange, ad-server and cookie-sync domains are answered by the service worker at once, without touching the network. On now.gg's game page this cut the requests in the first 40 seconds from 2,275 to 209. Content sites, logins, payments and consent tools are not on the list. It pauses while a game screen is open (now.gg will not start games without its ads).
 - **Pre-compressed app files.** Every script, style and SVG in `public/` is compressed once with Brotli and gzip and answered from memory (`STATIC_PRECOMPRESS`, kept in `DATA_DIR/cache/static`), instead of being gzipped again for each visitor. Measured on this machine: the files of `/cloud` went from 211 KB to 194 KB and from 77 to 37 ms of server time, `/os` from 158 KB to 134 KB and 109 to 45 ms.
 - **Cached in development mode too.** Scripts and styles are kept for good in every mode now, because their address changes whenever they do (in development the server notices an edited file within 2 seconds). A repeat visit to `/cloud` on a development server sends 3 requests instead of re-checking about 70 files.
@@ -246,7 +254,7 @@ Safety rules built in: every effect ends by itself; everyone gets them, includin
 | Manage (on Users) | All staff | Sign someone out everywhere, send a warning they must read, mute them in Messenger, keep private staff notes |
 | Password reset link | Co-owner, owner | A one-time link, the way back in for accounts with no email |
 | Audit log | Admins see their own; co-owners and owners see everyone's | Every staff action. The owner can export it as CSV |
-| Site controls | Owner | Turn sign-ups, guests, AI, home messages and events on or off without a restart, or switch on **maintenance mode** (everyone but staff gets a "back soon" page and the proxy stops for them) |
+| Site controls | Owner | Turn sign-ups, guests, AI, home messages and events on or off without a restart, or switch on **maintenance mode** (everyone but staff gets a "Back soon" page instead of AWprox and the proxy stops for them; XDS Global stays as it is) |
 | API keys | Owner | Keys for bots and scripts, and the list of every command (see [Admin API](#admin-api)) |
 | Admin apps | Owner | One place to open the Admin Panel, Co-owner Panel and every staff tool. In the OS each opens in its own window |
 
@@ -295,11 +303,31 @@ Sign in with a real account and your data is stored under that **account on the 
 - **Limits:** `SYNC_QUOTA_MB` (default 8) per account and `SYNC_MAX_ITEM_KB` (default 600) per item, set in `.env`. Syncing runs when a page opens, when you return to it, a few seconds after you change something, and about once a minute while it is open, so another device can take up to a minute to show a change.
 - **Not synced (kept on each device):** pictures and other files that are not text, an uploaded wallpaper picture (other devices show the default wallpaper), the lock-screen PIN and device name, open windows and browser tabs, browsing history, the downloads list, Terminal history, and settings marked for one device, such as the connection (Tor) choice. The server stores your synced data as readable text, so treat it like any other data on the server and do not put secrets in notes.
 
+## The desktop
+
+- **Taskbar:** floats over the wallpaper and docks to the edge while a window is maximized (or always: Settings > Taskbar and desktop, with its size, side and auto-hide). Drag its buttons to another place; rest on one to see the app's windows.
+- **Start:** pinned apps, sites, your games, recent files, every app from A to Z. Typing searches apps, settings, files, actions and the web, and works out sums.
+- **Windows:** drag to an edge for a half, near a corner for a quarter, to the top for the whole desktop; rest on the maximize button for more layouts. After a snap the other windows are offered for the free side. The title bar's menu keeps a window on top, or moves and resizes it with the arrow keys. Snapped and maximized windows come back as they were after a restart.
+- **Quick settings, notifications and a calendar** at the right end. Every tile shows how things really are, and says why when it cannot be used.
+- **Setup:** eight steps, each with a live picture of what it changes. **Wallpapers:** six new ones drawn in code, some with a day and a night version, and your own pictures.
+- **Settings:** in groups, with a first page, a search that forgives a typo, and a layout for narrow windows.
+- **Files:** sortable columns, search below a folder, cut, copy and paste (also on the desktop), details with a preview, and a viewer window for pictures, sounds, videos and PDFs.
+- **Browser:** drag, pin and reopen tabs, search among them, and a box behind the lock that says how a site is reached and whether its encryption is ready for quantum computers.
+
+| Keys | |
+| --- | --- |
+| Alt+Space, Alt+A, Alt+N | Start, quick settings, notifications |
+| Alt+\`, Alt+O, Alt+D | Switch windows, all windows at a glance, show the desktop |
+| Alt+arrows, Alt+Z | Snap, maximize, minimize; the menu of layouts |
+| Alt+F, Alt+M, Alt+W | Maximize, minimize, close |
+| Alt+1 to 9, Alt+L, Alt+/ | Taskbar apps, lock, the whole list |
+| Alt+T, Alt+Shift+T, Alt+Shift+A | Browser: new tab, reopen a tab, search tabs |
+
 ## App features
 
 - **Notes:** search looks inside notes, not just titles; pin notes to keep them on top; duplicate a note.
 - **Calculator:** a unit converter (length, mass, volume, speed, area, time, data, temperature).
-- **Terminal:** pipes (`ls | sort -r`), `>` and `>>` to a file from any command, `&&` (stops after a failure) and `;`, text tools (`grep [-i] [-v] [-c]`, `head`/`tail -n`, `wc [-l]`, `sort [-r] [-n]`, `uniq`), `find [-name "*.txt"]`, `tree`, `calc` (the Calculator's parser: `calc (1 + 2) * 3^2`), `!!` for the last line, Tab completion of commands (also after a pipe) and paths, and Ctrl+C to drop a line. History (the last 200 lines) is kept on this device only, not synced; `history -c` clears it. Type `help` for the list.
+- **Terminal:** pipes (`ls | sort -r`), `>` and `>>` to a file from any command, `&&` (stops after a failure) and `;`, text tools (`grep [-i] [-v] [-c]`, `head`/`tail -n`, `wc [-l]`, `sort [-r] [-n]`, `uniq`), `find [-name "*.txt"]`, `tree`, `calc` (the Calculator's parser: `calc (1 + 2) * 3^2`), `!!` for the last line, Tab completion of commands (also after a pipe) and paths, and Ctrl+C to drop a line. History (the last 200 lines) is kept on this device only, not synced; `history -c` clears it. Type `help` for the list. `status`, `config`, `net`, `proxy`, `tor`, `i2p`, `pqc` and more are the startup console's commands ([docs/CONSOLE.md](docs/CONSOLE.md)).
 - **AI:** rename chats and export a chat as Markdown.
 - All of the above work offline on one device and sync when you are signed in.
 
@@ -367,13 +395,15 @@ Everything on that desktop works:
 - Passwords use scrypt; sessions are server-side with HttpOnly cookies; state-changing requests are origin-checked; sign-in is rate-limited with lockout.
 - The proxy engine blocks private and loopback addresses by default (`PROXY_ALLOW_PRIVATE`, `PROXY_ALLOW_LOOPBACK`) so it cannot be pointed at your internal network, checked after the name is looked up.
 - **Give websites an address of their own** (`PROXY_SUBDOMAIN`, see The AWprox engine) when others use your server. Without it they run on AWprox's own address, where a hostile website could read AWprox's settings and act as the signed-in account.
+- **Post-quantum key exchange** (ML-KEM) is used with every website that offers it, and by nginx or Cloudflare towards visitors: [docs/PQC.md](docs/PQC.md), `PQC_MODE`.
+- A web page never installs packages, runs programs or changes the server's settings. What the owner sees of them in the browser is only read, with secrets shown as "set".
 - Chat uploads are type-checked by content, size- and quota-limited, and served with safe headers.
 
 ## What has and has not been verified
 
 Verified by automated tests in this repository (`npm test`): accounts and sessions, chat (messages, groups, permissions, attachments, calls signalling), the Messenger UI with two browsers including "Online now", Appear offline and a real WebRTC video call using fake devices, the XDS Global site (entry phrase and 71 activity/band combinations), the game hub (list, search, favorites, adding a game by link, the game screen with fullscreen, inside AWprox OS too), ad blocking and its pause, the pre-compressed files, the AWprox engine (refused private addresses, what websites are not told, cookies, storage per site, and pages in Chrome, direct and through a stand-in Tor, with one address and with websites on their own), and the page routes.
 
-**Seen by hand, not part of the tests:** two of now.gg's Android games streaming (Roblox and Among Us, up to their first screen) and one web game (Micro Racer, up to its menu). **Not verified:** playing them on from there. TURN relays for calls were not tested either. AI screen sharing was tested in Chrome with a made-up screen and a stand-in for OpenRouter, not with a real model. `deploy/nginx.conf` has not been checked with `nginx -t` (no nginx on the development machine), and extra domains through a Cloudflare Tunnel were not tried on the live site; the app itself was tested answering on made-up domains. Call state is held per server instance.
+**Seen by hand, not part of the tests:** two of now.gg's Android games streaming (Roblox and Among Us, up to their first screen) and one web game (Micro Racer, up to its menu). **Not verified:** playing them on from there. TURN relays for calls were not tested either. AI screen sharing was tested in Chrome with a made-up screen and a stand-in for OpenRouter, not with a real model. The files in `deploy/nginx/` were checked with nginx's parser library (crossplane), gixy and a stand-in proxy, not with `nginx -t` (no nginx on the development machine); MySQL 8 itself was not available either (MariaDB 10.4 and PostgreSQL 18 were). Extra domains through a Cloudflare Tunnel were not tried on the live site; the app itself was tested answering on made-up domains. Call state is held per server instance.
 
 ## Data and trademarks
 

@@ -7,18 +7,22 @@ import { formatBytes } from '../../core/dom.js';
 import { FS_COMMANDS, resolve, need } from './terminal-fs.js';
 import { TEXT_COMMANDS } from './terminal-text.js';
 import { adminCommand, isStaffUser } from './terminal-admin.js';
+import { SETUP, SETUP_HELP } from '../console-cmds.js';
 
 export const COMMANDS = {
   ...FS_COMMANDS,
   ...TEXT_COMMANDS,
-  help: () => [
+  ...SETUP,
+  help: ([what]) => (what === 'setup' ? SETUP_HELP.join('\n') : [
     'files   ls cd pwd cat echo find tree mkdir touch rm mv cp',
     'text    grep head tail wc sort uniq calc',
     'system  apps open browse ps kill theme date whoami uname uptime neofetch clear history',
+    'setup   status config net proxy tor i2p pqc npm db server console   ("help setup" says what each does)',
     'shell   a | b   a > file   a >> file   a && b   a ; b   !! (last line)   Tab completes   Ctrl+C cancels',
     'Try: ls | sort -r   calc 2^10   echo hello > Desktop/hi.txt   history | grep cd',
     ...(isStaffUser() ? ['staff: admin   (type "admin" for its commands)'] : []),
-  ].join('\n'),
+  ].join('\n')),
+  console(_a, sh) { sh.os.console(); return 'opening the startup console'; },
   admin: adminCommand,
   whoami: (_a, sh) => sh.user,
   date: () => new Date().toString(),

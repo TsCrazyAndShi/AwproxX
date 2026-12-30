@@ -1,0 +1,33 @@
+# The app with MySQL. A file of its own, so that nothing of PostgreSQL's is needed or started.
+# Once, a password for the database, which keeps the one of its first start:
+#   printf '\nMYSQL_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
+# Then: docker compose -f docker-compose.mysql.yml up -d
+services:
+  app:
+    build: .
+    env_file: .env
+    environment: # these count more than .env
+      NODE_ENV: production
+      DATABASE_URL: mysql://awprox:${MYSQL_PASSWORD:?put MYSQL_PASSWORD into .env}@mysql:3306/awprox
+      HOST: 0.0.0.0 # inside the container; "ports" below keeps it to this computer
+      PORT: "8080"
+      DATA_DIR: /app/data
+      TRUST_PROXY: "1"
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: { mysql: { condition: service_healthy } }
+    restart: unless-stopped
+    volumes: ["app-data:/app/data"]
+
+  mysql:
+    image: mysql:8.4
+    command: ["--max-allowed-packet=64M"]
+    environment:
+      MYSQL_USER: awprox
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?put MYSQL_PASSWORD into .env}
+      MYSQL_DATABASE: awprox
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes: ["mysql-data:/var/lib/mysql"]
+    healthcheck: { test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u awprox -p$$MYSQL_PASSWORD --silent"], interval: 5s, timeout: 3s, retries: 24 }
+    restart: unless-stopped
+
+volumes: { app-data: {}, mysql-data: {} }

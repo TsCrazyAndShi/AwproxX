@@ -54,11 +54,13 @@ test('site controls', async (t) => {
     const page = await os(anon);
     assert.equal(page.status, 503, 'the OS');
     assert.ok(page.text.includes('Back at &#60;b&#62;5&#60;/b&#62;'), 'the message is escaped');
-    // It looks like XDS Global, the site at "/", and says nothing about AWprox (apart from what the staff wrote).
-    const home = await app(anon, '/awprox');
-    assert.match(home.text, /<title>Back soon \| XDS Global<\/title>/);
-    for (const part of ['href="/css/xds-base.css"', 'class="site-header"', 'class="site-footer"', 'XDS <b>Global</b>', 'src="/xds-logo.svg"']) assert.ok(home.text.includes(part), part);
-    assert.doesNotMatch(home.text.replace('Back at &#60;b&#62;5&#60;/b&#62;', ''), /awprox|proxy/i);
+    // It is AWprox's own page: XDS Global, the site at "/", has nothing to do with it and says nothing about it.
+    const notice = await app(anon, '/awprox');
+    assert.match(notice.text, /<title>Back soon \| AWprox X<\/title>/);
+    assert.ok(notice.text.includes('src="/favicon.svg"'), "AWprox's logo");
+    assert.doesNotMatch(notice.text, /xds/i);
+    assert.doesNotMatch(notice.text, /type="module"/, 'no app starts');
+    assert.doesNotMatch((await anon.get('/')).text, /maintenance|back soon|Back at/i);
     await site({ maintenanceText: '' });
     assert.match((await app(anon, '/home')).text, /We are making some improvements\. Please check back shortly\./, 'the default message');
     await site({ maintenanceText: 'Back at <b>5</b>' });

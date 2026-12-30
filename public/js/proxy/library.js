@@ -74,6 +74,16 @@ class History extends Emitter {
     this.store = createIdbStore('history');
     this.cache = [];
     this.ready = this._load();
+    try { // cleared in Settings while the browser is open in another window or tab: it forgets too
+      this.others = new BroadcastChannel('awx-history');
+      this.others.onmessage = () => this._forget();
+    } catch { /* BroadcastChannel unavailable: it forgets when it is opened again */ }
+  }
+
+  _forget() {
+    this.cache = [];
+    this.emit('clear');
+    this.emit('change');
   }
 
   async _load() {
@@ -165,9 +175,9 @@ class History extends Emitter {
 
   async clear() {
     await this.ready;
-    this.cache = [];
     await this.store.clear();
-    this.emit('change');
+    this._forget();
+    this.others?.postMessage('');
   }
 }
 

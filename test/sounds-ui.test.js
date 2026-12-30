@@ -39,6 +39,7 @@ test('the Soundboard: search, groups, a picture on every sound, and your own', o
   const page = await opener(browser, srv.base)('/os', panic(), { seedOs: true });
   await page.evaluateOnNewDocument(listen);
   page.setDefaultTimeout(8000);
+  page.setDefaultNavigationTimeout(30000); // the whole OS loads again while other tests run
 
   const start = async () => {
     await page.reload({ waitUntil: 'networkidle2' });
@@ -265,10 +266,16 @@ test('Settings > Sound: another sound for a moment, none, and back', options, as
   const rows = () => page.$$eval('[data-setting="sound.picks"] .sync-row', (r) => Object.fromEntries(r.map((e) => [e.querySelector('.grow').textContent, e.querySelector('.dim').textContent])));
   const shows = (name) => page.waitForFunction((n) => [...document.querySelectorAll('[data-setting="sound.picks"] .sync-row')].find((r) => r.querySelector('.grow').textContent === 'A new tab').querySelector('.dim').textContent === n, {}, name);
   const change = async () => { await page.click('[aria-label="Change: A new tab"]'); await page.waitForSelector('.modal .snd-pad'); };
-  const newTab = async () => { await heard(); await page.click('.pb-tabs > [aria-label="New tab"]'); await sleep(400); return heard(); };
+  const newTab = async (want, why) => {
+    await heard();
+    await page.click('.pb-tabs > [aria-label="New tab"]');
+    await sleep(400); // long enough to hear what should not be there; a busy PC may need more for what should
+    await page.waitForFunction((w) => window.__played.length >= w.files.length && (window.__tones || !w.tones), {}, want).catch(() => {});
+    assert.deepEqual(await heard(), want, why);
+  };
   const dog = '/sounds/lib/opengameart/dog-1.mp3';
 
-  assert.deepEqual(await newTab(), { files: [], tones: true }, 'a quiet tone at first');
+  await newTab({ files: [], tones: true }, 'a quiet tone at first');
   await settings();
 
   const set = (id, value) => page.evaluate(async (k, v) => { (await import('/js/core/prefs.js')).prefs.set(k, v); }, id, value);
@@ -297,7 +304,7 @@ test('Settings > Sound: another sound for a moment, none, and back', options, as
     await page.click('[aria-label="Play: A new tab"]');
     await page.waitForFunction(() => window.__played.length);
     assert.deepEqual((await heard()).files, [[dog, 0.3]], 'softer than on the board');
-    assert.deepEqual(await newTab(), { files: [[dog, 0.3]], tones: false });
+    await newTab({ files: [[dog, 0.3]], tones: false });
   });
 
   await t.test('no sound, and the default again', async () => {
@@ -308,26 +315,26 @@ test('Settings > Sound: another sound for a moment, none, and back', options, as
     await change();
     await button('No sound'); // once more: the window closes all the same
     assert.equal(await page.$('.modal'), null);
-    assert.deepEqual(await newTab(), { files: [], tones: false });
+    await newTab({ files: [], tones: false });
     await settings();
     await change();
     await button('Default sound');
     await shows('Default');
-    assert.deepEqual(await newTab(), { files: [], tones: true });
+    await newTab({ files: [], tones: true });
   });
 
   await t.test('a sound that is gone (removed, or picked on another device) gives the tone; the switch turns all of them off', async () => {
     for (const gone of ['own_gone', 'lib/none/none.mp3', '../api/health', 7]) {
       await set('sound.picks', { tabopen: gone });
       const asked = String(gone).startsWith('lib/') ? [[`/sounds/${gone}`, 0.3]] : []; // nothing but AWprox's own files
-      assert.deepEqual(await newTab(), { files: asked, tones: true }, String(gone));
+      await newTab({ files: asked, tones: true }, String(gone));
     }
     await settings();
     await shows('Default');
     await button('Reset section');
     assert.deepEqual(await page.evaluate(async () => (await import('/js/core/prefs.js')).prefs.get('sound.picks')), {});
     await set('sound.proxy', false);
-    assert.deepEqual(await newTab(), { files: [], tones: false });
+    await newTab({ files: [], tones: false });
   });
 
   const rain = 'lib/opengameart/rain-1.mp3';
@@ -337,7 +344,7 @@ test('Settings > Sound: another sound for a moment, none, and back', options, as
     await set('sound.proxy', true);
     for (const [id, value] of [['sound.picks', { tabopen: 'off' }], ['sound.proxy', false]]) {
       await set('sound.picks', { tabopen: rain });
-      await newTab();
+      await newTab({ files: [[`/sounds/${rain}`, 0.3]], tones: false });
       assert.deepEqual(await running(), [`/sounds/${rain}`]);
       await set(id, value);
       assert.deepEqual(await running(), [], id);

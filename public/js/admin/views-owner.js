@@ -12,7 +12,7 @@ const SWITCHES = [
   ['ai', 'AI', 'The AI app and page work.'],
   ['messages', 'Home messages', 'Staff messages show on the home screen.'],
   ['effects', 'Admin events', 'Staff can run screen effects. Turning this off ends any that are running.'],
-  ['maintenance', 'Maintenance mode', 'Everyone except staff sees a "back soon" page and the proxy stops for them. The landing page and this console stay up.'],
+  ['maintenance', 'Maintenance mode', 'Everyone except staff sees a "Back soon" page instead of AWprox, and the proxy stops for them. XDS Global and this console stay up.'],
 ];
 
 export async function siteView(call) {

@@ -57,6 +57,13 @@ export const COMMANDS = [
     ['POST', '/keys', 'owner', 'Make an API key. The answer shows it this once. role: admin or coowner.', { name: 'Discord bot', role: 'admin' }],
     ['DELETE', '/keys/:id', 'owner', 'Switch an API key off, at once and for good.'],
   ]],
+  ['Server setup', [
+    ['GET', '/system/settings', 'owner', 'The settings of .env and what is wrong with them. Secrets only say whether they are set.'],
+    ['GET', '/system/packages?newer=1', 'owner', 'The npm packages the server runs on, with npm\'s newest version of each.'],
+    ['GET', '/system/packages/audit', 'owner', 'Known security problems of every installed package.'],
+    ['POST', '/system/packages/about', 'owner', 'What npm says about a package.', { name: 'express' }],
+    ['POST', '/system/database', 'owner', 'Try the database: read, write and take it back.', {}],
+  ]],
 ];
 
 export const LANGUAGES = { js: 'JavaScript', powershell: 'PowerShell (Windows)', curl: 'curl (Mac, Linux)' };

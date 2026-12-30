@@ -120,7 +120,9 @@ test('API keys', async (t) => {
   await t.test('a key stops at once: switched off, or its maker is not an owner any more', async () => {
     const off = await newKey('Short life', 'admin');
     assert.equal((await off.run('GET', '/overview')).json.you.role, 'admin');
-    assert.ok((await olive('GET', '/keys')).json.keys.find((k) => k.id === off.id).lastUsedAt > Date.now() - 60_000);
+    let used = 0; // noted in the background, so a database server may answer the next question first
+    for (let i = 0; !used && i < 50; i++) { used = (await olive('GET', '/keys')).json.keys.find((k) => k.id === off.id).lastUsedAt; await new Promise((r) => setTimeout(r, 20)); }
+    assert.ok(used > Date.now() - 60_000);
     await olive('DELETE', `/keys/${off.id}`);
     const refused = await off.run('GET', '/overview');
     assert.equal(refused.status, 403);

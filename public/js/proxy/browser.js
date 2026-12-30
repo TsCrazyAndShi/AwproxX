@@ -12,12 +12,13 @@ import { bookmarks, history, downloads, sessionStore } from './library.js';
 import { siteIcon, captureIcon, cachedIcon, siteIconEvents } from './site-icons.js';
 import { createConnectPanel, statusInfo } from './connect-panel.js';
 import { INTERNAL_RENDERERS, INTERNAL_TITLES } from './browser-pages.js';
+import { dragTab, openSiteInfo, openTabSearch, titleOf } from './tabs.js';
 import { go, viewUrl, setViewUrl } from '../core/views.js';
 import { playSound } from '../os/sounds.js';
 
 const MAX_TABS = 30;
 /** What onKey() below answers to: a page that has the keyboard passes these on (public/ax/rt.js). */
-const KEYS = ['Ctrl+Shift+n', 'Alt+Shift+n', 'Shift+Meta+n', 'Alt+t', 'Alt+w', 'Alt+arrowleft', 'Alt+arrowright', ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `Alt+${n}`), 'Ctrl+l', 'Meta+l', 'Ctrl+d', 'Meta+d', 'f6', 'f5', 'Ctrl+r', 'Meta+r'];
+const KEYS = ['Ctrl+Shift+n', 'Alt+Shift+n', 'Shift+Meta+n', 'Alt+t', 'Alt+Shift+t', 'Alt+Shift+a', 'Alt+w', 'Alt+arrowleft', 'Alt+arrowright', ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `Alt+${n}`), 'Ctrl+l', 'Meta+l', 'Ctrl+d', 'Meta+d', 'f6', 'f5', 'Ctrl+r', 'Meta+r'];
 
 export class ProxyBrowser {
   /**
@@ -29,7 +30,9 @@ export class ProxyBrowser {
     this.embed = embed;
     this.onActiveChange = onActiveChange;
     this.tabs = [];
+    this.closed = []; // tabs closed lately, only in memory; never incognito or Tor ones
     this.activeId = null;
+    this.popover = null; // the one that is open (tabs.js)
     this.connectPanel = null;
     this.showingConnect = false;
     this.internalView = null; // { tabId, name, destroy }
@@ -52,6 +55,7 @@ export class ProxyBrowser {
 
   destroy() {
     this.offs.forEach((o) => o());
+    this.popover?.close();
     this.internalView?.destroy?.();
     this.connectPanel?.destroy();
     for (const t of this.tabs) t.frame?.destroy();
@@ -75,7 +79,8 @@ export class ProxyBrowser {
     this.fwdBtn = h('button', { class: 'pb-iconbtn', type: 'button', 'data-tip': 'Forward (Alt+Right)', 'aria-label': 'Forward', onclick: () => this.forward() }, icon('arrow-right'));
     this.reloadBtn = h('button', { class: 'pb-iconbtn', type: 'button', 'data-tip': 'Reload (F5)', 'aria-label': 'Reload', onclick: () => this.reload() }, icon('reload'));
     this.homeBtn = h('button', { class: 'pb-iconbtn', type: 'button', 'data-tip': 'Home', 'aria-label': 'Home', onclick: () => this.goHome() }, icon('home'));
-    this.omniIcon = h('span', { class: 'pb-omni-icon' }, icon('search'));
+    this.findBtn = h('button', { class: 'pb-iconbtn pb-find', type: 'button', 'data-tip': 'Search tabs (Alt+Shift+A)', 'aria-label': 'Search tabs', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onclick: () => openTabSearch(this) }, icon('chevron-down'));
+    this.omniIcon = h('button', { class: 'pb-omni-icon', type: 'button', 'aria-label': 'About this site', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onclick: () => openSiteInfo(this) }, icon('search'));
     this.omni = h('input', { class: 'pb-omni-input', type: 'text', spellcheck: false, autocomplete: 'off', autocapitalize: 'off', placeholder: 'Search or enter address', 'aria-label': 'Address bar', role: 'combobox', 'aria-expanded': 'false' });
     this.starBtn = h('button', { class: 'pb-iconbtn pb-star', type: 'button', 'data-tip': 'Bookmark this page (Ctrl+D)', 'aria-label': 'Bookmark this page', onclick: () => this.toggleBookmark() }, icon('star'));
     this.suggest = h('div', { class: 'pb-suggest', role: 'listbox', hidden: true });
@@ -95,7 +100,7 @@ export class ProxyBrowser {
       'div',
       { class: `pb ${this.embed ? 'embed' : ''}` },
       h('div', { class: 'pb-glow awl-drift', 'aria-hidden': 'true' }),
-      h('div', { class: 'pb-tabs' }, this.embed ? null : h('a', { class: 'pb-brand', href: '/awprox', 'data-tip': 'AWprox browser', 'aria-label': 'AWprox browser' }, logoEl(24)), this.tabList, this.newTabBtn),
+      h('div', { class: 'pb-tabs' }, this.embed ? null : h('a', { class: 'pb-brand', href: '/awprox', 'data-tip': 'AWprox browser', 'aria-label': 'AWprox browser' }, logoEl(24)), this.tabList, this.newTabBtn, h('span', { class: 'grow' }), this.findBtn),
       h('div', { class: 'pb-toolbar' }, this.backBtn, this.fwdBtn, this.reloadBtn, this.homeBtn, this.omniWrap, this.incogBtn, this.menuBtn),
       this.bmBar,
       this.viewport,
@@ -103,13 +108,22 @@ export class ProxyBrowser {
     this.container.replaceChildren(this.el);
     this.bindOmnibox();
     this.renderBookmarksBar();
+    this.tabList.addEventListener('wheel', (e) => { if (!e.deltaX && this.tabList.scrollWidth > this.tabList.clientWidth) { e.preventDefault(); this.tabList.scrollLeft += e.deltaY; } }, { passive: false });
+    this.tabList.addEventListener('keydown', (e) => { // the arrow keys go along the tabs, Delete closes one
+      const i = this.tabs.findIndex((t) => t.id === this.activeId);
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: this.tabs.length - 1 }[e.key];
+      if (e.altKey || (to === undefined && e.key !== 'Delete')) return;
+      e.preventDefault();
+      if (e.key === 'Delete') this.closeTab(this.activeId); else this.activate(this.tabs[(to + this.tabs.length) % this.tabs.length].id);
+      this.tabList.querySelector('.active')?.focus();
+    });
   }
 
   // ================================================================= tabs
   /** `tor`: a Tor tab, whatever the other tabs use. It is always incognito too, so nothing from it is kept. */
   newTab({ url = '', activate = true, incognito = prefs.get('privacy.incognitoDefault'), internal = 'newtab', tor = false } = {}) {
     if (this.tabs.length >= MAX_TABS) { toast('Too many tabs', { body: `Close a tab before opening another (limit ${MAX_TABS}).`, type: 'warn' }); return null; }
-    const tab = { id: uid('t_'), url: url || '', title: '', icon: '', liveIcon: '', iconSource: '', loading: false, incognito: incognito || tor, tor, blockedReason: '', internal: url ? null : internal, iframe: null, frame: null, heard: '', quiet: false, needsLoad: Boolean(url), pendingUrl: '', remote: false };
+    const tab = { id: uid('t_'), url: url || '', title: '', icon: '', liveIcon: '', iconSource: '', loading: false, incognito: incognito || tor, tor, blockedReason: '', internal: url ? null : internal, iframe: null, frame: null, heard: '', quiet: false, needsLoad: Boolean(url), pendingUrl: '', remote: false, pinned: false };
     this.tabs.push(tab);
     if (activate && this.tabs.length > 1) playSound('tabopen'); // the first tab is there by itself
     if (activate) this.activate(tab.id);
@@ -123,6 +137,7 @@ export class ProxyBrowser {
     const i = this.tabs.findIndex((t) => t.id === id);
     if (i < 0) return;
     const [tab] = this.tabs.splice(i, 1);
+    if (!tab.incognito && !tab.internal && tab.url) this.closed = [...this.closed.slice(-19), { url: tab.url, title: tab.title, at: i, pinned: tab.pinned }];
     playSound('tabclose');
     tab.frame?.destroy();
     tab.iframe?.remove();
@@ -136,9 +151,37 @@ export class ProxyBrowser {
     this.saveSession();
   }
 
+  /** Opens a closed tab again where it was, the last one by itself. */
+  reopen(which = this.closed.at(-1)) {
+    if (!which) { toast('No closed tab to open again', { timeout: 1800 }); return; }
+    const tab = this.newTab({ url: which.url, activate: true, incognito: false });
+    if (!tab) return; // too many are open: it stays on the list
+    this.closed = this.closed.filter((c) => c !== which);
+    tab.pinned = which.pinned;
+    this.moveTab(tab, which.at);
+    this.saveSession();
+  }
+
+  /** Puts a tab at a place in the strip. Pinned tabs come first. */
+  moveTab(tab, index) {
+    const rest = this.tabs.filter((t) => t !== tab);
+    const pins = rest.filter((t) => t.pinned).length;
+    const at = tab.pinned ? Math.min(index, pins) : Math.max(index, pins);
+    const next = [...rest.slice(0, at), tab, ...rest.slice(at)];
+    if (next.some((t, i) => t !== this.tabs[i])) { this.tabs = next; this.renderTabs(); }
+  }
+
+  pin(tab, on = !tab.pinned) {
+    tab.pinned = on;
+    this.moveTab(tab, on ? this.tabs.length : 0);
+    this.renderTabs();
+    this.saveSession();
+  }
+
   activate(id) {
     const tab = this.tabs.find((t) => t.id === id);
     if (!tab) return;
+    this.popover?.close();
     this.activeId = id;
     this.showingConnect = false;
     if (tab.needsLoad && tab.url && this.ready && !tab.internal) this.loadUrl(tab, tab.url);
@@ -151,21 +194,26 @@ export class ProxyBrowser {
 
   renderTabs() {
     const frag = this.tabs.map((tab) => {
-      const title = tab.internal ? INTERNAL_TITLES[tab.internal] : tab.title || hostOf(tab.url) || 'New tab';
+      const title = titleOf(tab);
       const el = h(
         'div',
-        { class: `pb-tab ${tab.id === this.activeId ? 'active' : ''} ${tab.incognito ? 'incognito' : ''} ${tab.tor ? 'tor' : ''}`, role: 'tab', 'aria-selected': String(tab.id === this.activeId), tabindex: tab.id === this.activeId ? 0 : -1, title },
+        { class: `pb-tab ${tab.id === this.activeId ? 'active' : ''} ${tab.incognito ? 'incognito' : ''} ${tab.tor ? 'tor' : ''} ${tab.pinned ? 'pinned' : ''} ${tab.dragging ? 'dragging' : ''}`, 'data-tab': tab.id, role: 'tab', 'aria-selected': String(tab.id === this.activeId), tabindex: tab.id === this.activeId ? 0 : -1, title },
         h('span', { class: 'pb-tab-icon' }, this.tabIcon(tab)),
         h('span', { class: 'pb-tab-title truncate' }, title),
         h('button', { class: 'pb-tab-close', type: 'button', 'aria-label': `Close ${title}`, onclick: (e) => { e.stopPropagation(); this.closeTab(tab.id); } }, icon('x')),
       );
       el.addEventListener('mousedown', (e) => { if (e.button === 1) { e.preventDefault(); this.closeTab(tab.id); } });
+      el.addEventListener('pointerdown', (e) => dragTab(this, tab, e));
       el.addEventListener('click', () => this.activate(tab.id));
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.activate(tab.id); } });
       el.addEventListener('contextmenu', (e) => { e.preventDefault(); this.tabMenu(tab, e.clientX, e.clientY); });
       return el;
     });
+    const focused = this.tabList.contains(document.activeElement);
     mount(this.tabList, frag);
+    const now = this.tabList.querySelector('.active');
+    if (focused) now?.focus({ preventScroll: true });
+    if (this.shownTab !== this.activeId) { this.shownTab = this.activeId; now?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     this.syncProgress();
   }
 
@@ -186,12 +234,20 @@ export class ProxyBrowser {
   }
 
   tabMenu(tab, x, y) {
+    const at = this.tabs.indexOf(tab);
+    const others = this.tabs.filter((t) => t !== tab && !t.pinned);
+    const right = this.tabs.slice(at + 1).filter((t) => !t.pinned);
     contextMenu([
       { label: 'Reload', icon: 'reload', onClick: () => { this.activate(tab.id); this.reload(); } },
       { label: 'Duplicate tab', icon: 'copy', onClick: () => this.newTab({ url: tab.url || undefined, incognito: tab.incognito, tor: tab.tor }) },
+      { label: tab.pinned ? 'Unpin tab' : 'Pin tab', icon: 'pin', onClick: () => this.pin(tab) },
+      { label: 'Move left', icon: 'arrow-left', disabled: at < 1, onClick: () => { this.moveTab(tab, at - 1); this.saveSession(); } },
+      { label: 'Move right', icon: 'arrow-right', disabled: at === this.tabs.length - 1, onClick: () => { this.moveTab(tab, at + 1); this.saveSession(); } },
       { separator: true },
-      { label: 'Close tab', icon: 'x', onClick: () => this.closeTab(tab.id) },
-      { label: 'Close other tabs', onClick: () => this.tabs.filter((t) => t.id !== tab.id).forEach((t) => this.closeTab(t.id)), disabled: this.tabs.length < 2 },
+      { label: 'Close tab', icon: 'x', hint: 'Alt+W', onClick: () => this.closeTab(tab.id) },
+      { label: 'Close other tabs', icon: 'blank', onClick: () => others.forEach((t) => this.closeTab(t.id)), disabled: !others.length },
+      { label: 'Close tabs to the right', icon: 'blank', onClick: () => right.forEach((t) => this.closeTab(t.id)), disabled: !right.length },
+      { label: 'Reopen closed tab', icon: 'history', hint: 'Alt+Shift+T', disabled: !this.closed.length, onClick: () => this.reopen() },
     ], { x, y });
   }
 
@@ -573,6 +629,7 @@ export class ProxyBrowser {
       { label: 'New tab', icon: 'plus', hint: 'Alt+T', onClick: () => this.newTab({ activate: true, incognito: false }) },
       { label: 'New incognito tab', icon: 'incognito', hint: 'Alt+Shift+N', onClick: () => this.newTab({ activate: true, incognito: true }) },
       profiles.tor().available ? { label: 'New Tor tab', icon: 'onion', onClick: () => this.newTab({ activate: true, tor: true }) } : null,
+      { label: 'Reopen closed tab', icon: 'history', hint: 'Alt+Shift+T', disabled: !this.closed.length, onClick: () => this.reopen() },
       { separator: true },
       { label: 'Bookmarks', icon: 'star', onClick: () => this.navigate('awprox://bookmarks', { newTab: this.active && !this.active.internal && Boolean(this.active.url) }) },
       { label: 'History', icon: 'history', onClick: () => this.navigate('awprox://history', { newTab: this.active && !this.active.internal && Boolean(this.active.url) }) },
@@ -603,6 +660,8 @@ export class ProxyBrowser {
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
     if ((mod || e.altKey) && e.shiftKey && key === 'n') { e.preventDefault(); this.newTab({ activate: true, incognito: true }); }
+    else if (e.altKey && e.shiftKey && key === 't') { e.preventDefault(); this.reopen(); }
+    else if (e.altKey && e.shiftKey && key === 'a') { e.preventDefault(); openTabSearch(this); }
     else if (e.altKey && key === 't') { e.preventDefault(); this.newTab({ activate: true }); }
     else if (e.altKey && key === 'w') { e.preventDefault(); if (this.active) this.closeTab(this.active.id); }
     else if (e.altKey && key === 'arrowleft') { e.preventDefault(); this.back(); }
@@ -617,6 +676,7 @@ export class ProxyBrowser {
   // ================================================================= runtime + prefs wiring
   bindRuntime() {
     this.offs.push(
+      history.on('clear', () => { this.closed = []; }), // titles and addresses are history too
       runtime.on('status', () => { this.renderStatus(); this.updateView(); }),
       runtime.on('latency', () => this.renderStatus()),
       runtime.on('log', (message) => { if (this.bootEl) this.setBootStep(message); }),
@@ -668,7 +728,7 @@ export class ProxyBrowser {
   // ================================================================= session
   saveSession() {
     if (!prefs.get('browser.restoreTabs')) { sessionStore.clear(); return; }
-    const tabs = this.tabs.filter((t) => !t.incognito).map((t) => ({ url: t.internal ? '' : t.url || t.pendingUrl, internal: t.internal || '', title: t.title }));
+    const tabs = this.tabs.filter((t) => !t.incognito).map((t) => ({ url: t.internal ? '' : t.url || t.pendingUrl, internal: t.internal || '', title: t.title, pinned: t.pinned }));
     const activeIndex = Math.max(0, this.tabs.filter((t) => !t.incognito).findIndex((t) => t.id === this.activeId));
     sessionStore.save({ tabs, activeIndex, at: Date.now() });
   }
@@ -692,6 +752,7 @@ export class ProxyBrowser {
         const tab = this.newTab({ url: s.url || '', activate: false, internal: s.internal || 'newtab', incognito: false });
         if (!tab) return;
         if (s.url) tab.title = s.title || hostOf(s.url);
+        tab.pinned = Boolean(s.pinned);
         if (i === saved.activeIndex) activeTab = tab;
       });
       this.activate((activeTab || this.tabs[0]).id);

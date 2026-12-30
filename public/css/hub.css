@@ -11,7 +11,7 @@
 .hub-nav-item.active { background: var(--accent-soft); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
 .hub-nav-item.active .icon { color: var(--accent-text); }
 .hub-badge { margin-left: auto; padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--bg-4); color: var(--text-2); font-size: 0.7rem; font-weight: 650; }
-.hub-side-label { padding: 0.8rem 0.8rem 0.2rem; font-size: 0.72rem; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.hub-side-label { padding: 0.8rem 0.8rem 0.2rem; font-size: 0.72rem; font-weight: 650; color: var(--text-3); }
 .hub-genres { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding-right: 2px; }
 .hub-genre { display: flex; justify-content: space-between; padding: 0.38rem 0.8rem; border-radius: 9px; font-size: 0.86rem; color: var(--text-2); }
 .hub-genre:hover, .hub-genre.active { background: var(--glass-hover); color: var(--text); text-decoration: none; }
@@ -36,13 +36,14 @@
 .mine-form .input { flex: 1 1 14rem; width: auto; }
 
 /* ---- hero: the game icon large, over a blurred copy of itself (the same small file, no extra download) ---- */
-.hero { position: relative; display: flex; align-items: center; gap: 2rem; min-height: 17rem; padding: 2rem 2.2rem; border-radius: 22px; overflow: hidden; border: 1px solid var(--border-strong); background: linear-gradient(135deg, hsl(var(--h, 200) 45% 22%), var(--bg-3)); isolation: isolate; }
+.hero { --glass: rgba(255, 255, 255, 0.12); color: var(--text); position: relative; display: flex; align-items: center; gap: 2rem; min-height: 17rem; padding: 2rem 2.2rem; border-radius: 22px; overflow: hidden; border: 1px solid var(--border-strong); background: linear-gradient(135deg, hsl(var(--h, 200) 45% 22%), var(--bg-3)); isolation: isolate; }
 .hero::before { content: ""; position: absolute; inset: -20%; z-index: -1; background: var(--art) center / cover no-repeat; filter: blur(48px) saturate(1.3); opacity: 0.55; transform: translateZ(0); }
 .hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(4, 4, 6, 0.85), rgba(4, 4, 6, 0.35)); }
 .hero-art { flex: none; width: 11rem; aspect-ratio: 1; border-radius: 28px; overflow: hidden; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); }
 .hero-art img, .hero-art .art-fallback { width: 100%; height: 100%; object-fit: cover; display: grid; }
 .hero-art.tall { width: 9.5rem; aspect-ratio: 5 / 7; border-radius: 18px; }
 .hero-body { display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; }
+.hero .chip:not(.accent) { background: rgba(255, 255, 255, 0.14); border-color: transparent; color: var(--text); }
 .hero-body h1 { font-size: clamp(1.7rem, 4vw, 2.6rem); letter-spacing: -0.03em; }
 .hero-dots { position: absolute; right: 1.4rem; bottom: 1.2rem; display: flex; gap: 6px; }
 .hero-dots button { width: 9px; height: 9px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.3); padding: 0; }
@@ -68,7 +69,7 @@
 .cover-icon::before { content: ""; position: absolute; inset: -25%; z-index: -1; background: var(--art) center / cover no-repeat; filter: blur(16px) saturate(1.4); opacity: 0.7; }
 .cover-icon img { width: 64%; height: auto; aspect-ratio: 1; border-radius: 22%; object-fit: cover; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); }
 .gcard-kind { position: absolute; top: 7px; left: 7px; padding: 0.1rem 0.45rem; border-radius: 999px; background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.02em; }
-.art-fallback { display: grid; place-items: center; width: 100%; height: 100%; background: linear-gradient(160deg, hsl(var(--h) 55% 34%), hsl(calc(var(--h) + 40) 50% 14%)); color: rgba(255, 255, 255, 0.9); font-weight: 800; font-size: 2rem; letter-spacing: 0.04em; }
+.art-fallback { display: grid; place-items: center; width: 100%; height: 100%; background: linear-gradient(160deg, hsl(var(--h) 55% 34%), hsl(calc(var(--h) + 40) 50% 14%)); color: rgba(255, 255, 255, 0.9); font-weight: 800; font-size: 2rem; }
 .gcard-fav { position: absolute; top: 7px; right: 7px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, 0.62); color: #fff; opacity: 0; transition: opacity var(--dur); }
 .gcard:hover .gcard-fav, .gcard-fav:focus-visible, .gcard-fav.on { opacity: 1; }
 .gcard-fav.on { color: var(--accent-text); }

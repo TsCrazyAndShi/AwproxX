@@ -109,11 +109,26 @@ test('"Through Tor" in the AWprox browser', { skip: chrome ? false : 'no Chrome 
     assert.equal(await page.$eval(SWITCH, (e) => e.disabled), true);
     await panelSays(page, 'Tor is not reachable on the server right now.');
     const chosen = await open(c, down.base, null, { prefs: { 'proxy.profile': 'tor' } });
+    const asked = [];
+    chosen.on('request', (r) => { if (r.url().includes('/api/proxy/security')) asked.push(r.url()); });
     const before = hits;
     await visit(chosen, ONION);
     await panelSays(chosen, 'Tor is not reachable on the server right now.');
     assert.notEqual((await state(chosen)).status, 'ready');
     assert.equal(hits, before);
+    // Nor does anything ask a website about its encryption: the server would do that directly, and Tor was chosen though it is not there.
+    await visit(chosen, 'https://secret.example/');
+    await chosen.click('.pb-omni-icon');
+    await until(chosen, () => /asking would go around Tor/.test(document.querySelector('.pb-site')?.innerText || ''));
+    await chosen.evaluate(async () => {
+      const panel = (await import('/js/ui/pqc-ui.js')).pqcPanel();
+      document.body.append(panel);
+      panel.querySelector('input').value = 'secret.example';
+      panel.querySelector('form').requestSubmit();
+    });
+    await until(chosen, () => /asking would go around Tor/.test(document.querySelector('.pqc-out')?.innerText || ''));
+    assert.match(await chosen.evaluate(async () => (await import('/js/os/console-cmds.js')).SETUP.pqc(['secret.example']).then(String, (e) => e.message)), /asking would go around Tor/);
+    assert.deepEqual(asked, []);
   });
 
   await t.test('server without Tor: a stored choice of Tor stays Tor and loads nothing', async () => {

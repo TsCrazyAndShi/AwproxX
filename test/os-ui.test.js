@@ -183,8 +183,8 @@ test('os: desktop, terminal and task manager', { skip: chrome ? false : 'no Chro
       const { vfs } = await import('/js/os/vfs.js'); await vfs.init();
       window.__os.openFile(await vfs.writeFile('root', 'letter.pdf', new Blob(['%PDF-1.4'], { type: 'application/x-pdf' })));
     });
-    await page.waitForSelector('.modal iframe', { timeout: 5000 });
-    assert.deepEqual(await page.$eval('.modal iframe', async (f) => [f.hasAttribute('sandbox'), (await fetch(f.src)).headers.get('content-type')]), [false, 'application/pdf'], 'and nothing else than a PDF can be in there');
+    await page.waitForSelector('.vw iframe', { timeout: 5000 });
+    assert.deepEqual(await page.$eval('.vw iframe', async (f) => [f.hasAttribute('sandbox'), (await fetch(f.src)).headers.get('content-type')]), [false, 'application/pdf'], 'and nothing else than a PDF can be in there');
     await page.close();
   });
 

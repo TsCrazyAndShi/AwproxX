@@ -127,12 +127,22 @@ const P = {
   pdf: '<path d="M7 3.5h7l4.5 4.5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z"/><path d="M14 3.5V8h4.5M9 14.5h6"/>',
   bold: '<path d="M7 4.5h6a3.5 3.5 0 0 1 0 7H7zM7 11.5h7a3.5 3.5 0 0 1 0 7H7z"/>',
   italic: '<path d="M10 4.5h8M6 19.5h8M14.5 4.5l-5 15"/>',
+  layout: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M11 4.5v15M11 12h9.5"/>',
+  overview: '<rect x="3.5" y="4.5" width="10" height="10" rx="1.8"/><path d="M16.5 8.5h2a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-1"/>',
+  move: '<path d="M12 3.5v17M3.5 12h17"/><path d="m9.5 6 2.5-2.5L14.5 6M9.5 18l2.5 2.5 2.5-2.5M6 9.5 3.5 12 6 14.5M18 9.5l2.5 2.5-2.5 2.5"/>',
+  resize: '<path d="M13.5 5H19v5.5M10.5 19H5v-5.5M19 5l-6 6M5 19l6-6"/>',
+  scissors: '<circle cx="6.5" cy="7" r="2.6"/><circle cx="6.5" cy="17" r="2.6"/><path d="M8.7 8.4 19.5 17M8.7 15.6 19.5 7"/>',
+  clipboard: '<rect x="5.5" y="5" width="13" height="15.5" rx="2"/><path d="M9 5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v1.5H9z"/>',
+  package: '<path d="m12 3.5 7.5 4v9L12 20.5l-7.5-4v-9z"/><path d="m4.5 7.5 7.5 4 7.5-4M12 11.5v9M8.2 5.5l7.6 4"/>',
+  database: '<ellipse cx="12" cy="6" rx="7" ry="2.7"/><path d="M5 6v12c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7V6M5 12c0 1.5 3.1 2.7 7 2.7s7-1.2 7-2.7"/>',
+  sidebar: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/>',
+  blank: '',
 };
 
 export const ICON_NAMES = Object.keys(P);
 
 export function icon(name, { size, cls, filled } = {}) {
-  const inner = P[name] || P.square;
+  const inner = P[name] ?? P.square;
   const svg = h('svg', { viewBox: '0 0 24 24', class: ['icon', cls, filled ? 'filled' : ''], 'aria-hidden': 'true', focusable: 'false' });
   // Parsed once from our own static strings (never user input).
   const doc = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${inner}</svg>`, 'image/svg+xml');

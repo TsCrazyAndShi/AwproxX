@@ -219,7 +219,7 @@ async function createAuth(ctx) {
       setCookie(req, res, s.token, s.expiresAt);
       return res.status(201).json({ user: selfUser(user) });
     } catch (err) {
-      if (/unique|duplicate/i.test(err.message)) {
+      if (db.isDuplicate(err)) {
         const takenName = await db.get('SELECT 1 AS x FROM users WHERE username_lc = ?', [name.toLowerCase()]);
         throw new HttpError(409, takenName ? 'username_taken' : 'email_taken', takenName ? 'That username is already taken.' : 'An account with that email already exists.');
       }
@@ -388,9 +388,9 @@ async function createAuth(ctx) {
   router.get('/users/search', requireAccount, wrap(async (req, res) => {
     const q = v.cleanText(req.query.q ?? '', { max: 40, field: 'search' }).toLowerCase();
     if (q.length < 2) return res.json({ users: [] });
-    const like = `${q.replace(/[\\%_]/g, '\\$&')}%`;
+    const like = `${q.replace(/[!%_]/g, '!$&')}%`; // ! and not a backslash, which MySQL reads as the start of something else
     const rows = await db.all(
-      `SELECT * FROM users WHERE is_guest = 0 AND id <> ? AND (username_lc LIKE ? ESCAPE '\\' OR LOWER(display_name) LIKE ? ESCAPE '\\')
+      `SELECT * FROM users WHERE is_guest = 0 AND id <> ? AND (username_lc LIKE ? ESCAPE '!' OR LOWER(display_name) LIKE ? ESCAPE '!')
        AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = users.id AND b.blocked_id = ?) ORDER BY username_lc LIMIT 10`,
       [req.user.id, like, like, req.user.id],
     );

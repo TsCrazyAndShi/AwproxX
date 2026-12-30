@@ -103,7 +103,7 @@ function newTabPage(ctx) {
   renderConn();
   renderTiles();
   const offs = [runtime.on('status', renderConn), runtime.on('latency', renderConn), shortcuts.onChange(renderTiles), siteIconEvents.on('change', renderTiles), prefs.on('change:browser.searchEngine', () => { input.placeholder = placeholder(); })];
-  setTimeout(() => input.focus(), 50);
+  setTimeout(() => { if (!ctx.browser?.popover && !ctx.browser?.tabList.querySelector(':focus-visible')) input.focus(); }, 50); // not while the tab search is open, or the arrow keys go along the tabs
   return { el: root, destroy: () => { staffCard.destroy(); offs.forEach((o) => o()); } };
 }
 
@@ -255,7 +255,7 @@ function settingsPage() {
   const root = h('div', { class: 'pb-settings-host' }, h('div', { class: 'skeleton', style: { height: '16rem' } }));
   import('../ui/settings-panel.js')
     .then((m) => {
-      const panel = m.createSettingsPanel({ categories: ['browser', 'proxy', 'privacy', 'appearance', 'sound', 'performance'] });
+      const panel = m.createSettingsPanel({ categories: ['browser', 'proxy', 'privacy', 'appearance', 'sound', 'performance'], initial: 'browser' });
       mount(root, panel.el);
       root._destroy = panel.destroy;
     })

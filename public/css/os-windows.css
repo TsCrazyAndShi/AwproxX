@@ -1,52 +1,98 @@
-/* AWprox OS: window chrome. */
-.wm-win { position: absolute; display: flex; flex-direction: column; min-width: 0; border-radius: 8px; background: none; border: 1px solid var(--border-strong); box-shadow: var(--shadow-m); opacity: 0; transform: translateY(18px) scale(0.86); transition: opacity 200ms var(--ease), transform 520ms var(--spring), box-shadow 200ms; }
-/* Glass: the blur sits on a layer behind the window, because blur on the window itself would pin apps' fixed popups to it. */
-.wm-win::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
+/* AWprox OS: windows, and what helps to arrange them (js/os/wm.js, js/os/wm-tools.js). */
+.wm-win { position: absolute; display: flex; flex-direction: column; min-width: 0; border-radius: 12px; background: none; border: 1px solid var(--border-strong); box-shadow: 0 0 0 1px color-mix(in srgb, var(--win-ring) 70%, transparent), var(--shadow-m); opacity: 0; transform: translateY(18px) scale(0.92); transition: opacity 180ms var(--ease), transform 520ms var(--spring), box-shadow 200ms; }
+/* Glass: the blur sits on a layer behind the window, because blur on the window itself would pin apps' fixed popups to it.
+   Only the window in front pays for it; the others stand on solid ground, or what is behind them would shine through sharp. */
+.wm-win::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--bg-1); }
+.wm-win:is(.active, .minimizing)::before { background: none; -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
 /* Over the window: its lit edge and sheen. Never takes clicks. */
 .wm-win::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; box-shadow: var(--glass-edge); background: var(--glass-sheen); }
 :root.no-glass .wm-win::before, :root.no-glass .wm-win::after { display: none; }
 /* Apps' own backgrounds step aside so the window's glass shows; sidebars keep a light tint. */
 :root:not(.no-glass) .wm-body :is(.notes, .calc, .movies, .soundboard, .fm, .msgr, .ai) { background: transparent; }
-:root:not(.no-glass) .wm-body :is(.notes-side, .fm-side, .msgr-side, .ai-side) { background: color-mix(in srgb, var(--bg-2) 40%, transparent); }
+:root:not(.no-glass) .wm-body :is(.notes-side, .fm-side, .msgr-side, .ai-side) { background: color-mix(in srgb, var(--bg-0) 18%, transparent); }
 .wm-win.shown { opacity: 1; transform: none; }
 /* Closing winds up (grows a little), then shrinks away. Minimizing winds up, then swoops into its taskbar button (wm.js sets --to-x/--to-y). */
 /* transition: none, or the transitions started by losing .shown would override these animations (transitions win the cascade). */
-.wm-win.closing { pointer-events: none; transition: none; animation: win-close 260ms forwards; }
+.wm-win.closing { pointer-events: none; transition: none; animation: win-close 240ms forwards; }
 .wm-win.minimizing { pointer-events: none; transition: none; animation: win-minimize 400ms forwards; }
-@keyframes win-close { from { transform: none; opacity: 1; } 30% { transform: scale(1.04); opacity: 1; animation-timing-function: ease-in; } to { transform: scale(0.8); opacity: 0; } }
-@keyframes win-minimize { from { transform: none; opacity: 1; } 20% { transform: translateY(-10px) scale(1.04); animation-timing-function: ease-in; } 65% { opacity: 1; } to { transform: translate(var(--to-x, 0px), var(--to-y, 46px)) scale(0.12); opacity: 0; } }
+@keyframes win-close { from { transform: none; opacity: 1; } 26% { transform: scale(1.02); opacity: 1; animation-timing-function: ease-in; } to { transform: scale(0.88); opacity: 0; } }
+@keyframes win-minimize { from { transform: none; opacity: 1; } 20% { transform: translateY(-10px) scale(1.03); animation-timing-function: ease-in; } 65% { opacity: 1; } to { transform: translate(var(--to-x, 0px), var(--to-y, 46px)) scale(0.12); opacity: 0; } }
 .wm-win.min { display: none; }
-.wm-win.active { box-shadow: var(--shadow-l); }
-.wm-win.maximized { border-radius: 0; border-left-width: 0; border-right-width: 0; }
+.wm-win.active { box-shadow: 0 0 0 1px var(--win-ring), var(--shadow-l); }
+.wm-win.dragging { cursor: grabbing; }
+.wm-win.snapped { border-radius: 8px; }
+.wm-win.maximized { border-radius: 0; border-width: 0; }
 .wm-win:focus { outline: none; }
-.wm-bar { display: flex; align-items: center; gap: 0.5rem; flex: none; height: 32px; padding: 0 0 0 0.75rem; border-radius: 7px 7px 0 0; background: var(--win-bar); user-select: none; touch-action: none; }
-.wm-win.maximized .wm-bar { border-radius: 0; }
-.wm-icon { display: grid; place-items: center; }
+.wm-win:focus-visible { box-shadow: 0 0 0 1.5px var(--accent-ring), var(--shadow-l); }
+.wm-bar { display: flex; align-items: center; gap: 0.55rem; flex: none; height: 38px; padding: 0 0 0 0.8rem; border-radius: 11px 11px 0 0; background: var(--win-bar); user-select: none; touch-action: none; }
+.wm-win.snapped .wm-bar { border-radius: 7px 7px 0 0; }
+.wm-win.maximized .wm-bar { border-radius: 0; height: 34px; }
+.wm-icon { display: grid; place-items: center; flex: none; }
 .wm-icon .icon { width: 16px; height: 16px; color: var(--text-2); }
 .wm-win.active .wm-icon .icon { color: var(--accent-text); }
-.wm-title { flex: 1; font-size: 0.75rem; color: var(--text-2); }
+.wm-title { flex: 1; font-size: var(--fs-s); font-weight: 540; color: var(--text-3); }
 .wm-win.active .wm-title { color: var(--text); }
+.wm-win.on-top .wm-title::after { content: "On top"; margin-left: 0.6rem; padding: 0.05rem 0.4rem; border-radius: 4px; background: var(--accent-soft); color: var(--accent-text); font-size: 0.6875rem; }
 .wm-ctrls { display: flex; align-self: stretch; }
-.wm-btn { display: grid; place-items: center; width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text-2); }
-.wm-btn.close { border-top-right-radius: 7px; }
+.wm-btn { display: grid; place-items: center; width: 44px; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text-2); transition: background 100ms, color 100ms; }
+.wm-btn.close { border-top-right-radius: 11px; }
+.wm-win.snapped .wm-btn.close { border-top-right-radius: 7px; }
 .wm-win.maximized .wm-btn.close { border-radius: 0; }
 .wm-btn:hover { background: var(--glass-hover); color: var(--text); }
 .wm-btn.close:hover { background: #c42b1c; color: #fff; }
+.wm-btn:focus-visible { outline-offset: -3px; }
 .wm-btn .icon { width: 14px; height: 14px; stroke-width: 1.6; }
-.wm-body { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 0 0 7px 7px; background: var(--win-bg); }
+.wm-body { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 0 0 11px 11px; background: var(--win-bg); }
+.wm-win.snapped .wm-body { border-radius: 0 0 7px 7px; }
 .wm-win.maximized .wm-body { border-radius: 0; }
 .wm-rs { position: absolute; z-index: 3; touch-action: none; }
-.wm-rs-n { top: -3px; left: 10px; right: 10px; height: 8px; cursor: ns-resize; }
-.wm-rs-s { bottom: -3px; left: 10px; right: 10px; height: 8px; cursor: ns-resize; }
-.wm-rs-e { right: -3px; top: 10px; bottom: 10px; width: 8px; cursor: ew-resize; }
-.wm-rs-w { left: -3px; top: 10px; bottom: 10px; width: 8px; cursor: ew-resize; }
-.wm-rs-ne { top: -3px; right: -3px; width: 14px; height: 14px; cursor: nesw-resize; }
-.wm-rs-sw { bottom: -3px; left: -3px; width: 14px; height: 14px; cursor: nesw-resize; }
-.wm-rs-nw { top: -3px; left: -3px; width: 14px; height: 14px; cursor: nwse-resize; }
-.wm-rs-se { bottom: -3px; right: -3px; width: 14px; height: 14px; cursor: nwse-resize; }
+.wm-rs-n { top: -4px; left: 12px; right: 12px; height: 8px; cursor: ns-resize; }
+.wm-rs-s { bottom: -4px; left: 12px; right: 12px; height: 8px; cursor: ns-resize; }
+.wm-rs-e { right: -4px; top: 12px; bottom: 12px; width: 8px; cursor: ew-resize; }
+.wm-rs-w { left: -4px; top: 12px; bottom: 12px; width: 8px; cursor: ew-resize; }
+.wm-rs-ne { top: -4px; right: -4px; width: 15px; height: 15px; cursor: nesw-resize; }
+.wm-rs-sw { bottom: -4px; left: -4px; width: 15px; height: 15px; cursor: nesw-resize; }
+.wm-rs-nw { top: -4px; left: -4px; width: 15px; height: 15px; cursor: nwse-resize; }
+.wm-rs-se { bottom: -4px; right: -4px; width: 15px; height: 15px; cursor: nwse-resize; }
 .wm-win.maximized .wm-rs { display: none; }
 .wm-shield { position: absolute; inset: 0; z-index: 2147483000; background: transparent; }
-.wm-snap { position: absolute; z-index: 2147482999; border-radius: 8px; border: 2px solid var(--accent); background: var(--accent-soft); pointer-events: none; transition: left 120ms var(--ease), top 120ms var(--ease), width 120ms var(--ease), height 120ms var(--ease); }
+.wm-snap { position: absolute; z-index: 2147482999; border: 0 solid transparent; border-width: 6px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 20%, rgba(255, 255, 255, 0.08)) padding-box; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent); pointer-events: none; transition: left 160ms var(--ease), top 160ms var(--ease), width 160ms var(--ease), height 160ms var(--ease); }
+
+/* The menu of layouts at the maximize button */
+.wm-layouts { position: absolute; z-index: 2147482000; display: grid; grid-template-columns: repeat(3, 5.6rem); gap: 0.6rem; padding: 0.75rem; border-radius: var(--radius-l); background: var(--flyout-bg); border: 1px solid var(--border-strong); box-shadow: var(--glass-edge), var(--shadow-l); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); pointer-events: auto; animation: peek-in 180ms var(--ease); }
+.wm-layout { position: relative; height: 3.7rem; }
+.wm-layout button { position: absolute; padding: 2px; border: 0; background: none; }
+.wm-layout button span { display: block; width: 100%; height: 100%; border-radius: 4px; background: var(--glass-hover); box-shadow: inset 0 0 0 1px var(--border-strong); transition: background 100ms; }
+.wm-layout button:hover span, .wm-layout button:focus-visible span { background: var(--accent); }
+.wm-layout button.on span { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.wm-layout button:focus-visible { outline: none; }
+
+/* Cards that stand for windows: the other half after a snap, the switcher, and minimized ones in the overview */
+.wm-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; width: 8.6rem; height: 6.4rem; padding: 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-l); background: var(--glass); color: var(--text); font-size: var(--fs-xs); font-weight: 540; }
+.wm-card > .truncate { max-width: 100%; }
+.wm-card:hover, .wm-card:focus-visible { background: var(--glass-hover); }
+.wm-card.on { background: var(--accent-soft); border-color: var(--accent); }
+.wm-assist { position: absolute; z-index: 2147481000; display: grid; place-items: center; padding: 1.5rem; border: 8px solid transparent; border-radius: 20px; background: color-mix(in srgb, var(--bg-1) 55%, transparent) padding-box; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); pointer-events: auto; animation: fade-in 200ms; }
+.wm-assist-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; max-height: 100%; overflow: auto; }
+.wm-switch { position: absolute; left: 50%; top: 46%; z-index: 2147482500; display: flex; gap: 0.5rem; max-width: calc(100% - 3rem); padding: 0.8rem; overflow-x: auto; border-radius: 18px; background: var(--flyout-bg); border: 1px solid var(--border-strong); box-shadow: var(--glass-edge), var(--shadow-l); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); transform: translate(-50%, -50%); pointer-events: auto; }
+.wm-switch .wm-card { flex: none; }
+
+/* All windows at a glance */
+.wm-shade { position: absolute; inset: 0; z-index: 1; background: rgba(4, 7, 13, 0.5); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); pointer-events: auto; animation: fade-in 220ms; }
+.os-windows.overview .wm-win { transform-origin: 0 0; transition: transform 460ms var(--spring-soft); }
+.wm-view { position: absolute; z-index: 2147481500; pointer-events: none; }
+.wm-view-pick { position: absolute; inset: -6px; border: 0; border-radius: 16px; background: none; pointer-events: auto; transition: box-shadow 120ms; }
+.wm-view-pick:hover, .wm-view-pick:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent); }
+.wm-view-x { position: absolute; top: -12px; right: -12px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--bg-3); color: var(--text); opacity: 0; pointer-events: auto; transition: opacity 120ms, background 120ms; }
+.wm-view:hover .wm-view-x, .wm-view:focus-within .wm-view-x { opacity: 1; }
+.wm-view-x:hover { background: #c42b1c; color: #fff; }
+.wm-view-x .icon { width: 13px; height: 13px; }
+.wm-view-name { position: absolute; top: calc(100% + 10px); left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 0.45rem; color: #fff; font-size: var(--fs-s); font-weight: 540; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }
+.wm-view-name .icon { width: 15px; height: 15px; }
+.wm-away { position: absolute; left: 0; right: 0; bottom: calc(var(--bar-h, 48px) + 2 * var(--bar-gap, 0px) + 10px); display: flex; justify-content: center; gap: 0.5rem; padding: 0 1rem; overflow-x: auto; }
+.wm-away .wm-card { flex: none; flex-direction: row; justify-content: flex-start; width: 12rem; height: 3.6rem; background: var(--flyout-bg); }
+.wm-hint { position: absolute; left: 50%; bottom: 14px; z-index: 6; display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.8rem; border-radius: 999px; background: #06090e; border: 1px solid rgba(255, 255, 255, 0.16); color: #f1f5f9; font-size: var(--fs-xs); white-space: nowrap; transform: translateX(-50%); }
+
 /* Full screen, as on a game screen (wm.js fullscreen()): the window fills the display, or the whole page where the browser
    refuses. With a mouse the title bar steps aside until the pointer reaches the top edge; touch screens keep it. */
 .wm-win:is(:fullscreen, .fs-page) { border: 0; border-radius: 0; box-shadow: none; }
@@ -63,8 +109,10 @@
 /* Phones: every app fills the screen between the status bar and the dock, one at a time. */
 @media (max-width: 700px) {
   .wm-win, .wm-win.maximized { border-radius: 0; border-left-width: 0; border-right-width: 0; }
-  .wm-bar, .wm-body { border-radius: 0; }
-  .wm-bar { height: 44px; }
-  .wm-btn { width: 42px; height: 36px; }
+  .wm-bar, .wm-win.maximized .wm-bar, .wm-body { border-radius: 0; }
+  .wm-bar, .wm-win.maximized .wm-bar { height: 44px; }
+  .wm-btn { width: 44px; height: 44px; }
   .wm-btn.max, .wm-rs { display: none; }
 }
+/* Windows' contrast themes drop shadows and tints: windows keep a line around them, the front one a stronger one. */
+@media (forced-colors: active) { .wm-win { border: 1px solid ButtonBorder; } .wm-win.active { border-color: Highlight; } .wm-body, .wm-bar { background: Canvas; } }

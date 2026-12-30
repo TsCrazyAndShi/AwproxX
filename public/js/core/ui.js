@@ -155,6 +155,7 @@ export function closeMenu() {
 /** items: [{label, icon, hint, onClick, danger, disabled}] or {separator:true}. Anchored at x,y or an element. */
 export function contextMenu(items, { x = 0, y = 0, anchor, align = 'left' } = {}) {
   closeMenu();
+  const before = document.activeElement;
   const el = h('div', { class: 'menu', role: 'menu' });
   for (const it of items) {
     if (!it) continue;
@@ -187,7 +188,15 @@ export function contextMenu(items, { x = 0, y = 0, anchor, align = 'left' } = {}
   el.style.transformOrigin = `${x - left}px ${y - top}px`; // springs out of the pointer, even when moved to fit
   const offs = [
     on(document, 'mousedown', (e) => { if (!el.contains(e.target)) closeMenu(); }, true),
-    on(document, 'keydown', (e) => { if (e.key === 'Escape') closeMenu(); }, true),
+    on(document, 'keydown', (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); before?.focus?.({ preventScroll: true }); return; } // only the menu closes, not what is below it
+      const all = [...el.querySelectorAll('button:not([disabled])')];
+      const i = all.indexOf(document.activeElement);
+      const to = { ArrowDown: i + 1, ArrowUp: i < 0 ? -1 : i - 1, Home: 0, End: -1 }[e.key];
+      if (to === undefined || !all.length) return;
+      e.preventDefault(); e.stopPropagation();
+      all.at(to % all.length).focus();
+    }, true),
     on(window, 'blur', closeMenu),
     on(window, 'resize', closeMenu),
   ];

@@ -62,7 +62,7 @@ const VIEWS = [
       '/css/chat.css', '/css/chat-call.css',
     ],
     bodyClass: 'shell os-body',
-    content: '<div id="os-desktop" hidden></div>\n<div id="os-layer"><div class="boot"><div class="boot-title">Starting AWprox OS...</div></div></div>',
+    content: '<div id="os-desktop" hidden></div>\n<div id="os-layer"><div class="boot"><div class="boot-title boot-wait">Starting AWprox OS...</div></div></div>',
     noscript: noscript('AWprox OS'),
     entry: '/js/os/main.js',
   },
@@ -135,6 +135,18 @@ const VIEWS = [
 
 const escapeAttr = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** Shown instead of AWprox's apps while maintenance is on, with the staff's message. XDS Global itself stays up. */
+const maintenanceView = (text) => ({
+  id: 'maintenance',
+  ...APP,
+  themeColor: '#08080c',
+  robots: 'noindex',
+  title: 'Back soon | AWprox X',
+  styles: ['/css/ui.css', '/css/shell.css', '/css/ai.css'],
+  bodyClass: 'shell',
+  content: `<main class="ai-gate"><div class="ai-gate-card"><img src="/favicon.svg" width="56" height="56" alt="AWprox"><h1>Back soon</h1><p class="muted">${escapeAttr(text || 'We are making some improvements. Please check back shortly.')}</p><a class="btn btn-primary" href="/">Back to the home page</a></div></main>`,
+});
+
 /** The view for an address path, or null. */
 function viewFor(pathname) {
   return VIEWS.find((v) => v.match?.test(pathname)) || null;
@@ -159,7 +171,7 @@ function renderView(template, view) {
   const body = [
     view.content,
     view.noscript && `<noscript>${view.noscript}</noscript>`,
-    `<script type="module" src="${view.entry}" data-page-entry></script>`,
+    view.entry && `<script type="module" src="${view.entry}" data-page-entry></script>`,
   ].filter(Boolean).join('\n');
   for (const mark of ['<html lang="en">', '<!--view:head-->', '<body>', '<!--view:body-->']) {
     if (!template.includes(mark)) throw new Error(`public/index.html is missing ${mark}`);
@@ -171,4 +183,4 @@ function renderView(template, view) {
     .replace('<!--view:body-->', () => body);
 }
 
-module.exports = { VIEWS, viewFor, renderView };
+module.exports = { VIEWS, viewFor, renderView, maintenanceView };

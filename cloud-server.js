@@ -9,7 +9,7 @@
  * the AWprox proxy engine (/ax/, and /axt/ through Tor), accounts, chat and calls, and the admin console (/admin).
  * Configure with .env (see .env.example).
  */
-require('dotenv').config({ quiet: true });
+require('./server/env-file').load();
 // Name lookups for the proxy run on libuv's thread pool, which has only 4 threads by default. A page with many hosts
 // then waits for lookups one batch at a time. This must be set before anything uses the pool.
 if (!process.env.UV_THREADPOOL_SIZE) process.env.UV_THREADPOOL_SIZE = '32';
@@ -41,6 +41,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('Fatal startup error:', err);
+  console.error('Fatal startup error:', err.plain ? err.message : err); // plain: written for the person who starts the server
   process.exit(1);
 });

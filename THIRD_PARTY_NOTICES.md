@@ -1,5 +1,10 @@
 # Third-party notices
 
+## Inter
+
+The typeface of the interface, `public/fonts/inter-latin.woff2` and `inter-latin-ext.woff2` (from the package @fontsource-variable/inter 6.0.1).
+Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter), under the SIL Open Font License 1.1: `public/fonts/LICENSE.txt`.
+
 ## Chromium logo
 
 Used in `public/js/core/cros-screen.js` as the first app on the backup key's Chromebook-style screen.

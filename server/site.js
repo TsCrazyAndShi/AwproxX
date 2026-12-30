@@ -41,8 +41,7 @@ async function createSite({ db, config, log }) {
       const now = Date.now();
       for (const [key, value] of Object.entries(next)) {
         if (values[key] === value) continue;
-        await db.run('DELETE FROM site_settings WHERE key = ?', [key]);
-        await db.run('INSERT INTO site_settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?)', [key, JSON.stringify(value), now, String(by || '').slice(0, 60)]);
+        await db.upsert('site_settings', { key, value: JSON.stringify(value), updated_at: now, updated_by: String(by || '').slice(0, 60) }, ['key']);
         values[key] = value;
         changed.push(key);
       }

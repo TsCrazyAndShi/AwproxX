@@ -1,45 +1,55 @@
-/* AWprox OS: desktop icons, Terminal and Task Manager. */
-.os-windows { pointer-events: none; }
+/* AWprox OS: desktop icons, Terminal (and the startup console, which shares it) and Task Manager. */
 .wm-win, .wm-shield { pointer-events: auto; }
-.os-icons { position: absolute; top: 34px; left: 0; right: 0; bottom: 96px; z-index: 5; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; gap: 0.3rem; padding: 0.8rem; outline: none; }
-.dicon { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; width: 5.6rem; padding: 0.5rem 0.3rem; border: 1px solid transparent; border-radius: 12px; background: transparent; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85); }
-.dicon:hover { background: rgba(255, 255, 255, 0.09); }
-.dicon.sel, .dicon:focus-visible { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); outline: none; }
-.dicon-label { max-width: 100%; font-size: 0.78rem; line-height: 1.2; text-align: center; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
-.dicon-game { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
-.dicon-site { display: grid; place-items: center; width: 52px; height: 52px; }
-.dicon-site > * { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3)); }
+.os-icons { --icon: 48px; --cell-w: 92px; --cell-h: 98px; position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 5; outline: none; }
+.os-icons[data-size="small"] { --icon: 36px; --cell-w: 78px; --cell-h: 80px; }
+.os-icons[data-size="large"] { --icon: 64px; --cell-w: 112px; --cell-h: 120px; }
+.dicon { position: absolute; left: calc(10px + var(--col, 0) * var(--cell-w)); top: calc(10px + var(--row, 0) * var(--cell-h)); display: flex; flex-direction: column; align-items: center; gap: 0.3rem; width: calc(var(--cell-w) - 6px); min-height: calc(var(--cell-h) - 8px); padding: 0.5rem 0.2rem 0.25rem; border: 1px solid transparent; border-radius: 10px; background: transparent; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.45); touch-action: manipulation; }
+.os-desktop.bright .dicon { color: #0f172a; text-shadow: 0 0 5px rgba(255, 255, 255, 0.95), 0 0 2px rgba(255, 255, 255, 0.9); } /* over a light wallpaper (desktop.js) */
+.dicon:hover { background: rgba(255, 255, 255, 0.1); }
+.os-desktop.bright .dicon:hover { background: rgba(255, 255, 255, 0.4); }
+.dicon.sel, .dicon:focus-visible { background: color-mix(in srgb, var(--accent) 20%, transparent); border-color: color-mix(in srgb, var(--accent) 46%, transparent); outline: none; }
+.dicon.moving { z-index: 3; opacity: 0.85; pointer-events: none; }
+.dicon .app-tile, .dicon-game, .dicon-site { width: var(--icon) !important; height: var(--icon) !important; }
+.dicon-site > * { width: 100% !important; height: 100% !important; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3)); }
+.dicon-label { max-width: 100%; font-size: var(--fs-xs); font-weight: 500; line-height: 1.25; text-align: center; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+.dicon-game { border-radius: 24%; object-fit: cover; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35); }
+.dicon-site { display: grid; place-items: center; }
+.os-icons-box { position: absolute; z-index: 4; border: 1px solid var(--accent); border-radius: 3px; background: var(--accent-soft); pointer-events: none; }
 /* Motion: icons pop in one after another as the desktop first shows (desktop-icons.js sets --i and --intro-age), lift
    under the pointer, squash when pressed and hop as they open. */
 :root:not(.reduce-motion) .os-icons.intro .dicon { animation: icon-pop 560ms var(--spring) backwards; animation-delay: calc(var(--intro-age, 0ms) + min(var(--i, 0), 24) * 32ms); }
 .dicon > :first-child { transition: transform 420ms var(--spring); }
-@media (hover: hover) { .dicon:hover > :first-child { transform: translateY(-4px) scale(1.06); } }
-.dicon:active > :first-child { transform: scale(0.88); transition-duration: 90ms; transition-timing-function: ease-out; }
+@media (hover: hover) { .dicon:hover > :first-child { transform: translateY(-3px) scale(1.05); } }
+.dicon:active > :first-child { transform: scale(0.9); transition-duration: 90ms; transition-timing-function: ease-out; }
 .dicon.launch > :first-child { animation: icon-launch 640ms ease-in-out; }
 @keyframes icon-pop { from { opacity: 0; transform: translateY(14px) scale(0.5); } }
 @keyframes icon-launch { 18% { transform: scale(1.14, 0.86); } 42% { transform: translateY(-16px) scale(0.92, 1.1); } 64% { transform: translateY(0) scale(1.1, 0.9); } 80% { transform: translateY(-3px) scale(0.98, 1.02); } }
 
-.term { height: 100%; padding: 0.7rem 0.9rem; overflow: auto; background: #070c12; color: #d9f3ee; font: 0.86rem/1.5 var(--font-mono); cursor: text; }
+.term { height: 100%; padding: 0.8rem 1rem; overflow: auto; background: #070b11; color: #dbe7ee; font: 0.8125rem/1.6 var(--font-mono); letter-spacing: 0; font-variant-ligatures: none; cursor: text; }
 .term-out { white-space: pre-wrap; overflow-wrap: anywhere; }
-.term-row.cmd { color: #fff; } .term-row.err { color: var(--err); } .term-row.dim { color: var(--text-3); }
+.term-row.cmd { margin-top: 0.45rem; color: #fff; font-weight: 600; } .term-row.err { color: var(--err); } .term-row.dim { color: var(--text-3); }
+/* Who answered: this browser, or the real server. */
+.term-tag { display: inline-block; margin: 0.35rem 0 0.1rem; padding: 0 0.45rem; border-radius: 4px; background: rgba(96, 165, 250, 0.16); color: #93c5fd; font: 600 0.6875rem/1.55 var(--font); }
+.term-tag.server { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; }
 .term-line { display: flex; gap: 0.5rem; align-items: center; }
-.term-prompt { color: var(--accent-text); white-space: nowrap; }
-.term-input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
+.term-prompt { color: #63e5cf; white-space: nowrap; }
+.term-input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; caret-color: #63e5cf; }
+.term-edit { display: grid; gap: 0.5rem; margin: 0.4rem 0; }
+.term-edit textarea { width: 100%; padding: 0.7rem 0.8rem; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 8px; background: #0c131c; color: inherit; font: inherit; resize: vertical; outline: none; }
+.term-edit textarea:focus { border-color: #63e5cf; }
 
-.tm { height: 100%; padding: 1rem; overflow: auto; }
-.tm-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.6rem; }
-.tm-stat { display: flex; flex-direction: column; padding: 0.7rem 0.9rem; }
-.tm-stat strong { font-size: 1.25rem; }
-.tm-h { margin: 1.2rem 0 0.5rem; font-size: 1rem; }
-.tm-list { display: grid; gap: 0.4rem; }
-.tm-row { display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0.7rem; border-radius: 12px; background: var(--bg-3); border: 1px solid var(--border); }
+.tm { height: 100%; padding: 1rem 1.1rem; overflow: auto; }
+.tm-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.6rem; }
+.tm-stat { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.7rem 0.9rem; font-size: var(--fs-xs); }
+.tm-stat strong { font-size: 1.2rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.tm-h { margin: 1.3rem 0 0.5rem; font-size: var(--fs-m); }
+.tm-list { display: grid; gap: 4px; }
+.tm-row { display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0.7rem; border-radius: var(--radius-m); background: var(--glass); border: 1px solid var(--border); font-size: var(--fs-s); }
+.tm > .hint { margin-top: 0.9rem; }
 /* Phones: app icons sit in a four-column grid, like a phone home screen. */
 @media (max-width: 700px) {
-  .os-icons { flex-direction: row; align-content: flex-start; gap: 0.6rem 0; padding: 0.9rem 0.25rem; bottom: 80px; overflow-y: auto; }
-  .dicon { width: 25%; }
+  .os-icons { top: 36px; bottom: 84px; display: grid; grid-template-columns: repeat(4, 1fr); align-content: start; gap: 0.5rem 0; padding: 0.9rem 0.4rem; overflow-y: auto; }
+  .dicon { position: static; width: auto; }
+  .tm-row { flex-wrap: wrap; }
 }
-@media (max-width: 700px) { .tm-row { flex-wrap: wrap; } }
-@media (min-width: 701px) {
-  .os-icons { top: 0; bottom: 48px; }
-  .dicon { border-radius: 4px; }
-}
+@media (min-width: 701px) { .os-icons { bottom: calc(var(--bar-h) + 2 * var(--bar-gap)); } }

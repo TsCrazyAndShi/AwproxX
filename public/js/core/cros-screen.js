@@ -105,8 +105,8 @@ export const says = {
 };
 
 // ------------------------------------------------------------------ its look
-const DARK = '--shelf:rgba(46,49,55,.9);--pill:rgba(92,95,94,.5);--text:#e3e3e3;--text2:#c4c7c5;--pri:#a8c7fa;--onpri:#041e49;--page:#000;--bar:#002238;--bar-off:#182c3a;--field:rgba(0,0,0,.4);--off:#5c5f5e;--knob:#c4c7c5;--card:#26272a;--line:rgba(227,227,227,.14);--hover:rgba(253,252,251,.1);--bg-4:rgba(116,119,117,.6);color-scheme:dark'; // --bg-4: css/ui.css paints all scrollbars with it
-const LIGHT = '--shelf:rgba(226,234,246,.9);--pill:rgba(250,253,251,.6);--text:#1f1f1f;--text2:#444746;--pri:#0b57d0;--onpri:#fff;--page:#eff2ef;--bar:#c2e7ff;--bar-off:#d8e4e9;--field:#f2f2f2;--off:#c4c7c5;--knob:#fff;--card:#fdfcfb;--line:rgba(31,31,31,.14);--hover:rgba(31,31,31,.06);--bg-4:rgba(142,145,143,.6);color-scheme:light';
+const DARK = '--shelf:rgba(46,49,55,.9);--pill:rgba(92,95,94,.5);--text:#e3e3e3;--text2:#c4c7c5;--pri:#a8c7fa;--onpri:#041e49;--page:#000;--bar:#002238;--bar-off:#182c3a;--field:rgba(0,0,0,.4);--off:#5c5f5e;--knob:#c4c7c5;--card:#26272a;--line:rgba(227,227,227,.14);--hover:rgba(253,252,251,.1);--scroll:rgba(116,119,117,.6);color-scheme:dark'; // --scroll: css/ui.css paints all scrollbars with it
+const LIGHT = '--shelf:rgba(226,234,246,.9);--pill:rgba(250,253,251,.6);--text:#1f1f1f;--text2:#444746;--pri:#0b57d0;--onpri:#fff;--page:#eff2ef;--bar:#c2e7ff;--bar-off:#d8e4e9;--field:#f2f2f2;--off:#c4c7c5;--knob:#fff;--card:#fdfcfb;--line:rgba(31,31,31,.14);--hover:rgba(31,31,31,.06);--scroll:rgba(142,145,143,.6);color-scheme:light';
 const CURSOR = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="44" height="56"><path d="M3 3v40l10-9 7 17 8-3-7-17h14z" fill="#000" stroke="#fff" stroke-width="3"/></svg>')}") 3 3,default`;
 // Our own rules for buttons sit under ".cros" so they beat the button reset. --z: "Display and text size", for each part by itself, so windows are dragged in real pixels.
 const CSS = `

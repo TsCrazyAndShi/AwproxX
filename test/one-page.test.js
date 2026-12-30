@@ -154,25 +154,23 @@ test('the entry phrase runs AWprox OS in the same page as XDS Global', { skip: c
     }
   });
 
-  await t.test('during maintenance the phrase shows the XDS-style notice in place, and its home button leads back', async () => {
+  await t.test('during maintenance the phrase shows the AWprox notice in place, and its button leads back to XDS Global', async () => {
     await srv.app.ctx.site.update({ maintenance: true, maintenanceText: '' });
     try {
       await page.evaluate(() => sessionStorage.removeItem('awx.view'));
       await page.goto(`${srv.base}/`, { waitUntil: 'networkidle2' });
       await page.type('.hero input[name="first-name"]', 'XaineS', { delay: 10 });
-      await page.waitForFunction(() => document.title === 'Back soon | XDS Global', { timeout: 15000 });
-      const s = await page.evaluate(() => ({ path: location.pathname, visible: getComputedStyle(document.documentElement).visibility, text: document.querySelector('.page-head').innerText }));
-      assert.equal(s.path, '/');
-      assert.equal(s.visible, 'visible', 'the notice is not left hidden by the landing page\'s reload guard');
-      assert.match(s.text, /Back soon/);
-      await page.click('.row-wrap .btn-primary');
+      await page.waitForFunction(() => document.title === 'Back soon | AWprox X', { timeout: 15000 });
+      const look = () => page.evaluate(() => ({ path: location.pathname, visible: getComputedStyle(document.documentElement).visibility, text: document.body.innerText, xds: document.querySelectorAll('.site-header, .hero, link[href*="xds"]').length, logo: document.querySelector('main img').naturalWidth > 0 }));
+      await page.waitForFunction(() => document.querySelector('main img')?.complete);
+      const s = await look();
+      assert.deepEqual([s.path, s.visible, s.xds, s.logo], ['/', 'visible', 0, true]);
+      assert.match(s.text, /Back soon[^]*We are making some improvements/);
+      await page.reload({ waitUntil: 'networkidle2' });
+      await page.waitForFunction(() => document.title === 'Back soon | AWprox X' && getComputedStyle(document.documentElement).visibility === 'visible', { timeout: 15000 });
+      await page.click('main .btn');
       await page.waitForFunction(() => document.documentElement.dataset.view === 'xds' && document.querySelector('.hero input[name="first-name"]'), { timeout: 15000 });
       assert.equal(await page.evaluate(() => sessionStorage.getItem('awx.view')), null);
-      // Its other links (only the #part differs from this address) lead into XDS Global too.
-      await page.type('.hero input[name="first-name"]', 'XaineS', { delay: 10 });
-      await page.waitForFunction(() => document.title === 'Back soon | XDS Global', { timeout: 15000 });
-      await page.click('.row-wrap a[href="/#/grades"]');
-      await page.waitForFunction(() => document.documentElement.dataset.view === 'xds' && location.hash === '#/grades' && document.title.startsWith('Grade bands'), { timeout: 15000 });
     } finally {
       await srv.app.ctx.site.update({ maintenance: false });
     }

@@ -480,6 +480,17 @@ test("the backup key's screen: everything on it works", { skip: chrome ? false :
     await page.close();
   });
 
+  await t.test('back in a window with its shelf key, typing goes on in it', async () => {
+    const page = await open();
+    await start(page, 'Text'); await start(page, 'Files');
+    const nth = 1 + await page.evaluate(() => $$c('.cros-shelf .cros-app').findIndex((b) => b.getAttribute('aria-label') === 'Text'));
+    await chord(page, ['Alt', `Digit${nth}`]);
+    await page.waitForSelector(`#awx-panic ${front} textarea`);
+    await page.keyboard.type('hello');
+    assert.equal(await page.$eval(`#awx-panic ${front} textarea`, (a) => a.value), 'hello');
+    await page.close();
+  });
+
   await t.test('windows wait where they were while the page is back, and a narrow screen covers nothing', async () => {
     const page = await open();
     const before = await tab(page).then((s) => ({ ...s, cover: false, inert: false }));

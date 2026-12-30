@@ -24,6 +24,8 @@ export const APPS = [
 ];
 
 export const APP_BY_ID = new Map(APPS.map((a) => [a.id, a]));
+// Opens files out of Files and off the desktop. Nothing to start by itself, so it is not in APPS and not in Start.
+APP_BY_ID.set('viewer', { id: 'viewer', name: 'Viewer', icon: 'image', color: ['#60a5fa', '#1e40af'], img: '/img/apps/picture.webp', size: [900, 640], minSize: [360, 300], load: () => import('./apps/viewer.js') });
 
 // The staff panel only exists for staff. Its name and colour follow the role, and it joins or leaves the live
 // registry (so launcher, dock, desktop and Settings all agree) whenever the signed-in account changes.

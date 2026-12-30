@@ -1,38 +1,95 @@
 /* AWprox OS: boot screen and lock screen. */
-.boot { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; padding: 2rem 1rem; background: radial-gradient(900px 500px at 50% 35%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%), var(--bg-0); transition: opacity 0.3s; }
+
+/* What covers the desktop (boot, setup, lock screen, console, recovery) fades to show it when it is done (kernel.js). */
+#os-layer.leaving { background: transparent; pointer-events: none; }
+#os-layer.leaving > * { opacity: 0; transition: opacity 320ms var(--ease); }
+
+.boot { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.15rem; min-height: 100%; padding: 2rem 1rem 6rem; overflow: hidden; background: radial-gradient(70rem 34rem at 50% 118%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 72%), radial-gradient(48rem 30rem at 88% -12%, color-mix(in srgb, #3b82f6 17%, transparent), transparent 72%), var(--bg-0); transition: opacity 280ms; }
 .boot.out { opacity: 0; }
 .boot-logo { position: relative; display: grid; place-items: center; width: 132px; height: 132px; }
-.boot-ring { position: absolute; inset: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); opacity: 0.5; }
-.boot.animate .boot-ring { animation: boot-ring 2.4s ease-out infinite; }
-.boot-ring.r2 { animation-delay: 1.2s; }
-@keyframes boot-ring { from { transform: scale(0.7); opacity: 0.9; } to { transform: scale(1.5); opacity: 0; } }
-.boot-title { font-size: 1.6rem; font-weight: 300; letter-spacing: -0.03em; }
-.boot-title b { font-weight: 800; color: var(--accent-text); }
-.boot-bar { width: min(22rem, 80vw); height: 3px; border-radius: 3px; background: var(--bg-4); overflow: hidden; }
-.boot-bar span { display: block; width: 0; height: 100%; background: var(--accent); box-shadow: 0 0 12px var(--accent); transition: width 0.25s var(--ease); }
-.boot-steps { display: grid; gap: 0.35rem; width: min(26rem, 90vw); margin: 0; padding: 0; list-style: none; font-size: 0.84rem; }
-.boot-steps li { display: flex; align-items: center; gap: 0.6rem; color: var(--text-2); }
+.boot-logo svg { filter: drop-shadow(0 18px 44px color-mix(in srgb, var(--accent) 26%, transparent)); transition: transform 320ms var(--ease); }
+:root:not(.reduce-motion) :is(.boot.out, #os-layer.leaving > .boot) .boot-logo svg { transform: scale(1.35); }
+.boot-title { font-size: 1.5rem; font-weight: 420; letter-spacing: -0.03em; }
+.boot-title b { font-weight: 680; color: var(--accent-text); }
+.boot-bar { width: 11rem; height: 3px; margin-top: 0.9rem; border-radius: 3px; background: color-mix(in srgb, var(--text-3) 26%, transparent); overflow: hidden; }
+.boot-bar span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.3s var(--ease); }
+/* One quiet line with the step that runs now; steps with a problem stay on screen. */
+.boot-steps { display: grid; gap: 0.3rem; justify-items: center; min-height: 1.5rem; max-width: min(34rem, 92vw); margin: 0; padding: 0; list-style: none; color: var(--text-3); font-size: var(--fs-s); text-align: center; }
+.boot-steps li { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.2rem 0.5rem; }
+.boot-steps li.ok { display: none; }
+.boot-steps li.ok:last-child { display: flex; }
+.boot-steps li.ok .icon { display: none; }
 .boot-steps li .icon { width: 15px; height: 15px; }
-.boot-steps li.ok .icon { color: var(--ok); }
+.boot-steps li.warn { color: var(--text-2); }
 .boot-steps li.warn .icon { color: var(--warn); }
 .boot-steps li.fail, .boot-steps li.fail .icon { color: var(--err); }
-.boot-detail { max-width: 55%; text-align: right; font-size: 0.76rem; }
+.boot-steps li.ok .boot-detail { display: none; }
 .boot-actions { max-width: 30rem; text-align: center; }
-.boot-msg { margin-bottom: 0.8rem; color: var(--text-2); }
+.boot-msg { margin-bottom: 0.9rem; color: var(--text-2); }
+.boot-hint { position: absolute; bottom: max(1.6rem, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 0.55rem; min-height: 2.1rem; padding: 0.3rem 0.8rem; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--text-3); font-size: var(--fs-xs); transition: color var(--dur), background var(--dur), border-color var(--dur); }
+.boot-hint:hover, .boot-hint:focus-visible { background: var(--glass); border-color: var(--border); color: var(--text); }
+.boot-hint .icon { width: 15px; height: 15px; }
+.boot-wait { animation: fade-in 400ms 1.6s backwards; } /* in the page itself (server/views.js): only seen when the scripts take long */
+/* The logo draws itself: the tile lands, the ring closes, the line runs to its arrow. */
+.boot-mark :is(path, circle[stroke]) { stroke-dasharray: 1.02; }
+:root:not(.reduce-motion) .boot.animate .boot-mark rect { transform-origin: center; animation: boot-tile 620ms var(--spring) backwards; }
+:root:not(.reduce-motion) .boot.animate .boot-mark circle[stroke] { animation: boot-draw 1000ms 120ms var(--ease) backwards; }
+:root:not(.reduce-motion) .boot.animate .boot-mark path { animation: boot-draw 760ms 380ms var(--ease) backwards; }
+:root:not(.reduce-motion) .boot.animate .boot-mark circle:not([stroke]) { transform-origin: 15px 36px; animation: boot-tile 420ms 300ms var(--spring) backwards; }
+:root:not(.reduce-motion) .boot.animate .boot-title { animation: boot-rise 620ms 420ms var(--ease) backwards; }
+:root:not(.reduce-motion) .boot.animate :is(.boot-bar, .boot-steps, .boot-hint) { animation: fade-in 500ms 620ms backwards; }
+@keyframes boot-tile { from { opacity: 0; transform: scale(0.6); } }
+@keyframes boot-draw { from { stroke-dashoffset: 1.02; } }
+@keyframes boot-rise { from { opacity: 0; transform: translateY(12px); } }
 
-.lock { position: fixed; inset: 0; z-index: 9000; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: 3rem 1rem 1.5rem; overflow: hidden; color: #fff; transition: opacity 0.28s, transform 0.28s; }
-.lock.out { opacity: 0; transform: scale(1.03); }
-.lock-bg { position: absolute; inset: -4%; z-index: -1; background: #08080c center / cover; filter: blur(14px) brightness(0.55); }
+.lock { position: fixed; inset: 0; z-index: 9000; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: clamp(2.2rem, 10vh, 6.5rem) 1.5rem 1rem; overflow: hidden auto; color: #fff; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35); }
+.lock-bg { position: fixed; inset: 0; z-index: -1; background: #08080c center / cover; }
+.lock-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(4, 8, 15, 0.42), rgba(4, 8, 15, 0.2) 38%, rgba(4, 8, 15, 0.72)); }
+:root:not(.reduce-motion) .lock > :not(.lock-bg) { animation: boot-rise 520ms var(--ease) backwards; }
+:root:not(.reduce-motion) #os-layer.leaving > .lock { transform: scale(1.04); transition: opacity 320ms var(--ease), transform 320ms var(--ease); }
 .lock-top { text-align: center; }
-.lock-time { font-size: clamp(3.5rem, 12vw, 7rem); font-weight: 200; letter-spacing: -0.04em; line-height: 1; }
-.lock-date { margin-top: 0.5rem; font-size: 1.1rem; color: rgba(255, 255, 255, 0.75); }
-.lock-card { align-self: center; display: flex; flex-direction: column; align-items: center; gap: 0.7rem; width: min(20rem, 100%); padding: 1.6rem 1.8rem; border-radius: 26px; background: rgba(10, 10, 14, 0.55); border: 1px solid var(--border-strong); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
-.lock-name { font-size: 1.15rem; font-weight: 650; }
-.lock-form { display: flex; gap: 0.5rem; width: 100%; }
-.lock-pin { flex: 1; min-width: 0; height: 2.6rem; padding: 0 1rem; border: 1px solid var(--border-strong); border-radius: 12px; background: rgba(0, 0, 0, 0.4); color: #fff; text-align: center; letter-spacing: 0.3em; outline: none; }
+.lock-time { font-size: clamp(4.2rem, 13vw, 8.4rem); font-weight: 620; letter-spacing: -0.055em; line-height: 0.98; font-variant-numeric: tabular-nums; }
+.lock-date { margin-top: 0.7rem; font-size: 1.2rem; font-weight: 520; letter-spacing: -0.01em; }
+.lock-card { align-self: end; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; width: min(19rem, 100%); margin: 2rem 0 clamp(1.5rem, 7vh, 4.5rem); }
+.lock-card .avatar { width: 5rem; height: 5rem; margin-bottom: 0.35rem; font-size: 1.7rem; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18), 0 14px 34px rgba(0, 0, 0, 0.4); }
+.lock-name { font-size: 1.25rem; font-weight: 640; letter-spacing: -0.02em; }
+.lock-dev { font-size: var(--fs-xs); color: rgba(255, 255, 255, 0.75); }
+.lock-form { position: relative; width: 100%; margin-top: 0.6rem; }
+.lock-pin { width: 100%; height: 2.75rem; padding: 0 3rem; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 999px; background: rgba(8, 12, 20, 0.5); color: #fff; text-align: center; letter-spacing: 0.28em; outline: none; -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); transition: border-color var(--dur), box-shadow var(--dur); }
+.lock-pin::placeholder { color: rgba(255, 255, 255, 0.72); letter-spacing: 0; }
 .lock-pin:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.lock-form .btn { position: absolute; top: 0.3rem; right: 0.3rem; width: 2.15rem; height: 2.15rem; border-radius: 50%; }
+.lock-open { min-width: 9rem; margin-top: 0.6rem; border-radius: 999px; }
 .lock-pin.shake { animation: shake 360ms; }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
-.lock-msg { min-height: 1.2rem; font-size: 0.84rem; color: #fca5a5; text-align: center; }
-.lock-account { display: grid; gap: 0.5rem; justify-items: center; width: 100%; text-align: left; }
-.lock-foot { font-size: 0.78rem; }
+.lock-msg { min-height: 1.3rem; font-size: var(--fs-s); color: #fecaca; text-align: center; }
+.lock-more .btn { color: rgba(255, 255, 255, 0.85); text-shadow: none; }
+.lock-more .btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.modal-backdrop[inert] { display: none; } /* a dialog that was open when the screen locked: back afterwards */
+.lock-account { display: grid; gap: 0.5rem; justify-items: center; width: 100%; text-align: left; text-shadow: none; }
+.lock-foot { display: flex; align-items: center; justify-content: space-between; width: 100%; color: rgba(255, 255, 255, 0.75); font-size: var(--fs-xs); }
+.lock-foot .btn { color: #fff; }
+.lock-foot .btn:hover { background: rgba(255, 255, 255, 0.14); }
+
+/* The startup console (js/os/console.js): dark in every theme, like the Terminal. */
+.con { --glass: rgba(255, 255, 255, 0.05); --glass-hover: rgba(255, 255, 255, 0.1); --border: rgba(255, 255, 255, 0.09); --border-strong: rgba(255, 255, 255, 0.16); position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background: radial-gradient(60rem 26rem at 78% -14%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%), #070b11; color: var(--text); }
+:root:not(.reduce-motion) .con { animation: fade-in 260ms; }
+.con-head { display: flex; align-items: center; gap: 0.8rem; padding: 0.75rem 1.2rem; border-bottom: 1px solid var(--border); font-size: var(--fs-xs); }
+.con-head h1 { font-size: var(--fs-l); }
+.con-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; margin: 0 auto; color: var(--text-2); }
+.con-main { display: grid; grid-template-columns: minmax(0, 1fr) 14rem; min-height: 0; }
+.con-term { min-width: 0; min-height: 0; }
+.con .term { padding: 1rem 1.3rem 2rem; background: none; }
+.con-side { display: grid; align-content: start; gap: 1.1rem; padding: 1.1rem 0.9rem; overflow: auto; border-left: 1px solid var(--border); }
+.con-side h2 { margin: 0 0 0.25rem 0.6rem; font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0; color: var(--text-3); }
+.con-side button { display: block; width: 100%; min-height: 1.9rem; padding: 0.2rem 0.6rem; border: 0; border-radius: var(--radius-s); background: none; color: var(--text); font: 0.8125rem/1.4 var(--font-mono); text-align: left; }
+.con-side button:hover { background: var(--glass-hover); }
+@media (max-width: 760px) {
+  .con-legend { display: none; }
+  .con-head .btn { margin-left: auto; }
+  .con-main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .con-side { order: -1; display: flex; gap: 0.4rem; padding: 0.5rem 0.9rem; border: 0; border-bottom: 1px solid var(--border); }
+  .con-side > div { display: flex; gap: 0.4rem; }
+  .con-side h2 { display: none; }
+  .con-side button { width: auto; min-height: 2.4rem; padding: 0.3rem 0.8rem; border: 1px solid var(--border-strong); white-space: nowrap; }
+}

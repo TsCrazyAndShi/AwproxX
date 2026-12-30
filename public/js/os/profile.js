@@ -43,7 +43,11 @@ class Profile extends Emitter {
     super();
     this.data = { ...defaults(), ...local.get(KEY, {}) };
     if (!this.data.deviceName) this.data.deviceName = `AWPROX-${uid().slice(0, 5).toUpperCase()}`;
+    window.addEventListener('storage', (e) => { if (e.key === `awx.${KEY}`) { this.read(); this.emit('change'); } });
   }
+
+  /** What is stored counts: another tab may have set a PIN or a name since this one started, and an old copy must not undo it. */
+  read() { Object.assign(this.data, local.get(KEY, {})); }
 
   get exists() { return Boolean(local.get(KEY)); }
   get hasPin() { return Boolean(this.data.pin); }
@@ -54,11 +58,13 @@ class Profile extends Emitter {
   }
 
   patch(p) {
+    this.read();
     Object.assign(this.data, p);
     this.save();
   }
 
   async setPin(pin) {
+    this.read();
     if (!pin) { this.data.pin = null; this.data.fails = 0; this.save(); return; }
     if (!/^\d{4,12}$/.test(pin)) throw new Error('A PIN is 4 to 12 digits.');
     const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -69,6 +75,7 @@ class Profile extends Emitter {
 
   /** @returns {Promise<{ok: boolean, wait?: number}>} */
   async verifyPin(pin) {
+    this.read();
     if (!this.data.pin) return { ok: true };
     const now = Date.now();
     if (this.data.lockedUntil > now) return { ok: false, wait: Math.ceil((this.data.lockedUntil - now) / 1000) };

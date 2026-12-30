@@ -25,6 +25,8 @@ export async function eraseEverything() {
   try { sessionStorage.clear(); } catch { /* ignore */ }
 }
 
+export const ERASE = { title: 'Erase all AWprox data on this device?', body: 'Settings, files, notes, bookmarks, history and the local profile are deleted. This cannot be undone.' };
+
 async function repairFileSystem() {
   await vfs.init();
   const report = [];
@@ -33,7 +35,7 @@ async function repairFileSystem() {
   for (const n of [...vfs.cache.values()]) {
     if (n.id !== ROOT && (!n.parent || !ids.has(n.parent))) {
       const lost = vfs.dir('Recovered files') || (await vfs.mkdir(ROOT, 'Recovered files'));
-      await vfs.move(n.id, lost.id);
+      await vfs.move(n.id, n.system ? ROOT : lost.id);
       fixed++;
     }
     if (n.type === 'file') { try { await vfs.readBlob(n.id); } catch { await vfs.remove(n.id).catch(() => {}); report.push(`Removed "${n.name}" (its content was missing)`); fixed++; } }
@@ -60,10 +62,10 @@ export async function showRecovery(root, { results = [], onExit }) {
   const log = h('pre', { class: 'recovery-log' });
   const say = (msg) => { log.textContent += `${new Date().toLocaleTimeString()}  ${msg}\n`; log.scrollTop = log.scrollHeight; };
   const action = (title, desc, ic, label, fn, { danger = false, confirm } = {}) => h('div', { class: 'rec-card' }, h('div', { class: 'rec-ico' }, icon(ic)), h('div', { class: 'grow' }, h('strong', {}, title), h('div', { class: 'muted', style: { fontSize: '0.85rem' } }, desc)),
-    h('button', { class: `btn ${danger ? 'btn-danger' : ''}`, type: 'button', onclick: async (e) => {
+    h('button', { class: `btn ${danger ? 'btn-danger' : ''}`, type: 'button', onclick: async ({ currentTarget: button }) => {
       if (confirm && !(await confirmDialog({ title: confirm.title, body: confirm.body, confirmText: label, danger }))) return;
-      e.currentTarget.disabled = true;
-      try { const r = await fn(); say(`${title}: ${r || 'done'}`); toast(title, { body: r || 'Done', type: 'ok', timeout: 2500 }); } catch (err) { say(`${title} failed: ${err.message}`); toast(`${title} failed`, { body: err.message, type: 'err' }); } finally { e.currentTarget.disabled = false; }
+      button.disabled = true;
+      try { const r = await fn(); say(`${title}: ${r || 'done'}`); toast(title, { body: r || 'Done', type: 'ok', timeout: 2500 }); } catch (err) { say(`${title} failed: ${err.message}`); toast(`${title} failed`, { body: err.message, type: 'err' }); } finally { button.disabled = false; }
     } }, label));
 
   mount(el,
@@ -82,7 +84,7 @@ export async function showRecovery(root, { results = [], onExit }) {
       h('section', { class: 'rec-col' },
         h('h2', {}, 'Back up and erase'),
         action('Back up my data', 'Downloads settings, bookmarks and your text notes as a JSON file.', 'download', 'Download backup', async () => { await backup(); return 'Backup downloaded.'; }),
-        action('Erase everything', 'Deletes all AWprox data stored in this browser. Your server account is not affected.', 'trash', 'Erase everything', async () => { await eraseEverything(); onExit('normal'); return 'Erased.'; }, { danger: true, confirm: { title: 'Erase all AWprox data on this device?', body: 'Settings, files, notes, bookmarks, history and the local profile are deleted. This cannot be undone.' } }),
+        action('Erase everything', 'Deletes all AWprox data stored in this browser. Your server account is not affected.', 'trash', 'Erase everything', async () => { await eraseEverything(); onExit('normal'); return 'Erased.'; }, { danger: true, confirm: ERASE }),
         h('h2', {}, 'What was detected'),
         h('div', { class: 'card stack-sm' },
           h('div', { class: 'row' }, h('span', { class: `dot ${st.localStorage ? 'ok' : 'err'}` }), `Settings storage: ${st.localStorage ? 'available' : 'blocked by the browser'}`),

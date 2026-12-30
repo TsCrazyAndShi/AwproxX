@@ -19,7 +19,7 @@
 .adm-tile svg { width: 1.4rem; height: 1.4rem; }
 .adm-nav-list { display: flex; flex-direction: column; gap: 0.9rem; flex: 1; }
 .adm-group { display: flex; flex-direction: column; gap: 0.15rem; }
-.adm-group-label { padding: 0 0.6rem 0.2rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); }
+.adm-group-label { padding: 0 0.6rem 0.2rem; font-size: 0.7rem; color: var(--text-3); }
 .adm-nav { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.5rem 0.65rem; border: 0; border-radius: var(--radius-s); background: none; color: var(--text-2); font: inherit; text-align: left; cursor: pointer; border-left: 3px solid transparent; }
 .adm-nav svg { width: 1.05rem; height: 1.05rem; flex: none; }
 .adm-nav:hover { background: var(--glass-hover); color: var(--text); }

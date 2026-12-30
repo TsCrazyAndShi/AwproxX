@@ -16,9 +16,9 @@ export const errorGate = (message, retry) => card('AI could not start', h('p', {
 
 /** Asks for a session (account or guest) so nobody can use the shared key anonymously. */
 export function signInGate(onDone) {
-  const guest = async (e) => {
-    e.currentTarget.disabled = true;
-    try { await auth.guest(); onDone(); } catch (err) { toast('Could not start a guest session', { body: err.message, type: 'err' }); e.currentTarget.disabled = false; }
+  const guest = async ({ currentTarget: button }) => {
+    button.disabled = true;
+    try { await auth.guest(); onDone(); } catch (err) { toast('Could not start a guest session', { body: err.message, type: 'err' }); button.disabled = false; }
   };
   return card('Start a session to use AI',
     h('p', { class: 'muted' }, 'AI uses a shared server key, so a short session is required. Guest sessions need no email.'),

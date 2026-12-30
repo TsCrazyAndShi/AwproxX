@@ -14,6 +14,7 @@ if (fs.existsSync(target)) {
 const rand = (n = 32) => crypto.randomBytes(n).toString('base64url');
 let text = fs.readFileSync(path.join(root, '.env.example'), 'utf8');
 const set = (key, value) => { text = text.replace(new RegExp(`^${key}=.*$`, 'm'), `${key}=${value}`); };
+set('SESSION_SECRET', rand(48));
 set('TURN_SECRET', rand(32));
 fs.writeFileSync(target, text, { mode: 0o600 });
-console.log('Wrote .env with a new random TURN_SECRET.');
+console.log('Wrote .env with a new random SESSION_SECRET and TURN_SECRET.');

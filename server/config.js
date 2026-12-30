@@ -5,17 +5,23 @@
  * loadConfig(env) is pure so tests can build isolated configs.
  */
 const path = require('node:path');
+const { kindOf } = require('./db/address');
 
 const ROOT = path.resolve(__dirname, '..');
 
-function readers(env) {
+/** `note` hears of every setting that is read, with its kind, default and limits (server/settings.js lists them). */
+function readers(env, note) {
   const raw = (name) => {
     const v = env[name];
     return v === undefined || v === null ? '' : String(v).trim();
   };
   return {
-    str: (name, def = '') => raw(name) || def,
+    str(name, def = '') {
+      note(name, { kind: 'text', def });
+      return raw(name) || def;
+    },
     int(name, def, { min = -Infinity, max = Infinity } = {}) {
+      note(name, { kind: 'number', def, min, max });
       const v = raw(name);
       if (v === '') return def;
       const n = Number.parseInt(v, 10);
@@ -23,11 +29,13 @@ function readers(env) {
       return Math.min(max, Math.max(min, n));
     },
     bool(name, def) {
+      note(name, { kind: 'switch', def });
       const v = raw(name);
       if (v === '') return def;
       return /^(1|true|yes|on)$/i.test(v);
     },
     list(name, def = []) {
+      note(name, { kind: 'list', def: def.join(',') });
       const v = raw(name);
       if (v === '') return def;
       return v.split(',').map((x) => x.trim()).filter(Boolean);
@@ -58,8 +66,15 @@ function subdomain(value) {
   return name;
 }
 
-function loadConfig(env = process.env) {
-  const r = readers(env);
+/** One of a few words, in any case. Anything else stops the server with a clear message. */
+function oneOf(name, value, words) {
+  const word = value.toLowerCase();
+  if (!words.includes(word)) throw new Error(`${name} must be ${words.slice(0, -1).join(', ')} or ${words.at(-1)} (it is "${value}")`);
+  return word;
+}
+
+function loadConfig(env = process.env, note = () => {}) {
+  const r = readers(env, note);
   const nodeEnv = r.str('NODE_ENV', 'development');
   const isProd = nodeEnv === 'production';
   const port = r.int('PORT', 8080, { min: 0, max: 65535 });
@@ -119,6 +134,8 @@ function loadConfig(env = process.env) {
       dnsTtlSeconds: r.int('PROXY_DNS_TTL', 300, { min: 5, max: 86400 }),
     },
 
+    pqc: { mode: oneOf('PQC_MODE', r.str('PQC_MODE', 'hybrid'), ['hybrid', 'classical', 'pq']) }, // post-quantum key exchange (server/pqc.js)
+
     // Tor (server/tor.js): TOR_SOCKS=npm runs the Tor that npm installed (server/tor-process.js); host:port (e.g.
     // 127.0.0.1:9050) uses a tor service you run yourself. Empty turns Tor off. TOR_CHECK_URL is only changed by tests.
     tor: {
@@ -137,7 +154,9 @@ function loadConfig(env = process.env) {
     },
 
     data: {
+      kind: kindOf(r.str('DATABASE_URL')), // sqlite, postgres or mysql
       databaseUrl: r.str('DATABASE_URL'),
+      waitMs: r.int('DATABASE_WAIT_SECONDS', 30, { min: 0, max: 600 }) * 1000, // for a database server that is still starting
       sqlitePath: path.resolve(ROOT, r.str('SQLITE_PATH', path.join(dataDir, 'awprox.db'))),
       uploadsDir: path.resolve(ROOT, r.str('UPLOADS_DIR', path.join(dataDir, 'uploads'))),
     },

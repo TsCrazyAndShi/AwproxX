@@ -1,16 +1,22 @@
-# Production-style stack: the app and PostgreSQL for accounts and chat.
+# Production-style stack: the app and PostgreSQL for accounts and chat. With MySQL instead: docker-compose.mysql.yml
+# Once, a password for the database, which keeps the one of its first start:
+#   printf '\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
+# Then: docker compose up -d
 # TURN (coturn) is optional but helps Messenger calls on strict networks; enable it with: docker compose --profile turn up -d
-# Put a TLS reverse proxy (deploy/nginx.conf) in front. Browsers need HTTPS for service workers, camera and microphone.
+# Put a TLS reverse proxy (deploy/nginx/, docs/DEPLOYMENT.md) in front. Browsers need HTTPS for service workers, camera and microphone.
 services:
   app:
     build: .
     env_file: .env
-    environment:
+    environment: # these count more than .env
       NODE_ENV: production
-      DATABASE_URL: postgres://awprox:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/awprox
+      DATABASE_URL: postgres://awprox:${POSTGRES_PASSWORD:?put POSTGRES_PASSWORD into .env}@postgres:5432/awprox
+      HOST: 0.0.0.0 # inside the container; "ports" below keeps it to this computer
+      PORT: "8080"
+      DATA_DIR: /app/data
       TRUST_PROXY: "1"
     ports: ["127.0.0.1:8080:8080"]
-    depends_on: [postgres]
+    depends_on: { postgres: { condition: service_healthy } }
     restart: unless-stopped
     volumes: ["app-data:/app/data"]
 
@@ -18,9 +24,10 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: awprox
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?put POSTGRES_PASSWORD into .env}
       POSTGRES_DB: awprox
     volumes: ["pg-data:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U awprox -h 127.0.0.1"], interval: 5s, timeout: 3s, retries: 12 }
     restart: unless-stopped
 
   coturn:

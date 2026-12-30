@@ -31,6 +31,7 @@ const { AwxScript } = require('../public/ax/script.js');
 const { createFiles } = require('./awx-files.js');
 const { createScripts, linker, UNPACK } = require('./awx-scripts.js');
 const { createShared } = require('./awx-shared.js');
+const { createPqc } = require('./pqc.js');
 
 const ADDRESS = /^\/(ax[ti]?)\/(~?)([A-Za-z0-9_-]+)(\/[^?]*)?(\?.*)?$/;
 const OWN = /^\/ax[ti]?\/(?:rt\.js|worker\.js|sw\.js|host|enter)(?:\?|$)/; // the engine's own addresses
@@ -84,13 +85,13 @@ function realOf(href) {
 /** Whether two hosts belong together (www.example.com and cdn.example.com), near enough for a Sec-Fetch-Site header. */
 const together = (a, b) => { const s = (h) => h.split('.').slice(/\.(?:co|com|org|net|gov|ac|edu)\.[a-z]{2}$/.test(h) ? -3 : -2).join('.'); return s(a) === s(b); };
 
-/** Keep-alive agents whose connections go through Tor or I2P (`network`): no lookup here, the name goes to that network. */
-function tunnelAgents(network) {
+/** Keep-alive agents whose connections go through Tor or I2P (`network`): no lookup here, the name goes to that network. `secureWith`: more for TLS (server/pqc.js). */
+function tunnelAgents(network, secureWith = {}) {
   const via = (Agent, secure) => {
     const agent = new Agent({ keepAlive: true });
     agent.createConnection = (o, done) => {
       network.connect(o.host, Number(o.port)).then((socket) => done(null, secure
-        ? tls.connect({ socket, host: o.host, servername: net.isIP(o.host) ? undefined : o.servername || o.host, ALPNProtocols: ['http/1.1'] })
+        ? tls.connect({ socket, host: o.host, servername: net.isIP(o.host) ? undefined : o.servername || o.host, ALPNProtocols: ['http/1.1'], ...secureWith })
         : socket), done);
     };
     return agent;
@@ -135,6 +136,7 @@ const DROP_OUT = new Set(['host', 'connection', 'keep-alive', 'proxy-connection'
 const dropOut = (name) => DROP_OUT.has(name) || name.startsWith('x-forwarded-') || name.startsWith('x-awx-') || name.startsWith('cf-');
 // Never passed back: headers that would stop a page working inside AWprox, or that would act on AWprox's own address.
 const DROP_IN = new Set(['connection', 'keep-alive', 'transfer-encoding', 'content-security-policy', 'content-security-policy-report-only', 'x-frame-options', 'strict-transport-security', 'cross-origin-opener-policy', 'cross-origin-embedder-policy', 'cross-origin-resource-policy', 'clear-site-data', 'alt-svc', 'report-to', 'reporting-endpoints', 'nel', 'refresh', 'set-cookie', 'location', 'speculation-rules', 'service-worker-allowed', 'origin-agent-cluster', 'critical-ch', 'x-dns-prefetch-control', 'permissions-policy', 'connection-allowlist', 'connection-allowlist-report-only', 'cdn-cache-control', 'cloudflare-cdn-cache-control', 'surrogate-control']);
+const dropIn = (name) => DROP_IN.has(name) || /^x-(?:accel-|sendfile)/.test(name); // orders for a web server in front, such as nginx: a website could have it answer with another page of AWprox
 const DECODERS = { gzip: zlib.createGunzip, 'x-gzip': zlib.createGunzip, deflate: zlib.createInflate, br: zlib.createBrotliDecompress };
 
 /** Why a website could not be reached, for people. */
@@ -207,16 +209,16 @@ const PACK = { br: () => zlib.createBrotliCompress({ flush: BROTLI_OPERATION_FLU
 
 /**
  * `tor`, `i2p`: server/tor.js and server/i2p.js (connect() is null when off). `signedIn(req)`: whether the request comes
- * from a signed-in account (not a guest), which both require.
+ * from a signed-in account (not a guest), which both require. `pqc`: how TLS connections to websites agree on keys (server/pqc.js).
  */
-function createAwxEngine({ config, log = console, tor = null, i2p = null, signedIn = async () => false, enter = () => '' }) {
+function createAwxEngine({ config, log = console, tor = null, i2p = null, signedIn = async () => false, enter = () => '', pqc = createPqc('hybrid') }) {
   const pc = config.proxy;
   const enabled = Boolean(pc.enabled);
   const guard = createGuard({ allowPrivate: pc.allowPrivate, allowLoopback: pc.allowLoopback, allowDirectIp: pc.allowDirectIp, blockedPorts: pc.blockedPorts, blockedHostnames: pc.blockedHostnames, dnsTtlSeconds: pc.dnsTtlSeconds });
   const agents = {
-    ax: { 'http:': new http.Agent({ keepAlive: true, lookup: guard.lookup }), 'https:': new https.Agent({ keepAlive: true, lookup: guard.lookup }) },
-    axt: tor?.connect ? tunnelAgents(tor) : null,
-    axi: i2p?.connect ? tunnelAgents(i2p) : null,
+    ax: { 'http:': new http.Agent({ keepAlive: true, lookup: guard.lookup }), 'https:': new https.Agent({ keepAlive: true, lookup: guard.lookup, ...pqc.options }) },
+    axt: tor?.connect ? tunnelAgents(tor, pqc.options) : null,
+    axi: i2p?.connect ? tunnelAgents(i2p, pqc.options) : null,
   };
   const turn = createLanes();
   const shared = createShared();
@@ -273,7 +275,9 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
   }
 
   /** How to ask for something on a connection of its own, never a kept one. */
-  const alone = (root, protocol) => (root === 'ax' ? { agent: false, lookup: guard.lookup } : { createConnection: agents[root][protocol].createConnection });
+  /** Why an address stays closed: the server's rules for addresses and, with PQC_MODE=pq, no encryption at all. */
+  const refusal = (target, root) => guard.refusal(target.hostname, portOf(target)) || (root === 'ax' && target.protocol === 'http:' && pqc.active === 'pq' ? `${target.host} has no encryption (http://), and this server allows nothing without post-quantum encryption (PQC_MODE=pq)` : '');
+  const alone = (root, protocol) => (root === 'ax' ? { agent: false, lookup: guard.lookup, ...(protocol === 'https:' && pqc.options) } : { createConnection: agents[root][protocol].createConnection });
 
   /** At most PROXY_CONNECTIONS_PER_IP open WebSockets per internet address. */
   function limitConnections(req, socket) {
@@ -320,7 +324,7 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
     if (path === undefined) return move(`/${root}/${mark}${segment}/${query}`);
     const target = new URL(origin + path + query);
     if (mark && PLAIN.test(target.hostname) && (!dest || OPENS.test(dest))) return move(proxied(target, root, ''));
-    const why = guard.refusal(target.hostname, portOf(target));
+    const why = refusal(target, root);
     if (why) { fail(req, res, 403, `Refused: ${why}.`); return true; }
 
     if (res.destroyed) return true; // the visitor left while somebody looked up who they are
@@ -423,6 +427,7 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
         if (err.code === 'ETIMEDOUT' && !there && sent && again()) return; // nothing of the request went out yet
         if (err.code === 'EAWXBLOCKED') fail(req, res, 403, `Refused: ${err.message}.`);
         else if (err.code === 'ETIMEDOUT') fail(req, res, 504, `${target.host} did not answer.`);
+        else if (pqc.turnedDown(err)) fail(req, res, 502, `${target.host} has no post-quantum encryption, and this server allows nothing else (PQC_MODE=pq). Its owner can allow both with PQC_MODE=hybrid.`);
         else fail(req, res, 502, `${target.host} could not be reached${NETWORK[root] ? ` through ${NETWORK[root]}` : ''} ${reason(err)}.`);
       });
       out.on('response', (up) => {
@@ -444,7 +449,7 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
     /** Passes the site's answer on. `seen`: { body, type } of one that named no type, once its start was looked at. */
     function answer(up, seen = null) {
       const back = {};
-      for (const [k, v] of Object.entries(up.headers)) if (!DROP_IN.has(k)) back[k] = v;
+      for (const [k, v] of Object.entries(up.headers)) if (!dropIn(k)) back[k] = v;
       const strict = root !== 'ax'; // through Tor or I2P: every address is an engine address, and the browser is told to allow no other
       const link = strict ? (at) => linker(at, `/${root}/${mark}`).module : () => null;
       if (back.link) { back.link = early(back.link, (v) => (full ? proxied(new URL(v, target), root, mark) : v)); if (!back.link) delete back.link; }
@@ -608,7 +613,7 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
     if (!origin) return deny(400);
     const [query, page] = search.split(/[?&]awx-from=([\w-]*)$/);
     const target = new URL(origin + path + query);
-    if (guard.refusal(target.hostname, portOf(target))) return deny(403);
+    if (refusal(target, root)) return deny(403);
     const start = () => {
       if (!limitConnections(req, socket)) return deny(429);
       const headers = { Host: target.host, Connection: 'Upgrade', Upgrade: 'websocket', Origin: (page && originOf(page)) || origin }; // written as browsers do: Discord refuses "host"
@@ -640,7 +645,7 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
     return true;
   }
 
-  return { shouldRoute, handleRequest, handleUpgrade, place, info: (req) => ({ enabled, web: place(req).web }), close: () => scripts.close() };
+  return { shouldRoute, handleRequest, handleUpgrade, place, guard, info: (req) => ({ enabled, web: place(req).web }), close: () => scripts.close() };
 }
 
 module.exports = { createAwxEngine, createLanes, tunnelAgents };

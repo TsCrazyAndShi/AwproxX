@@ -49,7 +49,7 @@ async function register(ctx) {
       openReports: Number(reports.n),
       online: ctx.live?.online() || { total: 0, accounts: 0, visitors: 0, tabs: 0 },
       you: { rank: req.actor.rank, role: ROLES[req.actor.rank], canManageRoles: req.actor.rank >= RANK.coowner, grantable: grantable(req.actor.rank) },
-      server: { uptimeSeconds: Math.round(process.uptime()), node: process.version, memoryMb: Math.round(process.memoryUsage().rss / 1048576), db: db.dialect },
+      server: { uptimeSeconds: Math.round(process.uptime()), node: process.version, memoryMb: Math.round(process.memoryUsage().rss / 1048576), db: db.label },
     });
   }));
 
@@ -59,7 +59,7 @@ async function register(ctx) {
     const n = async (sql, params = []) => Number((await db.get(sql, params).catch(() => ({ n: 0 })))?.n || 0);
     const aiModels = config.ai.apiKey && ctx.ai ? await ctx.ai.models().then((m) => m.length).catch(() => null) : null;
     res.set('Cache-Control', 'no-store').json({
-      runtime: { node: process.version, platform: process.platform, uptimeSeconds: Math.round(process.uptime()), memoryMb: Math.round(process.memoryUsage().rss / 1048576), db: db.dialect, production: config.isProd },
+      runtime: { node: process.version, platform: process.platform, uptimeSeconds: Math.round(process.uptime()), memoryMb: Math.round(process.memoryUsage().rss / 1048576), db: db.label, production: config.isProd },
       features: { signups: config.auth.allowSignups, guests: config.auth.allowGuests, proxy: config.proxy.enabled, https: Boolean(config.tls) || config.publicUrl.startsWith('https:'), email: Boolean(config.mail.smtpUrl), turn: config.ice.turnUrls.length > 0, adminKey: Boolean(config.auth.adminApiKey), ai: Boolean(config.ai.apiKey) },
       ai: { freeModels: aiModels, requestsPerMinute: config.ai.requestsPerMinute, maxOutputTokens: config.ai.maxOutputTokens },
       addresses: ctx.addresses?.status() || { ok: true, fix: '' },

@@ -9,7 +9,7 @@ FROM node:22.23.5-bookworm-slim
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
-COPY package.json cloud-server.js ./
+COPY package.json package-lock.json cloud-server.js ./
 COPY server ./server
 COPY public ./public
 COPY scripts ./scripts

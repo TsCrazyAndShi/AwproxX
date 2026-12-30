@@ -24,18 +24,20 @@ export function mount(body, ctx) {
   const view = h('div', { class: 'notes-view', hidden: true });
   const stat = h('span', { class: 'dim' });
   const bar = h('div', { class: 'notes-toolbar' });
-  const root = h('div', { class: 'notes' }, h('aside', { class: 'notes-side' }, h('div', { class: 'row', style: { padding: '0.7rem' } }, search, h('button', { class: 'btn btn-icon btn-primary', type: 'button', 'aria-label': 'New note', 'data-tip': 'New note', onclick: () => create() }, icon('plus'))), list),
+  // data-show: in a narrow window either the list or a note is there.
+  const inner = h('div', { class: 'notes-in', 'data-show': 'list' }, h('aside', { class: 'notes-side' }, h('div', { class: 'row', style: { padding: '0.7rem' } }, search, h('button', { class: 'btn btn-icon btn-primary', type: 'button', 'aria-label': 'New note', 'data-tip': 'New note', onclick: () => create() }, icon('plus'))), list),
     h('section', { class: 'notes-main' }, bar, h('div', { class: 'notes-editor' }, area, view), h('div', { class: 'notes-foot' }, stat)));
-  body.append(root);
+  body.append(h('div', { class: 'notes' }, inner));
 
   async function load() {
     await vfs.init();
     folder = vfs.dir('Notes');
     refresh();
     loaded = true;
+    const last = vfs.get(ctx.args?.restored?.fileId);
     if (ctx.args?.fileId) openNode(vfs.get(ctx.args.fileId));
     else if (ctx.args?.create) await create();
-    else if (notes[0]) openNode(notes[0]);
+    else if (last || notes[0]) openNode(last || notes[0], { turn: false });
     else paintEditor();
   }
 
@@ -65,14 +67,14 @@ export function mount(body, ctx) {
       area.focus(); area.dispatchEvent(new Event('input'));
     };
     const btn = (label, name, fn) => h('button', { class: 'btn btn-icon btn-sm btn-ghost', type: 'button', 'aria-label': label, 'data-tip': label, disabled: !current, onclick: fn }, icon(name));
-    mountEl(bar,
+    mountEl(bar, h('button', { class: 'btn btn-sm btn-ghost notes-back', type: 'button', onclick: () => { inner.dataset.show = 'list'; } }, icon('chevron-left'), 'Notes'),
       btn('Bold', 'bold', wrap('**')), btn('Italic', 'italic', wrap('*')), btn('Heading', 'hash', linePrefix('# ')), btn('List', 'list', linePrefix('- ')), btn('Code', 'terminal', wrap('`')),
       h('span', { class: 'grow' }),
       h('div', { class: 'segmented' }, h('button', { type: 'button', 'aria-pressed': String(!preview), onclick: () => { preview = false; paintEditor(); } }, 'Write'), h('button', { type: 'button', 'aria-pressed': String(preview), onclick: () => { preview = true; paintEditor(); } }, 'Preview')),
       btn(vfs.get(current?.id)?.pinned ? 'Unpin note' : 'Pin note', 'pin', async () => { if (current) { await vfs.setMeta(current.id, { pinned: !vfs.get(current.id)?.pinned }).catch((err) => toast('Could not save the pin', { body: err.message, type: 'err' })); paintBar(); } }),
       btn('Duplicate note', 'copy', () => current && add(`${titleOf(area.value)} copy.md`, area.value)),
       btn('Export as .md', 'download', () => current && downloadBlob(new Blob([area.value], { type: 'text/markdown' }), `${titleOf(area.value)}.md`)),
-      btn('Delete note', 'trash', async () => { if (current && await confirmDialog({ title: 'Delete this note?', body: titleOf(area.value), confirmText: 'Delete', danger: true })) { await vfs.remove(current.id); current = null; refresh(); if (notes[0]) openNode(notes[0]); else paintEditor(); } }));
+      btn('Delete note', 'trash', async () => { if (current && await confirmDialog({ title: 'Delete this note?', body: titleOf(area.value), confirmText: 'Delete', danger: true })) { await vfs.remove(current.id); current = null; inner.dataset.show = 'list'; refresh(); if (notes[0]) openNode(notes[0], { turn: false }); else paintEditor(); } }));
   }
 
   function paintEditor() {
@@ -86,9 +88,10 @@ export function mount(body, ctx) {
     paintList();
   }
 
-  async function openNode(n) {
+  async function openNode(n, { turn = true } = {}) {
     if (!n) return paintEditor();
     await save(true);
+    if (turn) inner.dataset.show = 'note';
     current = { id: n.id };
     area.value = await vfs.readText(n.id);
     status = 'Saved';
@@ -137,8 +140,9 @@ export function mount(body, ctx) {
     const text = area.value;
     try {
       const node = vfs.get(id) || await vfs.writeFile(folder.id, 'Untitled note.md', text, 'text/markdown', { id }); // deleted in another tab or on another device: the later edit counts, as in the account sync
-      await vfs.update(id, text, 'text/markdown');
-      const want = `${titleOf(text).replace(/[\\/:*?"<>|]/g, '_')}.md`;
+      const note = /\.md$/i.test(node.name); // called after its first line. Any other text file keeps its name and its kind
+      await vfs.update(id, text, note ? 'text/markdown' : '');
+      const want = note ? `${titleOf(text).replace(/[\\/:*?"<>|]/g, '_')}.md` : node.name;
       if (want.toLowerCase() !== node.name.toLowerCase() && !vfs.byName(folder.id, want)) await vfs.rename(id, want);
       if (area.value === text) status = 'Saved'; // or you have typed on meanwhile, and the next save is on its way
       refresh();

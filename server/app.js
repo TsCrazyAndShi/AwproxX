@@ -25,11 +25,12 @@ const { createAwxEngine } = require('./awx-engine');
 const { createPass } = require('./awx-pass');
 const { createTorBackend } = require('./tor');
 const { createI2pBackend } = require('./i2p');
+const { createPqc } = require('./pqc');
 const { createPreloader } = require('./preload');
 const { createAssets } = require('./assets');
 const { compileTrust, createAddressCheck } = require('./client-ip');
 const { isStaff } = require('./roles');
-const { VIEWS, renderView } = require('./views');
+const { VIEWS, renderView, maintenanceView } = require('./views');
 
 /** `web(req)`: the address websites open at, when they have their own (server/awx-engine.js). */
 function buildCsp(web = () => '') {
@@ -83,6 +84,7 @@ async function createApp(overrides = {}) {
   app.set('trust proxy', compileTrust(config.trustProxy));
   const addresses = createAddressCheck({ setting: config.trustProxy, log });
 
+  const pqc = createPqc(config.pqc.mode, { log });
   const [tor, i2p] = await Promise.all([createTorBackend(config, log), createI2pBackend(config, log)]);
   const signedInUser = async (req) => {
     const { cookie } = req.headers;
@@ -91,7 +93,7 @@ async function createApp(overrides = {}) {
   let made = null;
   const pass = () => (made ||= ctx.auth && createPass({ sessions: ctx.auth.sessions, secret: config.auth.sessionSecret, secure: Boolean(config.tls || config.isProd) }));
   // Tor and I2P are for signed-in accounts only, checked by the engine on every such request (not only by hiding the switch).
-  const awx = createAwxEngine({ config, log, tor, i2p, signedIn: async (req) => { const u = await signedInUser(req); return Boolean(u && !u.is_guest); }, enter: (ticket) => pass()?.redeem(ticket) || '' });
+  const awx = createAwxEngine({ config, log, tor, i2p, pqc, signedIn: async (req) => { const u = await signedInUser(req); return Boolean(u && !u.is_guest); }, enter: (ticket) => pass()?.redeem(ticket) || '' });
 
   // The raw server dispatches AWprox engine requests before Express touches (and consumes) the body.
   const route = (req, res) => { if (!awx.handleRequest(req, res)) app(req, res); };
@@ -104,7 +106,7 @@ async function createApp(overrides = {}) {
   };
   const staffRequest = async (req) => isStaff((await signedInUser(req))?.role);
   const server = config.tls
-    ? https.createServer({ cert: fs.readFileSync(config.tls.cert), key: fs.readFileSync(config.tls.key) }, requestListener)
+    ? https.createServer({ cert: fs.readFileSync(config.tls.cert), key: fs.readFileSync(config.tls.key), ...pqc.options }, requestListener)
     : http.createServer(requestListener);
   // Longer than Cloudflare's tunnel program keeps an idle connection (90 seconds): else it sends a request into one that is just closing.
   server.keepAliveTimeout = 100_000;
@@ -125,7 +127,7 @@ async function createApp(overrides = {}) {
   });
 
   const assets = createAssets({ config, log });
-  const ctx = { config, log, app, server, io, tor, corsOptions, overrides, assets, addresses, ready: [], onClose: [] };
+  const ctx = { config, log, app, server, io, tor, i2p, pqc, guard: awx.guard, corsOptions, overrides, assets, addresses, ready: [], onClose: [] };
 
   // ---- global middleware ------------------------------------------------------
   app.use((req, _res, next) => { addresses.inspect(req.socket.remoteAddress, req.headers); next(); });
@@ -173,12 +175,13 @@ async function createApp(overrides = {}) {
     res.set('Cache-Control', 'no-store').json({ ticket: pass().ticket(req.auth.tokenId) });
   });
   app.get('/api/proxy/info', (req, res) => {
-    res.set('Cache-Control', 'no-store').json({ enabled: config.proxy.enabled, awprox: awx.info(req), tor: tor.info(), i2p: i2p.info() });
+    res.set('Cache-Control', 'no-store').json({ enabled: config.proxy.enabled, awprox: awx.info(req), tor: tor.info(), i2p: i2p.info(), pqc: pqc.info() });
   });
 
   // ---- page routes ---------------------------------------------------------------
   const pageCache = new Map();
   const preloader = createPreloader(config.publicDir, { cache: config.isProd });
+  const template = () => fs.readFileSync(path.join(config.publicDir, 'index.html'), 'utf8');
   // Every page is public/index.html filled in with the view for its address (server/views.js).
   const sendView = (view) => async (req, res) => {
     // Only XDS Global ("/") can be visited. The apps load only inside it: opened in place by the entry phrase and the
@@ -190,7 +193,7 @@ async function createApp(overrides = {}) {
     }
     // Maintenance mode: staff keep working; the landing page and the staff console stay up for everyone.
     if (ctx.site?.effective('maintenance') && !view.alwaysOpen && !(await staffRequest(req))) {
-      return res.status(503).set({ 'Retry-After': '300', 'Cache-Control': 'no-store' }).type('html').send(assets.rewrite(maintenancePage(ctx.site.all().maintenanceText)));
+      return res.status(503).set({ 'Retry-After': '300', 'Cache-Control': 'no-store' }).type('html').send(assets.rewrite(renderView(template(), maintenanceView(ctx.site.all().maintenanceText))));
     }
     // An app page is for this one browser only, and an app opened in place is never kept at all: no cache on the way
     // (Cloudflare ignores Vary) may hand one to a typed address, or the landing page to an in-place request.
@@ -201,8 +204,7 @@ async function createApp(overrides = {}) {
     const hit = pageCache.get(view.id);
     let html = hit && hit.version === version && (config.isProd || Date.now() - hit.at < 1500) ? hit.html : null;
     if (!html) {
-      const template = fs.readFileSync(path.join(config.publicDir, 'index.html'), 'utf8');
-      html = assets.rewrite(preloader.inject(renderView(template, view))); // fetch every module at once, all from this release
+      html = assets.rewrite(preloader.inject(renderView(template(), view))); // fetch every module at once, all from this release
       pageCache.set(view.id, { html, version, at: Date.now() });
     }
     const { web } = awx.place(req);
@@ -324,20 +326,6 @@ function framedHere(req) {
   const dest = req.get('sec-fetch-dest');
   if (dest) return dest === 'iframe' && req.get('sec-fetch-site') === 'same-origin';
   try { return new URL(req.get('referer')).host === req.get('host'); } catch { return false; }
-}
-
-// Said on the maintenance page when the staff left the message empty (Admin, Site controls).
-const MAINTENANCE_TEXT = 'We are making some improvements. Please check back shortly.';
-
-/** Shown instead of the apps while maintenance is on: dressed as XDS Global, with the staff's message (escaped). */
-function maintenancePage(text) {
-  return xdsPage({
-    title: 'Back soon',
-    eyebrow: 'Down for maintenance',
-    heading: 'Back soon',
-    lead: escapeHtml(text || MAINTENANCE_TEXT),
-    actions: [['Back to the home page', '/'], ['Browse grade bands', '/#/grades']],
-  });
 }
 
 /** "Page does not exist". The mistyped address is never echoed back into the page. */

@@ -49,7 +49,7 @@ const html = (res, text, headers = {}) => { res.writeHead(200, { 'content-type':
 
 test('awprox engine on the server', { timeout: 60000 }, async (t) => {
   const a = await site({
-    '/page': (req, res) => html(res, page('t', 'hi'), { 'content-security-policy': "script-src 'self'", 'x-frame-options': 'DENY', 'set-cookie': ['sid=abc; Path=/; Domain=127.0.0.1; HttpOnly; Secure; SameSite=None', 'theme=dark; Max-Age=60'] }),
+    '/page': (req, res) => html(res, page('t', 'hi'), { 'content-security-policy': "script-src 'self'", 'x-frame-options': 'DENY', 'x-accel-redirect': '/admin', 'x-accel-buffering': 'yes', 'x-sendfile': '/etc/passwd', 'set-cookie': ['sid=abc; Path=/; Domain=127.0.0.1; HttpOnly; Secure; SameSite=None', 'theme=dark; Max-Age=60'] }),
     '/echo': (req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(req.headers)); },
     '/go': (req, res) => { res.writeHead(302, { location: '/page?from=go' }); res.end(); },
     '/film.mp4': (req, res) => { // served in parts, as video players ask for it
@@ -69,6 +69,7 @@ test('awprox engine on the server', { timeout: 60000 }, async (t) => {
     assert.match(await r.text(), /^<!doctype html><html><head><script src="\/ax\/rt\.js\?\w+" data-awx="full"><\/script><title>t<\/title>/);
     assert.doesNotMatch(r.headers.get('content-security-policy'), /script-src/, "the engine's own rule, not the site's");
     assert.equal(r.headers.get('x-frame-options'), null);
+    assert.deepEqual([...r.headers.keys()].filter((k) => /^x-(?:accel|sendfile)/.test(k)), [], 'orders for the web server in front of AWprox');
     assert.deepEqual(r.headers.getSetCookie(), [`axc_sid=abc; Path=/ax/${o}/; HttpOnly; SameSite=Lax; Priority=High`, `axc_theme=dark; Path=/ax/${o}/; Max-Age=60; SameSite=Lax`]);
   });
 

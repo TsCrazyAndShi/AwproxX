@@ -7,9 +7,14 @@ const { createApp } = require('../server/app');
 // Browser tests launch Chrome with --force-prefers-reduced-motion, so the computer's own animation setting (Windows
 // "Show animations") cannot change what they see, such as boot screens or windows still springing open. animations.test.js turns motion on itself.
 
-/** Boots an isolated server (temp database, fast password hashing, random port). */
+/**
+ * Boots an isolated server (temp database, fast password hashing, random port).
+ * TEST_DATABASE_URL=postgres://... or mysql://... runs any test on that database server instead of SQLite: a new, empty
+ * database for every test server (npm run test:databases does it for all server tests).
+ */
 async function startTestServer(env = {}, overrides = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'awx-test-'));
+  const other = process.env.TEST_DATABASE_URL && !('DATABASE_URL' in env) ? await require('./db-servers').freshDatabase(process.env.TEST_DATABASE_URL) : null;
   const app = await createApp({
     ...overrides,
     env: {
@@ -18,6 +23,7 @@ async function startTestServer(env = {}, overrides = {}) {
       LOG_LEVEL: 'silent',
       DATA_DIR: dir,
       SQLITE_PATH: path.join(dir, 'test.db'),
+      ...(other && { DATABASE_URL: other.url }),
       SCRYPT_N: '1024',
       RATE_LIMIT_SCALE: '1000',
       STATIC_PRECOMPRESS: 'false', // test/static-speed.test.js turns it on
@@ -34,6 +40,7 @@ async function startTestServer(env = {}, overrides = {}) {
     dir,
     async stop() {
       await app.stop();
+      await other?.drop();
       fs.rmSync(dir, { recursive: true, force: true });
     },
   };

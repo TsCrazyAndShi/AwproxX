@@ -1,12 +1,22 @@
-/* Window manager: movable, resizable, snappable windows with focus ordering and session snapshots. */
+/* Window manager: movable, resizable, snappable windows with focus ordering and session snapshots.
+ * What a person sees on top of it (snap menu, overview, switcher, the title bar's menu) is in wm-tools.js. */
 import { Emitter } from '../core/emitter.js';
 import { h, uid, clamp, motionOn } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 
 const HANDLES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
-const SNAP_EDGE = 8;
+const SNAP_EDGE = 10;
+const CORNER = 90; // this close to a corner along an edge, a window takes the quarter instead of the half
+const ON_TOP = 1_000_000;
 /** Phones get one full-screen app at a time: no dragging, resizing or snapping. Matches the CSS breakpoint. */
 export const PHONE = matchMedia('(max-width: 700px)');
+/** Where a window can snap to, as parts of the desktop: [left, top, width, height]. */
+export const ZONES = {
+  left: [0, 0, 1 / 2, 1], right: [1 / 2, 0, 1 / 2, 1],
+  'top-left': [0, 0, 1 / 2, 1 / 2], 'top-right': [1 / 2, 0, 1 / 2, 1 / 2], 'bottom-left': [0, 1 / 2, 1 / 2, 1 / 2], 'bottom-right': [1 / 2, 1 / 2, 1 / 2, 1 / 2],
+  'third-1': [0, 0, 1 / 3, 1], 'third-2': [1 / 3, 0, 1 / 3, 1], 'third-3': [2 / 3, 0, 1 / 3, 1],
+  'wide-left': [0, 0, 2 / 3, 1], 'wide-right': [1 / 3, 0, 2 / 3, 1],
+};
 /** A window in full screen: the browser's own, or covering the whole page where the browser refuses it. */
 const isFull = (win) => document.fullscreenElement === win.el || win.el.classList.contains('fs-page');
 /** A spring from ui.css (--spring, --spring-soft) for script animations. */
@@ -15,7 +25,7 @@ const spring = (name) => getComputedStyle(document.documentElement).getPropertyV
 export class WindowManager extends Emitter {
   /**
    * @param {HTMLElement} layer element that holds the windows (position: absolute; inset: 0)
-   * @param {() => {top:number,left:number,right:number,bottom:number}} getBounds usable desktop area in layer pixels
+   * @param {(maximized?: boolean) => {top:number,left:number,right:number,bottom:number}} getBounds usable desktop area in layer pixels (for a maximized window it may be a little bigger)
    */
   constructor(layer, getBounds) {
     super();
@@ -37,6 +47,8 @@ export class WindowManager extends Emitter {
 
   get list() { return [...this.windows.values()]; }
   get active() { return this.windows.get(this.activeId) || null; }
+  /** The windows on screen, the front one first. */
+  get stack() { return this.list.filter((w) => !w.state.minimized).sort((a, b) => Number(b.el.style.zIndex) - Number(a.el.style.zIndex)); }
   byApp(appId) { return this.list.filter((w) => w.appId === appId); }
 
   // ----------------------------------------------------------------- lifecycle
@@ -59,14 +71,16 @@ export class WindowManager extends Emitter {
       minW: spec.minSize?.[0] || 360,
       minH: spec.minSize?.[1] || 240,
       state: {
-        x: spec.x ?? clamp(b.left + (b.right - b.left - w) / 2 + (n % 6) * 28 - 60, b.left, Math.max(b.left, b.right - w)),
-        y: spec.y ?? clamp(b.top + (b.bottom - b.top - ht) / 2 + (n % 6) * 24 - 40, b.top, Math.max(b.top, b.bottom - ht)),
+        x: spec.x ?? clamp(b.left + (b.right - b.left - w) / 2 + (n % 6) * 28 - (n ? 60 : 0), b.left, Math.max(b.left, b.right - w)),
+        y: spec.y ?? clamp(b.top + (b.bottom - b.top - ht) / 2 + (n % 6) * 24 - (n ? 40 : 0), b.top, Math.max(b.top, b.bottom - ht)),
         w,
         h: ht,
         maximized: false,
         minimized: false,
+        snap: '', // a zone it keeps to, also when the desktop changes its size
+        top: false, // stays above the others
       },
-      restore: null,
+      restore: null, // its own free box, while it is maximized or snapped
       closers: [],
       app: null,
     };
@@ -100,7 +114,7 @@ export class WindowManager extends Emitter {
 
   build(win) {
     const title = h('span', { class: 'wm-title truncate' }, win.title);
-    const ico = h('span', { class: 'wm-icon' }, win.img ? h('img', { src: win.img, alt: '', width: 16, height: 16, draggable: 'false' }) : icon(win.icon));
+    const ico = h('span', { class: 'wm-icon' }, win.img ? h('img', { src: win.img, alt: '', width: 18, height: 18, draggable: 'false' }) : icon(win.icon));
     const btn = (cls, name, label, fn) => h('button', { class: `wm-btn ${cls}`, type: 'button', 'aria-label': label, 'data-tip': label, 'data-tip-pos': 'bottom', onclick: (e) => { e.stopPropagation(); fn(); }, onpointerdown: (e) => e.stopPropagation() }, icon(name));
     const max = btn('max', 'maximize', 'Maximize', () => this.maximize(win.id));
     const fs = btn('fs', 'fullscreen', 'Full screen', () => this.fullscreen(win.id));
@@ -117,8 +131,9 @@ export class WindowManager extends Emitter {
     win.maxBtn = max;
     win.fsBtn = fs;
     el.addEventListener('pointerdown', () => { if (this.activeId !== win.id) this.focus(win.id); }, true);
-    bar.addEventListener('dblclick', () => win.resizable && !isFull(win) && this.maximize(win.id));
+    bar.addEventListener('dblclick', (e) => { if (win.resizable && !isFull(win) && !e.target.closest('.wm-ctrls')) this.maximize(win.id); });
     bar.addEventListener('pointerdown', (e) => this.startDrag(win, e));
+    bar.addEventListener('contextmenu', (e) => { e.preventDefault(); this.emit('menu', win, e.clientX, e.clientY); });
     el.addEventListener('pointerdown', (e) => { const hd = e.target.dataset?.h; if (hd) this.startResize(win, hd, e); });
   }
 
@@ -142,7 +157,7 @@ export class WindowManager extends Emitter {
     this.windows.delete(id);
     if (this.activeId === id) {
       this.activeId = null;
-      const next = this.list.filter((w) => !w.state.minimized).sort((a, b) => Number(b.el.style.zIndex) - Number(a.el.style.zIndex))[0];
+      const next = this.stack[0];
       if (next) this.focus(next.id);
     }
     this.emit('close', win);
@@ -154,12 +169,23 @@ export class WindowManager extends Emitter {
     const win = this.windows.get(id);
     if (!win) return;
     if (win.state.minimized) this.restoreMin(id);
-    win.el.style.zIndex = ++this.z;
+    win.el.style.zIndex = ++this.z + (win.state.top ? ON_TOP : 0);
     for (const w of this.windows.values()) w.el.classList.toggle('active', w === win);
     this.activeId = id;
+    const held = document.activeElement?.closest?.('.wm-win'); // the keyboard comes along
+    if (held && held !== win.el) win.el.focus({ preventScroll: true });
     try { win.app?.onFocus?.(); } catch { /* app hook */ }
     this.emit('focus', win);
     this.emit('change');
+  }
+
+  /** Keeps a window above the others, or no longer. */
+  setOnTop(id, on) {
+    const win = this.windows.get(id);
+    if (!win) return;
+    win.state.top = on;
+    win.el.classList.toggle('on-top', on);
+    this.focus(id);
   }
 
   minimize(id) {
@@ -171,10 +197,11 @@ export class WindowManager extends Emitter {
     this.aimAtTaskbar(win);
     win.el.classList.add('minimizing');
     setTimeout(() => { if (win.state.minimized) { win.el.classList.add('min'); win.el.classList.remove('minimizing'); } }, motionOn() ? 440 : 180);
+    this.emit('minimize', win);
     if (this.activeId === id) {
       this.activeId = null;
       for (const w of this.windows.values()) w.el.classList.remove('active');
-      const next = this.list.filter((w) => !w.state.minimized).sort((a, b) => Number(b.el.style.zIndex) - Number(a.el.style.zIndex))[0];
+      const next = this.stack[0];
       if (next) this.focus(next.id);
     }
     this.emit('change');
@@ -220,17 +247,71 @@ export class WindowManager extends Emitter {
     else this.focus(id);
   }
 
+  /** Puts every window away, or brings back those the last call put away. */
+  showDesktop() {
+    const up = this.stack.reverse(); // so they come back one above the other as they were
+    if (up.length) {
+      this.put = up.map((w) => w.id);
+      up.forEach((w) => this.minimize(w.id));
+      return;
+    }
+    for (const id of this.put || []) if (this.windows.has(id)) this.focus(id);
+    this.put = null;
+  }
+
+  /** Remembers a window's own free box before it is maximized or snapped. */
+  keepFree(win) {
+    const { x, y, w, h: ht, maximized, snap } = win.state;
+    if (!maximized && !snap) win.restore = { x, y, w, h: ht };
+  }
+
   maximize(id, force) {
     const win = this.windows.get(id);
     if (!win || !win.resizable) return;
     const on = force !== undefined ? force : !win.state.maximized;
     if (on === win.state.maximized) return;
     const from = win.el.getBoundingClientRect();
-    if (on) { win.restore = { ...win.state }; win.state.maximized = true; }
-    else { Object.assign(win.state, win.restore || {}, { maximized: false }); }
+    if (on) this.keepFree(win);
+    win.state.maximized = on;
+    if (!on && !win.state.snap) Object.assign(win.state, win.restore);
     this.applyRect(win);
     this.springFrom(win, from);
     this.emit('change');
+  }
+
+  /** Snaps a window to a zone (ZONES), or with '' gives it back its own box. */
+  snap(win, zone) {
+    if (!win.resizable || PHONE.matches || (zone && !ZONES[zone])) return;
+    const from = win.el.getBoundingClientRect();
+    this.keepFree(win);
+    win.state.maximized = false;
+    win.state.snap = zone;
+    if (!zone) Object.assign(win.state, win.restore);
+    this.applyRect(win);
+    this.springFrom(win, from);
+    this.emit('snap', win, zone);
+    this.emit('change');
+  }
+
+  /** Alt and an arrow key: halves, then quarters, maximized at the top, its own box again and at last minimized at the bottom. */
+  step(win, arrow) {
+    const s = win.state;
+    if (arrow === 'left' || arrow === 'right') {
+      const other = arrow === 'left' ? 'right' : 'left';
+      const [row] = /^(?:top|bottom)/.exec(s.snap) || [''];
+      if (s.snap === other || s.snap === `${row}-${other}`) return this.snap(win, row ? `${row}-${arrow}` : '');
+      return this.snap(win, row ? `${row}-${arrow}` : arrow);
+    }
+    const [side] = /(?:left|right)$/.exec(s.snap) || [''];
+    if (arrow === 'up') {
+      if (s.snap === 'left' || s.snap === 'right') return this.snap(win, `top-${side}`);
+      if (/^bottom-/.test(s.snap)) return this.snap(win, side);
+      return this.maximize(win.id, true);
+    }
+    if (s.maximized) return this.maximize(win.id, false);
+    if (s.snap === 'left' || s.snap === 'right') return this.snap(win, `bottom-${side}`);
+    if (/^top-/.test(s.snap)) return this.snap(win, side);
+    return s.snap ? this.snap(win, '') : this.minimize(win.id);
   }
 
   /**
@@ -264,35 +345,38 @@ export class WindowManager extends Emitter {
     try { win.app?.onResize?.(); } catch { /* app hook */ }
   }
 
-  snap(win, side) {
-    if (!win.resizable) return;
-    const b = this.getBounds();
-    const from = win.el.getBoundingClientRect();
-    if (!win.state.maximized) win.restore = { ...win.state, maximized: false };
-    const halfW = Math.floor((b.right - b.left) / 2);
-    win.state.maximized = false;
-    win.state.y = b.top;
-    win.state.h = b.bottom - b.top;
-    win.state.w = halfW;
-    win.state.x = side === 'left' ? b.left : b.right - halfW;
-    this.applyRect(win);
-    this.springFrom(win, from);
+  /** A zone in layer pixels. */
+  zoneBox(zone, b = this.getBounds()) {
+    const [x, y, w, ht] = zone === 'max' ? [0, 0, 1, 1] : ZONES[zone];
+    const [bw, bh] = [b.right - b.left, b.bottom - b.top];
+    const left = Math.round(b.left + bw * x);
+    const top = Math.round(b.top + bh * y);
+    return { x: left, y: top, w: Math.round(b.left + bw * (x + w)) - left, h: Math.round(b.top + bh * (y + ht)) - top };
   }
 
   applyRect(win) {
-    const b = this.getBounds();
     const s = win.state;
     const el = win.el;
     const full = s.maximized || PHONE.matches;
+    const b = this.getBounds(full);
     el.classList.toggle('maximized', full);
+    el.classList.toggle('snapped', Boolean(s.snap) && !full);
     win.maxBtn?.replaceChildren(icon(s.maximized ? 'restore' : 'maximize'));
     if (full) {
       el.style.cssText += `;left:${b.left}px;top:${b.top}px;width:${b.right - b.left}px;height:${b.bottom - b.top}px`;
     } else {
-      s.w = clamp(s.w, win.minW, Math.max(win.minW, b.right - b.left));
-      s.h = clamp(s.h, win.minH, Math.max(win.minH, b.bottom - b.top));
-      s.x = clamp(s.x, b.left - s.w + 80, b.right - 80);
-      s.y = clamp(s.y, b.top, b.bottom - 40);
+      if (s.snap) {
+        const z = this.zoneBox(s.snap, b);
+        s.w = Math.min(Math.max(z.w, win.minW), b.right - b.left); // an app may need more room than the zone has: it keeps to the zone's side
+        s.h = Math.min(Math.max(z.h, win.minH), b.bottom - b.top);
+        s.x = z.x + s.w > b.right ? b.right - s.w : z.x;
+        s.y = z.y + s.h > b.bottom ? b.bottom - s.h : z.y;
+      } else {
+        s.w = clamp(s.w, win.minW, Math.max(win.minW, b.right - b.left));
+        s.h = clamp(s.h, win.minH, Math.max(win.minH, b.bottom - b.top));
+        s.x = clamp(s.x, b.left - s.w + 80, b.right - 80);
+        s.y = clamp(s.y, b.top, b.bottom - 40);
+      }
       el.style.left = `${s.x}px`;
       el.style.top = `${s.y}px`;
       el.style.width = `${s.w}px`;
@@ -322,22 +406,24 @@ export class WindowManager extends Emitter {
       const dy = ev.clientY - startY;
       if (!moved && Math.hypot(dx, dy) < 4) return;
       moved = true;
-      if (win.state.maximized) {
-        // Pull a maximised window out so it follows the pointer, like a desktop OS.
+      win.el.classList.add('dragging');
+      if (win.state.maximized || win.state.snap) {
+        // Pull a maximised or snapped window out so it follows the pointer, like a desktop OS.
         const r = win.restore || { w: 800, h: 560 };
-        const ratio = clamp((ev.clientX - b.left) / (b.right - b.left), 0, 1);
-        Object.assign(win.state, { maximized: false, w: r.w, h: r.h, x: ev.clientX - r.w * ratio, y: ev.clientY - 14 });
+        const box = win.state.maximized ? { x: b.left, w: b.right - b.left } : win.state;
+        const ratio = clamp((ev.clientX - box.x) / box.w, 0, 1);
+        Object.assign(win.state, { maximized: false, snap: '', w: r.w, h: r.h, x: ev.clientX - r.w * ratio, y: ev.clientY - 14 });
         origin.x = win.state.x; origin.y = win.state.y;
-        win.el.classList.remove('maximized');
         this.applyRect(win);
         win.dragBase = { x: ev.clientX, y: ev.clientY };
+        this.emit('change');
       }
       const base = win.dragBase || { x: startX, y: startY };
       win.state.x = origin.x + (ev.clientX - base.x);
       win.state.y = clamp(origin.y + (ev.clientY - base.y), b.top, b.bottom - 40);
       win.el.style.left = `${win.state.x}px`;
       win.el.style.top = `${win.state.y}px`;
-      snapTo = win.resizable ? (ev.clientY <= b.top + SNAP_EDGE ? 'max' : ev.clientX <= b.left + SNAP_EDGE ? 'left' : ev.clientX >= b.right - SNAP_EDGE ? 'right' : null) : null;
+      snapTo = win.resizable ? this.zoneAt(ev.clientX, ev.clientY, b) : null;
       this.showSnap(snapTo, b);
     };
     const up = () => {
@@ -345,22 +431,29 @@ export class WindowManager extends Emitter {
       win.bar.removeEventListener('pointerup', up);
       win.bar.removeEventListener('pointercancel', up);
       this.shield.hidden = true;
+      win.el.classList.remove('dragging');
       this.showSnap(null, b);
       win.dragBase = null;
-      if (snapTo === 'max') { if (!win.state.maximized) win.restore = { ...win.state }; win.state.maximized = true; }
-      else if (snapTo) this.snap(win, snapTo);
-      if (moved) { this.applyRect(win); this.emit('change'); }
+      if (snapTo === 'max') this.maximize(win.id, true);
+      else if (snapTo) { this.snap(win, snapTo); this.emit('dropped', win, snapTo); }
+      else if (moved) { this.applyRect(win); this.emit('change'); }
     };
     win.bar.addEventListener('pointermove', move);
     win.bar.addEventListener('pointerup', up);
     win.bar.addEventListener('pointercancel', up);
   }
 
-  showSnap(kind, b) {
-    if (!kind) { this.preview.hidden = true; return; }
-    const half = Math.floor((b.right - b.left) / 2);
-    const r = kind === 'max' ? { x: b.left, w: b.right - b.left } : kind === 'left' ? { x: b.left, w: half } : { x: b.right - half, w: half };
-    Object.assign(this.preview.style, { left: `${r.x}px`, top: `${b.top}px`, width: `${r.w}px`, height: `${b.bottom - b.top}px` });
+  /** What a window dropped at this point takes: the whole desktop at the top edge, a half at the sides, a quarter near their ends. */
+  zoneAt(x, y, b) {
+    const side = x <= b.left + SNAP_EDGE ? 'left' : x >= b.right - SNAP_EDGE ? 'right' : '';
+    if (side) return y <= b.top + CORNER ? `top-${side}` : y >= b.bottom - CORNER ? `bottom-${side}` : side;
+    return y <= b.top + SNAP_EDGE ? 'max' : null;
+  }
+
+  showSnap(zone, b) {
+    if (!zone) { this.preview.hidden = true; return; }
+    const r = this.zoneBox(zone, b);
+    Object.assign(this.preview.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
     this.preview.hidden = false;
   }
 
@@ -368,7 +461,7 @@ export class WindowManager extends Emitter {
   startResize(win, handle, e) {
     if (e.button !== 0 || win.state.maximized || PHONE.matches) return;
     e.preventDefault();
-    const start = { x: e.clientX, y: e.clientY, ...win.state };
+    const start = { ...win.state, px: e.clientX, py: e.clientY };
     const b = this.getBounds();
     this.shield.hidden = false;
     const target = e.target;
@@ -377,8 +470,8 @@ export class WindowManager extends Emitter {
     const move = (ev) => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        const dx = ev.clientX - start.x;
-        const dy = ev.clientY - start.y;
+        const dx = ev.clientX - start.px;
+        const dy = ev.clientY - start.py;
         let { x, y, w, h: ht } = start;
         if (handle.includes('e')) w = start.w + dx;
         if (handle.includes('s')) ht = start.h + dy;
@@ -387,7 +480,7 @@ export class WindowManager extends Emitter {
         if (w < win.minW) { if (handle.includes('w')) x -= win.minW - w; w = win.minW; }
         if (ht < win.minH) { if (handle.includes('n')) y -= win.minH - ht; ht = win.minH; }
         y = Math.max(b.top, y);
-        Object.assign(win.state, { x, y, w, h: ht });
+        Object.assign(win.state, { x, y, w, h: ht, snap: '' });
         this.applyRect(win);
       });
     };
@@ -407,6 +500,10 @@ export class WindowManager extends Emitter {
   snapshot() {
     return this.list
       .sort((a, b) => Number(a.el.style.zIndex) - Number(b.el.style.zIndex))
-      .map((w) => ({ appId: w.appId, x: w.state.maximized ? w.restore?.x ?? w.state.x : w.state.x, y: w.state.maximized ? w.restore?.y ?? w.state.y : w.state.y, w: w.state.maximized ? w.restore?.w ?? w.state.w : w.state.w, h: w.state.maximized ? w.restore?.h ?? w.state.h : w.state.h, maximized: w.state.maximized, minimized: w.state.minimized, app: w.app?.getState?.() ?? null }));
+      .map((w) => {
+        const s = w.state;
+        const own = (s.maximized || s.snap) && w.restore ? w.restore : s; // the box it goes back to
+        return { appId: w.appId, x: own.x, y: own.y, w: own.w, h: own.h, maximized: s.maximized, minimized: s.minimized, snap: s.snap, top: s.top, app: w.app?.getState?.() ?? null };
+      });
   }
 }

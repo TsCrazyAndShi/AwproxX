@@ -585,7 +585,7 @@ export function start(el) {
   });
   wm.buttonFor = (name) => [...root.querySelectorAll('.cros-apps .cros-app')].find((b) => b.title === name);
   wm.on('change', () => { refresh(); remember(); });
-  wm.on('focus', (win) => { if (!win.el.contains(document.activeElement)) (win.el.querySelector('[data-first]') || win.el).focus({ preventScroll: true }); });
+  wm.on('focus', (win) => { const now = document.activeElement; if (now === win.el || !win.el.contains(now)) (win.el.querySelector('[data-first]') || win.el).focus({ preventScroll: true }); });
   wm.on('close', () => { if (!wm.active) root.focus({ preventScroll: true }); });
   new ResizeObserver(() => { if (layer.clientWidth) wm.refit(); }).observe(layer);
   addEventListener('pagehide', () => tell('onHide')); // the page goes away with the screen still up

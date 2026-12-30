@@ -153,7 +153,7 @@ function createChatService({ db, config, auth }) {
         });
         created = true;
       } catch (err) {
-        if (!/unique|duplicate/i.test(err.message)) throw err;
+        if (!db.isDuplicate(err)) throw err;
       }
       conv = await db.get('SELECT * FROM conversations WHERE dm_key = ?', [key]);
     }
@@ -387,7 +387,7 @@ function createChatService({ db, config, auth }) {
     try {
       await db.run('INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)', [userId, targetId, Date.now()]);
     } catch (err) {
-      if (!/unique|duplicate/i.test(err.message)) throw err;
+      if (!db.isDuplicate(err)) throw err;
     }
     return { ok: true };
   }

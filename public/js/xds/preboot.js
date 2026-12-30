@@ -2,8 +2,7 @@
 (function () {
   try {
     // Reloading a tab where the entry phrase opened an app: it comes back (js/core/views.js decides, by the same rules),
-    // so do not flash this page meanwhile. Only while the page itself loads: pages dressed as XDS Global (such as the
-    // maintenance notice) also run this file when they are opened in place, and must stay visible.
+    // so do not flash this page meanwhile. Only while the page itself loads.
     var v = sessionStorage.getItem('awx.view') || '';
     var top = window.top === window;
     try { top = top || (window.parent === window.top && /^(?:about:blank$|blob:)/.test(window.parent.location.href)); } catch (e) { /* a foreign parent */ }

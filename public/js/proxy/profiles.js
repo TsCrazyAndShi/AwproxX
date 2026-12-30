@@ -3,7 +3,7 @@
  * (`unavailableReason`), from /api/proxy/info; nothing is assumed. */
 import { Emitter } from '../core/emitter.js';
 import { prefs } from '../core/prefs.js';
-import { get } from '../core/api.js';
+import { get, post } from '../core/api.js';
 import { auth } from '../core/auth.js';
 
 export const BUILTIN_ID = 'builtin';
@@ -76,6 +76,17 @@ class Profiles extends Emitter {
 
   active() {
     return this.get(this.activeId());
+  }
+
+  /** The network that was chosen: 'Tor', 'I2P' or ''. Also while it is not there: nothing may go around it then either. */
+  get network() {
+    return { [TOR_ID]: 'Tor', [I2P_ID]: 'I2P' }[prefs.get('proxy.profile')] || '';
+  }
+
+  /** Whether a website offers post-quantum key exchange. The server asks the website directly, so not while Tor or I2P is chosen. */
+  async askSecurity(url) {
+    if (this.network) throw new Error(`Not checked: asking would go around ${this.network}.`);
+    return post('/api/proxy/security', { url }, { timeout: 20000 });
   }
 
   setActive(id) {

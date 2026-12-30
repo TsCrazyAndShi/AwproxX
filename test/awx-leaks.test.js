@@ -155,7 +155,7 @@ for (const [how, kind] of [['directly', {}], ['directly, websites at an address 
       await lab.until(() => names().size > 60, 'a plain tab reaches the trap', 15000);
       for (const name of ['m-frame', 'm-img', 's-frame-write', 's-frame-blob', 'p-refresh', 'WebRTC', '(connected)']) await lab.until(() => names().has(name), `the trap sees ${name}`);
       await plain.close();
-      await sleep(300);
+      for (let n = -1; n !== lab.strayed.length; await sleep(1000)) n = lab.strayed.length; // Chrome still opens what it had queued for that tab
       lab.strayed.length = 0;
     }
     const f = await lab.open(`${lab.A}/leaks`);

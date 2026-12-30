@@ -3,7 +3,6 @@ import { h, mount as put, formatBytes, formatDuration } from '../../core/dom.js'
 import { icon } from '../../core/icons.js';
 import { APP_BY_ID, appTile } from '../apps.js';
 import { vfs } from '../vfs.js';
-import { runtime } from '../../proxy/runtime.js';
 import { get } from '../../core/api.js';
 
 export function mount(body, ctx) {
@@ -23,6 +22,7 @@ export function mount(body, ctx) {
     const wins = wm.list.filter((w) => w.id !== ctx.id);
     const all = wm.list;
     const heap = performance.memory?.usedJSHeapSize;
+    const proxy = ctx.os.desktop.proxy();
     const stat = (label, value, sub) => h('div', { class: 'card tm-stat' }, h('span', { class: 'dim' }, label), h('strong', {}, value), sub ? h('span', { class: 'dim' }, sub) : null);
     put(root,
       h('div', { class: 'tm-stats' },
@@ -30,7 +30,7 @@ export function mount(body, ctx) {
         stat('Page memory', heap ? formatBytes(heap) : 'n/a', heap ? 'JavaScript heap' : 'Not reported by this browser'),
         stat('Storage', sys.storage ? formatBytes(sys.storage.usage || 0) : 'n/a', sys.storage ? `of ${formatBytes(sys.storage.quota || 0)} allowed` : ''),
         stat('Files', String(vfs.stats().files), formatBytes(vfs.stats().bytes)),
-        stat('Proxy', runtime.status === 'ready' ? runtime.label : runtime.status, runtime.latencyMs != null ? `${runtime.latencyMs} ms` : ''),
+        stat('Proxy', { ready: 'Connected', degraded: 'Reconnecting', starting: 'Connecting', error: 'Not connected' }[proxy.status] || 'Not started', proxy.latencyMs != null ? `${proxy.latencyMs} ms` : ''),
         stat('Server', sys.server != null ? `${sys.server} ms` : 'unreachable', `Up ${formatDuration(performance.now() / 1000)}`)),
       h('h2', { class: 'tm-h' }, 'Running apps'),
       all.length ? h('div', { class: 'tm-list' }, all.map((w) => {

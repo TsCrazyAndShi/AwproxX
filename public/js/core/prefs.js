@@ -105,7 +105,9 @@ class Prefs extends Emitter {
 
   reset(ids) {
     const base = defaults();
-    for (const id of ids || Object.keys(base)) this.set(id, base[id]);
+    const list = ids || Object.keys(base);
+    for (const id of list) this.set(id, base[id]);
+    this.emit('reset', list);
   }
 
   export() {
@@ -125,19 +127,24 @@ class Prefs extends Emitter {
     return n;
   }
 
-  /** What follows the account (core/sync-data.js): every setting not kept to this device, and when each last changed. */
+  /** What follows the account (core/sync-data.js): every setting not kept to this device, and when each last changed. What the region
+   * decided is no choice, so it does not go along, and is not taken from another device either. */
   syncable() {
     const values = {};
+    const at = local.get(CHANGED, {});
     for (const [id, value] of Object.entries(this.values)) {
       const item = SETTINGS_BY_ID.get(id);
-      if (item && !item.device && item.type !== 'action') values[id] = value;
+      if (item && !item.device && item.type !== 'action' && !(item.regional && !at[id])) values[id] = value;
     }
-    return { values, at: local.get(CHANGED, {}) };
+    return { values, at };
   }
 
   /** Settings from the account, each with when it last changed. */
   applySynced({ values, at }) {
-    for (const [id, value] of Object.entries(upgrade(values))) if (!SETTINGS_BY_ID.get(id)?.device) this.set(id, value, { at: at[id] || 0 });
+    for (const [id, value] of Object.entries(upgrade(values))) {
+      const item = SETTINGS_BY_ID.get(id);
+      if (!item?.device && !(item?.regional && !at[id])) this.set(id, value, { at: at[id] || 0 });
+    }
   }
 }
 

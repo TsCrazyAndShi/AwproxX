@@ -147,7 +147,7 @@ test('AWprox OS windows', { skip: chrome ? false : 'no Chrome found', timeout: 1
     assert.deepEqual([await page.$('.wm-view'), (await win(page, 'files')).active], [null, true]);
     await page.chord('Alt', 'KeyO');
     await page.waitForSelector('.wm-view');
-    await page.evaluate(() => document.querySelector('.wm-view-x[aria-label="Close Terminal"]').click());
+    await page.evaluate(() => document.querySelector('.wm-view-x[aria-label="Close window: Terminal"]').click());
     await page.waitForFunction(() => document.querySelectorAll('.wm-view').length === 2);
     assert.deepEqual(page.problems, []);
     await page.close();

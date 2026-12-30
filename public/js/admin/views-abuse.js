@@ -49,7 +49,7 @@ export async function abuseView(call) {
       state.you && !state.you.online && warn('No page of yours is connected to live events right now, so events cannot show on your screen. Reload the page.'),
     ].filter(Boolean));
     activeEl.replaceChildren(...(state.active.length ? state.active.map((e) => h('div', { class: 'fx-run' },
-      h('span', { class: 'dot ok' }), h('div', { class: 'grow' }, h('strong', {}, e.label), h('span', { class: 'dim' }, ` by ${ROLE[e.by.role] || ''} ${e.by.name} on ${e.target} · ${Math.ceil(e.remainingMs / 1000)}s left`)),
+      h('span', { class: 'dot ok' }), h('div', { class: 'grow' }, h('strong', {}, e.label), h('span', { class: 'dim' }, ` by ${ROLE[e.by.role] || ''} ${e.by.name} on ${e.target === 'everyone' ? 'everyone' : e.target} · ${Math.ceil(e.remainingMs / 1000)}s left`)),
       e.canStop ? h('button', { class: 'btn btn-sm', type: 'button', onclick: async () => { try { await call(`/effects/${e.id}`, { method: 'DELETE' }); await refresh(); } catch (err) { toast('Could not stop', { body: err.message, type: 'err' }); } } }, 'Stop') : null)) : [h('p', { class: 'dim' }, 'Nothing is running.')]));
   }
 

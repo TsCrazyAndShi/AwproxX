@@ -232,11 +232,12 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
 
   /**
    * Which of AWprox's addresses a request came to: { kind: "one" (websites share AWprox's address), "app" (AWprox's, when websites
-   * have their own) or "web" (the websites' own), app, web }. An IP address or a bare name such as localhost has no subdomains.
+   * have their own) or "web" (the websites' own), app, web }. An IP address or a bare name has no subdomains, except localhost: browsers
+   * lead every name below it to this computer (RFC 6761).
    */
   function place(req) {
     const host = String(req.headers.host || '').toLowerCase();
-    if (!pc.subdomain || !/^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*(?::\d+)?$/.test(host)) return { kind: 'one', app: host, web: '' };
+    if (!pc.subdomain || !/^(?:(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*|localhost)(?::\d+)?$/.test(host)) return { kind: 'one', app: host, web: '' };
     if (host.startsWith(`${pc.subdomain}.`)) return { kind: 'web', app: host.slice(pc.subdomain.length + 1), web: host };
     return { kind: 'app', app: host, web: `${pc.subdomain}.${host.replace(/^www\./, '')}` };
   }

@@ -2,6 +2,7 @@
 import { h, timeAgo, copyText } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { modal, toast, promptDialog } from '../core/ui.js';
+import { locale } from '../core/i18n.js';
 
 export async function openUserTools(u, you, call, done) {
   const muted = Number(u.mutedUntil) > Date.now();
@@ -58,7 +59,7 @@ export async function openUserTools(u, you, call, done) {
     })) : h('p', { class: 'dim' }, 'You can only act on people ranked below you.');
 
   const m = modal(h('div', { class: 'stack-sm' },
-    h('div', { class: 'dim' }, `@${u.username}${u.email ? ` · ${u.email}` : ''}${muted ? ` · muted until ${new Date(Number(u.mutedUntil)).toLocaleString()}` : ''}`),
+    h('div', { class: 'dim' }, `@${u.username}${u.email ? ` · ${u.email}` : ''}${muted ? ` · muted until ${new Date(Number(u.mutedUntil)).toLocaleString(locale())}` : ''}`),
     tools, linkBox,
     ...(u.taggable ? [h('h3', {}, 'Tags'), tagBox] : []),
     h('h3', {}, 'Staff notes'), noteInput,

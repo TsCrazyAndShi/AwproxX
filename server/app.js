@@ -85,7 +85,9 @@ async function createApp(overrides = {}) {
   const addresses = createAddressCheck({ setting: config.trustProxy, log });
 
   const pqc = createPqc(config.pqc.mode, { log });
-  const [tor, i2p] = await Promise.all([createTorBackend(config, log), createI2pBackend(config, log)]);
+  const networks = {}; // each knows names the other does not, and Tor is a way out of I2P
+  const [tor, i2p] = await Promise.all([createTorBackend(config, log, networks), createI2pBackend(config, log, networks)]);
+  Object.assign(networks, { tor, i2p });
   const signedInUser = async (req) => {
     const { cookie } = req.headers;
     return ((await ctx.auth?.fromCookieHeader(cookie).catch(() => null)) || (await pass()?.resolve(cookie).catch(() => null)))?.user;
@@ -127,7 +129,7 @@ async function createApp(overrides = {}) {
   });
 
   const assets = createAssets({ config, log });
-  const ctx = { config, log, app, server, io, tor, i2p, pqc, guard: awx.guard, corsOptions, overrides, assets, addresses, ready: [], onClose: [] };
+  const ctx = { config, log, app, server, io, tor, i2p, pqc, guard: awx.guard, place: awx.place, corsOptions, overrides, assets, addresses, ready: [], onClose: [] };
 
   // ---- global middleware ------------------------------------------------------
   app.use((req, _res, next) => { addresses.inspect(req.socket.remoteAddress, req.headers); next(); });
@@ -144,8 +146,9 @@ async function createApp(overrides = {}) {
   app.use('/api', cors(corsOptions));
   const smallJson = express.json({ limit: '64kb' });
   // Account sync carries bigger documents and sets its own limit (server/sync.js), and a chat upload is the file itself
-  // (a .json file too), and an AI message may carry a screen picture (server/ai.js); everything else stays small.
-  app.use('/api', (req, res, next) => (req.path.startsWith('/sync') || req.path === '/chat/uploads' || req.path === '/ai/chat' ? next() : smallJson(req, res, next)));
+  // (a .json file too), an AI message may carry a screen picture (server/ai.js), and the owner's IDE saves whole files; everything else
+  // stays small.
+  app.use('/api', (req, res, next) => (req.path.startsWith('/sync') || req.path === '/chat/uploads' || req.path === '/ai/chat' || req.path.startsWith('/ide/') ? next() : smallJson(req, res, next)));
 
   assets.mount(app);
   // index.html is the template the page routes fill in; on its own it is an empty page. However its name is spelled
@@ -157,6 +160,8 @@ async function createApp(overrides = {}) {
   });
   app.use(express.static(config.publicDir, staticOptions(config)));
   // Browser bundle of the Socket.IO client (chat and calls).
+  // The owner's IDE (public/js/os/apps/ide.js): its editor and its terminal.
+  for (const [at, dir] of [['ace', 'ace-builds/src-min-noconflict'], ['xterm', '@xterm/xterm'], ['xterm-fit', '@xterm/addon-fit/lib']]) app.use(`/vendor/${at}`, express.static(path.join(config.root, 'node_modules', dir), { index: false, maxAge: config.isProd ? '1h' : 0 }));
   app.use('/vendor/socket.io', express.static(path.join(config.root, 'node_modules', 'socket.io-client', 'dist'), { index: false, maxAge: config.isProd ? '1h' : 0 }));
 
   // ---- feature modules ---------------------------------------------------------

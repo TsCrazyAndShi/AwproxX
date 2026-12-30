@@ -11,7 +11,7 @@ const LOCKOUT_MS = 30_000;
 
 const defaults = () => ({
   deviceName: '',
-  displayName: '',
+  displayName: '', // empty shows as "Guest"
   avatarColor: Math.floor(Math.random() * 360),
   mode: 'guest', // guest (local only) | account
   setupDone: false,
@@ -100,3 +100,6 @@ class Profile extends Emitter {
 }
 
 export const profile = new Profile();
+
+/** For `translate` beside somebody's name: it stays as it is, unless it is only our stand-in. */
+export const keep = (name) => (name === 'Guest' ? null : 'no');

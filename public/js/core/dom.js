@@ -147,11 +147,16 @@ export function formatDuration(seconds) {
 
 export function timeAgo(ts) {
   const diff = Math.max(0, Date.now() - ts) / 1000;
+  const { lang, dataset } = document.documentElement;
+  if (lang && lang !== 'en' && diff < 86400 * 7) {
+    const [n, unit] = diff < 45 ? [0, 'second'] : diff < 3600 ? [diff / 60, 'minute'] : diff < 86400 ? [diff / 3600, 'hour'] : [diff / 86400, 'day'];
+    return new Intl.RelativeTimeFormat(lang, { numeric: diff < 45 ? 'auto' : 'always', style: 'short' }).format(-Math.round(n), unit);
+  }
   if (diff < 45) return 'just now';
   if (diff < 3600) return `${Math.round(diff / 60)} min ago`;
   if (diff < 86400) return `${Math.round(diff / 3600)} h ago`;
   if (diff < 86400 * 7) return `${Math.round(diff / 86400)} d ago`;
-  return new Date(ts).toLocaleDateString();
+  return new Date(ts).toLocaleDateString(dataset.region || undefined);
 }
 
 export function initials(name) {

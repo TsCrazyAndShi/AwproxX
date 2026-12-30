@@ -17,6 +17,7 @@ import { profile } from './profile.js';
 import { wallpaperCss } from './wallpapers.js';
 import { viewUrl, setViewUrl, go } from '../core/views.js';
 import { playSound } from './sounds.js';
+import { tr } from '../core/i18n.js';
 
 let shiftHeld = false;
 document.addEventListener('keydown', (e) => { if (e.key === 'Shift') shiftHeld = true; }, { once: true });
@@ -64,7 +65,7 @@ export async function startOS() {
       go('/os'); // comes back up, fresh, in the XDS Global page
     },
     /** The settings that match, for Start. */
-    settingsIndex: (q) => searchSettings(q).map((i) => ({ id: i.id, label: i.label, cat: categoryName.get(i.cat) })),
+    settingsIndex: (q) => searchSettings(q, tr).map((i) => ({ id: i.id, label: i.label, cat: categoryName.get(i.cat) })),
     async lock(reason = '') {
       if (!desktop) return;
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); // a full-screen window would show over the lock screen

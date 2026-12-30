@@ -23,7 +23,7 @@ const LIB = path.join(PUBLIC, 'sounds', 'lib');
 const PICTURES = path.join(PUBLIC, 'img', 'sounds');
 const PACKS = [['game-sound-effects/public/sounds', '.mp3'], ['sfx-brain-kit/audio', '.wav']];
 
-const GROUPS = [['animals', 'Animals'], ['people', 'People'], ['nature', 'Nature'], ['home', 'Home'], ['tools', 'Tools'], ['vehicles', 'Vehicles'], ['hits', 'Hits and booms'], ['fantasy', 'Magic and monsters'], ['arcade', 'Arcade'], ['space', 'Space'], ['computer', 'Computer'], ['clicks', 'Clicks'], ['alerts', 'Alerts'], ['music', 'Music'], ['whooshes', 'Whooshes'], ['money', 'Cards and money']];
+const GROUPS = [['animals', 'Animals'], ['people', 'People'], ['nature', 'Nature'], ['home', 'Household'], ['tools', 'Tools'], ['vehicles', 'Vehicles'], ['hits', 'Hits and booms'], ['fantasy', 'Magic and monsters'], ['arcade', 'Arcade'], ['space', 'Outer space'], ['computer', 'Computer'], ['clicks', 'Clicks'], ['alerts', 'Alerts'], ['music', 'Music'], ['whooshes', 'Whooshes'], ['money', 'Cards and money']];
 
 /** The first sounds of the Soundboard, in public/sounds itself (who made them: public/sounds/CREDITS.txt). They stay at the top. */
 const FIRST = { applause: 'Applause', drumroll: 'Drum roll', rimshot: 'Ba dum tss', airhorn: 'Air horn', boing: 'Boing', trombone: 'Sad trombone', crickets: 'Crickets', correct: 'Correct', wrong: 'Wrong', kaching: 'Ka-ching', whoosh: 'Whoosh', scratch: 'Record scratch', laugh: 'Laughter', tada: 'Ta-da', explosion: 'Explosion' };

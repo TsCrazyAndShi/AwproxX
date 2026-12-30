@@ -271,6 +271,12 @@ const MIGRATIONS = [
       )`,
     ],
   },
+  {
+    version: 10,
+    name: 'passcode',
+    // What the owner types to open the IDE (server/ide.js): scrypt, as passwords. Empty for everybody else.
+    statements: ["ALTER TABLE users ADD COLUMN passcode_hash TEXT NOT NULL DEFAULT ''"],
+  },
 ];
 
 module.exports = { MIGRATIONS };

@@ -21,9 +21,9 @@ function attachmentEl(a) {
 export function messageEl(m, { chat, conv, seen, showName }) {
   const mine = m.senderId === chat.me.id;
   const deleted = m.deleted || m.type === 'deleted';
-  const body = deleted ? h('em', { class: 'dim' }, 'This message was deleted') : [m.body ? h('div', { class: 'msg-text' }, m.body) : null, attachmentEl(m.attachment)];
+  const body = deleted ? h('em', { class: 'dim' }, 'This message was deleted') : [m.body ? h('div', { class: 'msg-text', translate: m.type === 'system' ? 'yes' : null }, m.body) : null, attachmentEl(m.attachment)];
   const el = h('div', { class: `msg ${mine ? 'mine' : ''}`, 'data-id': m.id },
-    h('div', { class: 'bubble' }, showName && !mine ? h('div', { class: 'msg-name' }, chat.nameOf(m.senderId), userTags(chat.userOf(m.senderId))) : null, body,
+    h('div', { class: 'bubble' }, showName && !mine && m.senderId ? h('div', { class: 'msg-name', translate: chat.userOf(m.senderId) ? 'no' : null }, chat.nameOf(m.senderId), userTags(chat.userOf(m.senderId))) : null, body,
       h('div', { class: 'msg-meta' }, clock(m.createdAt), m.editedAt && !deleted ? ' · edited' : '', mine && seen ? ' · Seen' : '')));
   if (!deleted) el.addEventListener('contextmenu', (e) => { e.preventDefault(); menu(e.clientX, e.clientY); });
   const more = h('button', { class: 'msg-more', type: 'button', 'aria-label': 'Message actions', onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); menu(r.left, r.bottom); } }, icon('more-v'));

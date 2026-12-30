@@ -78,7 +78,7 @@ export class ProxyBrowser {
     this.backBtn = h('button', { class: 'pb-iconbtn', type: 'button', 'data-tip': 'Back (Alt+Left)', 'aria-label': 'Back', onclick: () => this.back() }, icon('arrow-left'));
     this.fwdBtn = h('button', { class: 'pb-iconbtn', type: 'button', 'data-tip': 'Forward (Alt+Right)', 'aria-label': 'Forward', onclick: () => this.forward() }, icon('arrow-right'));
     this.reloadBtn = h('button', { class: 'pb-iconbtn', type: 'button', 'data-tip': 'Reload (F5)', 'aria-label': 'Reload', onclick: () => this.reload() }, icon('reload'));
-    this.homeBtn = h('button', { class: 'pb-iconbtn', type: 'button', 'data-tip': 'Home', 'aria-label': 'Home', onclick: () => this.goHome() }, icon('home'));
+    this.homeBtn = h('button', { class: 'pb-iconbtn pb-home', type: 'button', 'data-tip': 'Home', 'aria-label': 'Home', onclick: () => this.goHome() }, icon('home'));
     this.findBtn = h('button', { class: 'pb-iconbtn pb-find', type: 'button', 'data-tip': 'Search tabs (Alt+Shift+A)', 'aria-label': 'Search tabs', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onclick: () => openTabSearch(this) }, icon('chevron-down'));
     this.omniIcon = h('button', { class: 'pb-omni-icon', type: 'button', 'aria-label': 'About this site', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onclick: () => openSiteInfo(this) }, icon('search'));
     this.omni = h('input', { class: 'pb-omni-input', type: 'text', spellcheck: false, autocomplete: 'off', autocapitalize: 'off', placeholder: 'Search or enter address', 'aria-label': 'Address bar', role: 'combobox', 'aria-expanded': 'false' });
@@ -199,7 +199,7 @@ export class ProxyBrowser {
         'div',
         { class: `pb-tab ${tab.id === this.activeId ? 'active' : ''} ${tab.incognito ? 'incognito' : ''} ${tab.tor ? 'tor' : ''} ${tab.pinned ? 'pinned' : ''} ${tab.dragging ? 'dragging' : ''}`, 'data-tab': tab.id, role: 'tab', 'aria-selected': String(tab.id === this.activeId), tabindex: tab.id === this.activeId ? 0 : -1, title },
         h('span', { class: 'pb-tab-icon' }, this.tabIcon(tab)),
-        h('span', { class: 'pb-tab-title truncate' }, title),
+        h('span', { class: 'pb-tab-title truncate', translate: tab.url ? null : 'yes' }, title),
         h('button', { class: 'pb-tab-close', type: 'button', 'aria-label': `Close ${title}`, onclick: (e) => { e.stopPropagation(); this.closeTab(tab.id); } }, icon('x')),
       );
       el.addEventListener('mousedown', (e) => { if (e.button === 1) { e.preventDefault(); this.closeTab(tab.id); } });

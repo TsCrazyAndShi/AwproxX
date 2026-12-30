@@ -32,7 +32,7 @@
 .wm-win.active .wm-icon .icon { color: var(--accent-text); }
 .wm-title { flex: 1; font-size: var(--fs-s); font-weight: 540; color: var(--text-3); }
 .wm-win.active .wm-title { color: var(--text); }
-.wm-win.on-top .wm-title::after { content: "On top"; margin-left: 0.6rem; padding: 0.05rem 0.4rem; border-radius: 4px; background: var(--accent-soft); color: var(--accent-text); font-size: 0.6875rem; }
+.wm-win.on-top .wm-title::after { content: attr(data-name); margin-left: 0.6rem; padding: 0.05rem 0.4rem; border-radius: 4px; background: var(--accent-soft); color: var(--accent-text); font-size: 0.6875rem; }
 .wm-ctrls { display: flex; align-self: stretch; }
 .wm-btn { display: grid; place-items: center; width: 44px; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text-2); transition: background 100ms, color 100ms; }
 .wm-btn.close { border-top-right-radius: 11px; }

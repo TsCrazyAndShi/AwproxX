@@ -2,6 +2,7 @@
 import { h, timeAgo, downloadBlob } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { toast } from '../core/ui.js';
+import { locale } from '../core/i18n.js';
 
 const ROLE = { owner: 'Owner', coowner: 'Co-owner', admin: 'Admin' };
 const section = (title, ...body) => h('section', { class: 'adm-section' }, h('h2', {}, title), ...body);
@@ -13,7 +14,7 @@ export async function broadcastView(call, done) {
   const minutes = h('select', { class: 'select', 'aria-label': 'How long' }, [[2, '2 minutes'], [10, '10 minutes'], [30, '30 minutes'], [60, '1 hour']].map(([v, l]) => h('option', { value: v, selected: v === 10 }, l)));
   const send = () => { if (!text.value.trim()) { toast('Write the announcement first', { type: 'warn', timeout: 2200 }); return; } done(call('/announce', { method: 'POST', body: { text: text.value.trim(), tone: tone.value, minutes: Number(minutes.value) } }), 'Announced to everyone'); };
   return h('div', {},
-    announcement ? section('Live now', h('div', { class: 'card stack-sm' }, h('strong', {}, announcement.text), h('span', { class: 'dim' }, `${ROLE[announcement.by.role] || ''} ${announcement.by.name} · ends ${new Date(announcement.endsAt).toLocaleTimeString()}`), h('div', {}, h('button', { class: 'btn btn-sm btn-danger', type: 'button', onclick: () => done(call('/announce', { method: 'DELETE' }), 'Announcement removed') }, 'Take it down')))) : null,
+    announcement ? section('Live now', h('div', { class: 'card stack-sm' }, h('strong', { translate: 'no' }, announcement.text), h('span', { class: 'dim' }, `${ROLE[announcement.by.role] || ''} ${announcement.by.name} · ends ${new Date(announcement.endsAt).toLocaleTimeString(locale())}`), h('div', {}, h('button', { class: 'btn btn-sm btn-danger', type: 'button', onclick: () => done(call('/announce', { method: 'DELETE' }), 'Announcement removed') }, 'Take it down')))) : null,
     section('New announcement', h('div', { class: 'card stack-sm' }, text, h('div', { class: 'row', style: { gap: '.5rem', flexWrap: 'wrap' } }, tone, minutes, h('button', { class: 'btn btn-primary', type: 'button', onclick: send }, icon('send'), 'Send to everyone')))));
 }
 
@@ -29,7 +30,7 @@ export async function auditView(call, _done, ctx) {
     if (reset) { last = 0; list.replaceChildren(); }
     const r = await call(`/audit?limit=60${last ? `&before=${last}` : ''}${filter ? `&action=${encodeURIComponent(filter)}` : ''}`);
     scopeEl.textContent = r.scope === 'mine' ? "Your own actions. Co-owners and owners can see everyone's." : 'Every staff action on this server.';
-    for (const e of r.entries) list.append(h('tr', {}, h('td', { title: new Date(e.createdAt).toLocaleString() }, timeAgo(e.createdAt)), h('td', {}, h('strong', {}, e.actorName), h('div', { class: 'dim' }, `${ROLE[e.actorRole] || e.actorRole}${e.viaKey ? ', API key' : ''}`)), h('td', {}, h('code', {}, e.action)), h('td', {}, e.target || '-'), h('td', { class: 'adm-detail' }, e.detail || '-')));
+    for (const e of r.entries) list.append(h('tr', {}, h('td', { title: new Date(e.createdAt).toLocaleString(locale()) }, timeAgo(e.createdAt)), h('td', {}, h('strong', { translate: 'no' }, e.actorName), h('div', { class: 'dim' }, `${ROLE[e.actorRole] || e.actorRole}${e.viaKey ? ', API key' : ''}`)), h('td', {}, h('code', {}, e.action)), h('td', { translate: 'no' }, e.target || '-'), h('td', { class: 'adm-detail' }, e.detail || '-')));
     if (r.entries.length) last = r.entries[r.entries.length - 1].createdAt;
     more.hidden = r.entries.length < 60;
     if (reset && !r.entries.length) list.append(h('tr', {}, h('td', { colspan: 5, class: 'dim' }, 'Nothing here yet.')));

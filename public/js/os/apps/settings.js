@@ -12,7 +12,7 @@ import { avatarEl, openAuthDialog } from '../../ui/account.js';
 import { APPS, APP_BY_ID, appTile } from '../apps.js';
 import { miniDesktop } from '../mini.js';
 import { WALLPAPERS, wallpaperUrl, saveCustomWallpaper, clearCustomWallpaper, loadCustomWallpaper } from '../wallpapers.js';
-import { profile } from '../profile.js';
+import { profile, keep } from '../profile.js';
 import { vfs } from '../vfs.js';
 
 let osRef = null;
@@ -82,7 +82,7 @@ function homePage(panel, ctx) {
   const paintUser = () => {
     const u = auth.user && !auth.user.isGuest ? auth.user : null;
     const shown = u || { displayName: profile.data.displayName || 'Guest', avatarColor: profile.data.avatarColor };
-    mountEl(user, avatarEl(shown), h('div', { class: 'grow' }, h('strong', {}, shown.displayName), h('div', { class: 'hint' }, u ? `@${u.username}, synced with your account` : 'Everything stays on this device. An account keeps it on every device you use.')),
+    mountEl(user, avatarEl(shown), h('div', { class: 'grow' }, h('strong', { translate: keep(shown.displayName) }, shown.displayName), h('div', { class: 'hint' }, u ? `@${u.username}, synced with your account` : 'Everything stays on this device. An account keeps it on every device you use.')),
       u ? h('button', { class: 'btn btn-sm', type: 'button', onclick: () => panel.open('account') }, 'Account') : h('button', { class: 'btn btn-sm btn-primary', type: 'button', disabled: auth.offline, onclick: async () => { const got = await openAuthDialog(); if (got) profile.patch({ mode: got.isGuest ? 'guest' : 'account' }); } }, 'Sign in'));
   };
   const paintFacts = async () => {

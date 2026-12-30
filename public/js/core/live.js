@@ -47,7 +47,7 @@ function showBanner(a) {
 }
 
 function showWarning(w) {
-  modal(h('div', { class: 'stack-sm' }, h('p', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, w.text), h('p', { class: 'dim' }, `From ${w.by}`)), {
+  modal(h('div', { class: 'stack-sm' }, h('p', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }, translate: 'no' }, w.text), h('p', { class: 'dim' }, `From ${w.by}`)), {
     title: 'A message from staff',
     dismissible: false,
     actions: [{ label: 'OK', primary: true, onClick: () => { socket?.emit('warning:ack', w.id); } }],

@@ -28,7 +28,7 @@ export function createCallUI(chat, calls, root) {
     const micBtn = h('button', { class: 'btn btn-icon', type: 'button', onclick: () => calls.setMic(!calls.mic) });
     const camBtn = h('button', { class: 'btn btn-icon', type: 'button', onclick: () => calls.setCam(!calls.cam) });
     const leave = h('button', { class: 'btn btn-icon btn-danger', type: 'button', 'aria-label': 'Leave call', onclick: () => calls.leave() }, icon('phone-off'));
-    mount(screen, h('div', { class: 'call-top' }, h('strong', {}, conv?.name || 'Call'), timer, waiting), grid, h('div', { class: 'call-bar' }, micBtn, camBtn, leave));
+    mount(screen, h('div', { class: 'call-top' }, h('strong', { translate: conv ? 'no' : null }, conv?.name || 'Call'), timer, waiting), grid, h('div', { class: 'call-bar' }, micBtn, camBtn, leave));
     clearInterval(clockTimer);
     clockTimer = setInterval(() => { timer.textContent = formatDuration((Date.now() - c.startedAt) / 1000); }, 1000);
     ui = { grid, micBtn, camBtn, waiting };
@@ -48,6 +48,7 @@ export function createCallUI(chat, calls, root) {
       if (t.video.srcObject !== w.stream) t.video.srcObject = w.stream || null;
       const live = Boolean(w.stream?.getVideoTracks().length) && w.video;
       t.el.classList.toggle('no-video', !live);
+      t.label.translate = w.self;
       t.label.textContent = w.name;
       t.mic.hidden = w.audio;
     }
@@ -63,7 +64,7 @@ export function createCallUI(chat, calls, root) {
     const inc = calls.incoming;
     prompt.hidden = !inc;
     if (!inc) return;
-    mount(prompt, avatarEl(inc.from, { size: 'lg' }), h('div', { class: 'grow' }, h('strong', {}, inc.from.displayName, userTags(inc.from)), h('div', { class: 'dim' }, inc.video ? 'Incoming video call' : 'Incoming voice call')),
+    mount(prompt, avatarEl(inc.from, { size: 'lg' }), h('div', { class: 'grow' }, h('strong', { translate: 'no' }, inc.from.displayName, userTags(inc.from)), h('div', { class: 'dim' }, inc.video ? 'Incoming video call' : 'Incoming voice call')),
       h('button', { class: 'btn btn-icon btn-danger', type: 'button', 'aria-label': 'Decline', onclick: () => calls.decline() }, icon('phone-off')),
       h('button', { class: 'btn btn-icon btn-primary', type: 'button', 'aria-label': 'Answer', onclick: () => calls.accept(inc.video).catch((e) => toast('Could not join', { body: e.message, type: 'err' })) }, icon('phone')));
   }

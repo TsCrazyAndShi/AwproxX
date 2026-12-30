@@ -7,7 +7,7 @@ import { formatTime, formatDate } from '../core/theme.js';
 import { confirmDialog } from '../core/ui.js';
 import { go } from '../core/views.js';
 import { avatarEl, openAuthDialog } from '../ui/account.js';
-import { profile } from './profile.js';
+import { profile, keep } from './profile.js';
 import { ERASE } from './recovery.js';
 import { wallpaperCss } from './wallpapers.js';
 
@@ -33,7 +33,7 @@ export function showLockScreen(root, { reason = '', onErase = null } = {}) {
     const el = h('div', { class: 'lock', role: 'dialog', 'aria-label': 'Lock screen' },
       h('div', { class: 'lock-bg' }),
       h('div', { class: 'lock-top' }, clock, date),
-      h('div', { class: 'lock-card' }, avatarEl(user, { size: 'lg' }), h('div', { class: 'lock-name' }, name), h('div', { class: 'lock-dev' }, profile.data.deviceName),
+      h('div', { class: 'lock-card' }, avatarEl(user, { size: 'lg' }), h('div', { class: 'lock-name', translate: keep(name) }, name), h('div', { class: 'lock-dev', translate: 'no' }, profile.data.deviceName),
         profile.hasPin ? h('form', { class: 'lock-form', onsubmit: async (e) => {
           e.preventDefault();
           const r = await profile.verifyPin(pin.value);

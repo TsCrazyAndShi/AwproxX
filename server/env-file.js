@@ -15,9 +15,14 @@ function open(file) {
   }
 }
 
+/** The names load() took from the file: a server that starts in the place of this one reads them anew. */
+const loaded = [];
+
 /** For the programs that need the settings: puts them into process.env, where those that are set already count more, or ends with a reason. */
 function load(file = path.join(process.cwd(), '.env')) {
+  const before = new Set(Object.keys(process.env));
   try { dotenv.populate(process.env, read(open(file))); } catch (err) { console.error(err.message); process.exit(1); }
+  loaded.push(...Object.keys(process.env).filter((k) => !before.has(k)));
 }
 
 /** Replaces the file at once, so a server that starts meanwhile never reads half of it. Owner and rights stay: AWprox may run as another account than the one changing it. */
@@ -66,4 +71,4 @@ function set(text, name, value) {
   return out;
 }
 
-module.exports = { open, load, read, save, set };
+module.exports = { open, load, read, save, set, loaded };

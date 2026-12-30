@@ -8,6 +8,7 @@ import { confirmDialog, toast } from '../core/ui.js';
 import { vfs, ROOT } from './vfs.js';
 import { profile } from './profile.js';
 import { runtime } from '../proxy/runtime.js';
+import { locale } from '../core/i18n.js';
 
 const DBS = ['awx-vfs-nodes', 'awx-vfs-blobs', 'awx-wallpaper', 'awx-sounds', 'awx-history', 'awx-site-icons', '__scramjet_controller', '__op', 'uv', 'uv$cookies', 'awx-cros-files'];
 
@@ -60,12 +61,12 @@ export async function showRecovery(root, { results = [], onExit }) {
   const st = await storageStatus();
   const el = h('div', { class: 'recovery', role: 'dialog', 'aria-label': 'Recovery mode' });
   const log = h('pre', { class: 'recovery-log' });
-  const say = (msg) => { log.textContent += `${new Date().toLocaleTimeString()}  ${msg}\n`; log.scrollTop = log.scrollHeight; };
+  const say = (msg) => { log.textContent += `${new Date().toLocaleTimeString(locale())}  ${msg}\n`; log.scrollTop = log.scrollHeight; };
   const action = (title, desc, ic, label, fn, { danger = false, confirm } = {}) => h('div', { class: 'rec-card' }, h('div', { class: 'rec-ico' }, icon(ic)), h('div', { class: 'grow' }, h('strong', {}, title), h('div', { class: 'muted', style: { fontSize: '0.85rem' } }, desc)),
     h('button', { class: `btn ${danger ? 'btn-danger' : ''}`, type: 'button', onclick: async ({ currentTarget: button }) => {
       if (confirm && !(await confirmDialog({ title: confirm.title, body: confirm.body, confirmText: label, danger }))) return;
       button.disabled = true;
-      try { const r = await fn(); say(`${title}: ${r || 'done'}`); toast(title, { body: r || 'Done', type: 'ok', timeout: 2500 }); } catch (err) { say(`${title} failed: ${err.message}`); toast(`${title} failed`, { body: err.message, type: 'err' }); } finally { button.disabled = false; }
+      try { const r = await fn(); say(`${title}: ${r || 'done'}`); toast(title, { body: r || 'Done', type: 'ok', timeout: 2500 }); } catch (err) { say(`${title} failed: ${err.message}`); toast(`${label} failed`, { body: err.message, type: 'err' }); } finally { button.disabled = false; }
     } }, label));
 
   mount(el,

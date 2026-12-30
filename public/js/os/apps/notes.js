@@ -22,7 +22,7 @@ export function mount(body, ctx) {
   const search = h('input', { class: 'input', type: 'search', placeholder: 'Search notes', 'aria-label': 'Search notes', oninput: (e) => { query = e.target.value.toLowerCase(); paintList(); } });
   const area = h('textarea', { class: 'notes-area', spellcheck: true, placeholder: 'Start writing. Markdown works: # heading, **bold**, - list, `code`.', 'aria-label': 'Note text' });
   const view = h('div', { class: 'notes-view', hidden: true });
-  const stat = h('span', { class: 'dim' });
+  const stat = h('span', { class: 'dim notes-stat' });
   const bar = h('div', { class: 'notes-toolbar' });
   // data-show: in a narrow window either the list or a note is there.
   const inner = h('div', { class: 'notes-in', 'data-show': 'list' }, h('aside', { class: 'notes-side' }, h('div', { class: 'row', style: { padding: '0.7rem' } }, search, h('button', { class: 'btn btn-icon btn-primary', type: 'button', 'aria-label': 'New note', 'data-tip': 'New note', onclick: () => create() }, icon('plus'))), list),
@@ -83,9 +83,12 @@ export function mount(body, ctx) {
     area.hidden = preview;
     view.hidden = !preview;
     if (preview) mountEl(view, renderMarkdown(area.value));
+    paintStat();
+    paintList();
+  }
+  function paintStat() {
     const words = area.value.trim() ? area.value.trim().split(/\s+/).length : 0;
     stat.textContent = current ? `${words} word${words === 1 ? '' : 's'} · ${area.value.length} characters${status ? ` · ${status}` : ''}` : 'Select or create a note';
-    paintList();
   }
 
   async function openNode(n, { turn = true } = {}) {
@@ -151,7 +154,7 @@ export function mount(body, ctx) {
       status = 'Could not save';
       toast('Could not save the note', { body: err.message, type: 'err' });
     }
-    if (flush) paintEditor(); else stat.textContent = stat.textContent.replace(/ · (Saving\.\.\.|Could not save)$/, '') + (status ? ` · ${status}` : '');
+    if (flush) paintEditor(); else paintStat();
   }
 
   const saveSoon = debounce(() => save(), 700);

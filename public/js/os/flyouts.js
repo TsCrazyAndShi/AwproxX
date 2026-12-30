@@ -8,7 +8,7 @@ import { formatTime, formatDate, locale } from '../core/theme.js';
 import { avatarEl } from '../ui/account.js';
 import { profiles, BUILTIN_ID } from '../proxy/profiles.js';
 import { appTile } from './apps.js';
-import { profile } from './profile.js';
+import { profile, keep } from './profile.js';
 
 /** Quick settings. Every tile shows how things really are, and says why when it cannot be used. */
 export function quickSettings(d) {
@@ -57,7 +57,7 @@ export function quickSettings(d) {
       slider('sound.volume', 'Volume', 'volume', () => !prefs.get('sound.effects'), { label: () => (prefs.get('sound.effects') ? 'Turn system sounds off' : 'Turn system sounds on'), run: flip('sound.effects') }),
       slider('wallpaper.dim', 'Dim the wallpaper', 'sun', () => false, { label: () => 'Wallpaper settings', run: () => { d.closePopover(); d.launch('settings', { category: 'wallpaper' }); } })),
     h('div', { class: 'os-q-foot' },
-      h('button', { class: 'os-l-user', type: 'button', 'aria-label': 'Account', onclick: () => { d.closePopover(); d.launch('settings', { category: 'account' }); } }, avatarEl(user || { displayName: name, avatarColor: profile.data.avatarColor }, { size: 'sm' }), h('span', { class: 'truncate' }, name)),
+      h('button', { class: 'os-l-user', type: 'button', 'aria-label': 'Account', onclick: () => { d.closePopover(); d.launch('settings', { category: 'account' }); } }, avatarEl(user || { displayName: name, avatarColor: profile.data.avatarColor }, { size: 'sm' }), h('span', { class: 'truncate', translate: keep(name) }, name)),
       h('span', { class: 'grow dim truncate', style: { textAlign: 'right', paddingRight: '0.4rem' } }, d.batteryText || ''),
       h('button', { class: 'btn btn-icon btn-sm btn-ghost', type: 'button', 'aria-label': 'Settings', 'data-tip': 'Settings', onclick: () => { d.closePopover(); d.launch('settings'); } }, icon('settings')),
       h('button', { class: 'btn btn-icon btn-sm btn-ghost', type: 'button', 'aria-label': 'Power', 'data-tip': 'Power', onclick: (e) => d.powerMenu(e.currentTarget) }, icon('power'))));
@@ -101,7 +101,7 @@ export function notificationCenter(d) {
         h('button', { class: 'btn btn-icon btn-sm btn-ghost', type: 'button', 'aria-label': d.dnd ? 'Turn do not disturb off' : 'Turn do not disturb on', 'aria-pressed': String(d.dnd), 'data-tip': d.dnd ? 'Do not disturb is on' : 'Do not disturb', onclick: () => { d.setDnd(!d.dnd); paint(); } }, icon(d.dnd ? 'bell-off' : 'bell')),
         d.notifications.length ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { d.notifications = []; paint(); } }, 'Clear all') : null),
       d.notifications.length
-        ? h('div', { class: 'os-n-list' }, d.notifications.slice(0, 30).map((n) => h('button', { class: 'os-n-item', type: 'button', onclick: () => { d.closePopover(); n.onClick?.(); } }, n.app ? appTile(n.app, 30) : icon('bell'), h('div', { class: 'grow' }, h('div', { class: 'os-n-title' }, n.title), n.body ? h('div', { class: 'muted os-n-body' }, n.body) : null), h('span', { class: 'dim' }, new Date(n.at).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })))))
+        ? h('div', { class: 'os-n-list' }, d.notifications.slice(0, 30).map((n) => h('button', { class: 'os-n-item', type: 'button', onclick: () => { d.closePopover(); n.onClick?.(); } }, n.app ? appTile(n.app, 30) : icon('bell'), h('div', { class: 'grow' }, h('div', { class: 'os-n-title', translate: n.theirs.includes('title') ? 'no' : null }, n.title), n.body ? h('div', { class: 'muted os-n-body', translate: n.theirs.includes('body') ? 'no' : null }, n.body) : null), h('span', { class: 'dim' }, new Date(n.at).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })))))
         : h('div', { class: 'os-n-none' }, 'You are all caught up.'));
     if (had) list.querySelector('button').focus({ preventScroll: true });
   };

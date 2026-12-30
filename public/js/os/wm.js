@@ -113,7 +113,7 @@ export class WindowManager extends Emitter {
   }
 
   build(win) {
-    const title = h('span', { class: 'wm-title truncate' }, win.title);
+    const title = h('span', { class: 'wm-title truncate', 'data-name': 'On top' }, win.title);
     const ico = h('span', { class: 'wm-icon' }, win.img ? h('img', { src: win.img, alt: '', width: 18, height: 18, draggable: 'false' }) : icon(win.icon));
     const btn = (cls, name, label, fn) => h('button', { class: `wm-btn ${cls}`, type: 'button', 'aria-label': label, 'data-tip': label, 'data-tip-pos': 'bottom', onclick: (e) => { e.stopPropagation(); fn(); }, onpointerdown: (e) => e.stopPropagation() }, icon(name));
     const max = btn('max', 'maximize', 'Maximize', () => this.maximize(win.id));

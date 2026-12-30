@@ -17,7 +17,7 @@ module.exports = {
     ctx.auth = await createAuth(ctx);
     ctx.onClose.push(() => ctx.auth.close());
 
-    const optional = ['./audit', './api-keys', './live', './chat', './admin', './staff-users', './user-tags', './updates', './home-messages', './ai', './sync', './connection', './system'];
+    const optional = ['./audit', './api-keys', './live', './chat', './admin', './staff-users', './user-tags', './updates', './home-messages', './ai', './sync', './connection', './system', './ide'];
     for (const name of optional) {
       let mod;
       try {

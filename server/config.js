@@ -73,6 +73,16 @@ function oneOf(name, value, words) {
   return word;
 }
 
+const WAYS_OUT = ['exit.stormycloud.i2p', 'purokishi.i2p', 'tor'];
+/** I2P_OUTPROXY: how ordinary websites are reached from I2P, in the order it is tried. */
+function waysOut(list) {
+  const ways = list.map((w) => w.toLowerCase());
+  if (ways.join() === 'none') return [];
+  const odd = ways.find((w) => !/^(?:tor|[a-z0-9.-]+\.i2p)$/.test(w));
+  if (odd) throw new Error(`I2P_OUTPROXY must be I2P names such as ${WAYS_OUT[0]}, tor, or none (it has "${odd}")`);
+  return ways.join() === WAYS_OUT[0] ? WAYS_OUT : ways; // that one alone was the default until 2026-12-30 and stands in many .env files
+}
+
 function loadConfig(env = process.env, note = () => {}) {
   const r = readers(env, note);
   const nodeEnv = r.str('NODE_ENV', 'development');
@@ -146,11 +156,11 @@ function loadConfig(env = process.env, note = () => {}) {
 
     // I2P (server/i2p.js): I2P_SAM=npm runs the i2pd that AWprox downloads itself (server/i2p-process.js, 64-bit Windows);
     // host:port uses the SAM bridge of an I2P router you run yourself (i2pd has it at 127.0.0.1:7656). Empty turns I2P off.
-    // Sites that are not .i2p go through the I2P outproxy, an I2P name that forwards HTTP CONNECT tunnels to the normal web.
+    // Ordinary websites leave I2P by the first way out that answers: I2P names that forward HTTP CONNECT tunnels, or Tor.
     i2p: {
       npm: r.str('I2P_SAM') === 'npm',
       sam: r.str('I2P_SAM') === 'npm' ? null : hostPort('I2P_SAM', r.str('I2P_SAM'), 'npm or host:port, for example 127.0.0.1:7656'),
-      outproxy: r.str('I2P_OUTPROXY', 'exit.stormycloud.i2p'),
+      ways: waysOut(r.list('I2P_OUTPROXY', WAYS_OUT)),
     },
 
     data: {

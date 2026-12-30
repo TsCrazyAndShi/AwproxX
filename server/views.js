@@ -58,7 +58,7 @@ const VIEWS = [
     styles: [
       '/css/ui.css', '/css/loading.css', '/css/shell.css', '/css/settings.css', '/css/browser.css', '/css/os-desktop.css', '/css/os-desktop2.css',
       '/css/os-dock.css', '/css/os-launcher.css', '/css/os-popovers.css', '/css/os-windows.css', '/css/os-boot.css',
-      '/css/os-recovery.css', '/css/os-wizard.css', '/css/os-wizard2.css', '/css/os-files.css', '/css/os-apps.css',
+      '/css/os-recovery.css', '/css/os-wizard.css', '/css/os-wizard2.css', '/css/os-files.css', '/css/os-apps.css', '/css/os-ide.css',
       '/css/chat.css', '/css/chat-call.css',
     ],
     bodyClass: 'shell os-body',

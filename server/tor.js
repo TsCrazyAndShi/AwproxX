@@ -3,20 +3,23 @@
  * Tor: connections through Tor's SOCKS port (TOR_SOCKS, or the Tor from npm that server/tor-process.js starts when
  * TOR_SOCKS=npm), for the AWprox engine's /axt/ addresses (server/awx-engine.js). Tor resolves every name: nothing is
  * looked up here, so .onion sites work and no lookup leaks. There is never a direct fallback: when Tor cannot be reached,
- * connect() fails. Also asks "is Tor working?" now and then, for the browser's Through Tor switch.
+ * connect() fails. .i2p names go to I2P (server/i2p.js), which alone knows them. Also asks "is Tor working?" now and then, for the
+ * browser's Through Tor switch.
  */
 const http = require('node:http');
 const https = require('node:https');
 const { SocksClient } = require('socks');
 const { tunnelAgents } = require('./awx-engine');
 const { startNpmTor } = require('./tor-process');
+const { onlyIn } = require('./net-guard');
 
 const OFF = { connect: null, info: () => null, close: () => {} };
 const CHECK_EVERY_MS = 5 * 60_000;
 const CHECK_TRIES = 3;
 const RETRY_MS = 3000; // time for Tor to build a fresh circuit
 
-async function createTorBackend(config, log) {
+/** `networks.i2p`: server/i2p.js, which is there by the time somebody connects. */
+async function createTorBackend(config, log, networks = {}) {
   if (!config.proxy.enabled || !(config.tor.socks || config.tor.npm)) return OFF;
   let npmTor = null;
   if (config.tor.npm) {
@@ -32,12 +35,13 @@ async function createTorBackend(config, log) {
   log.info?.(`[tor] AWprox engine through Tor at /axt/ (${npmTor ? 'Tor from npm, ' : ''}SOCKS ${socks.host}:${socks.port})`);
 
   /** A TCP connection to host:port through Tor; the name goes to Tor as a name (Tor looks it up). */
-  const connect = async (host, port) => (await SocksClient.createConnection({
-    proxy: { host: socks.host, port: socks.port, type: 5 },
-    command: 'connect',
-    destination: { host, port },
-    timeout: 30000,
-  })).socket;
+  const connect = async (host, port) => {
+    if (onlyIn(host) === 'I2P') {
+      if (!networks.i2p?.connect) throw new Error('only I2P knows .i2p names, and it is not set up on this server');
+      return networks.i2p.connect(host, port);
+    }
+    return (await SocksClient.createConnection({ proxy: { host: socks.host, port: socks.port, type: 5 }, command: 'connect', destination: { host, port }, timeout: 30000 })).socket;
+  };
 
   /** One request to a fixed Tor Project address (config.tor.checkUrl), through Tor: '' when Tor confirmed it, else why not. */
   const ask = () => new Promise((resolve) => {

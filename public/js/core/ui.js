@@ -1,6 +1,7 @@
 /* Shared UI primitives: toasts, modals, prompts, context menus, tooltips. */
 import { h, on, motionOn } from './dom.js';
 import { icon } from './icons.js';
+import { translate } from './i18n.js';
 
 /** Where all of these go. In full screen only what is inside the full-screen element shows: a window, or the proxy browser. Never the panic screen. */
 const place = () => { const full = document.fullscreenElement; return full?.matches('.wm-win, .pb') ? full : document.body; };
@@ -175,6 +176,7 @@ export function contextMenu(items, { x = 0, y = 0, anchor, align = 'left' } = {}
     el.appendChild(row);
   }
   place().appendChild(el);
+  translate(el); // its size depends on the language
   const r = { width: el.offsetWidth, height: el.offsetHeight }; // its real size: a measured box would include the pop-in shrink, and the menu would not fit
   if (anchor) {
     const a = anchor.getBoundingClientRect();

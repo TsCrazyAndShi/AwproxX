@@ -56,13 +56,13 @@ export async function messagesView(call, done) {
   const item = (m) => h('article', { class: 'msg-item card', 'data-id': m.id },
     m.photo ? h('img', { src: m.photo, alt: `Photo from ${m.by.name}`, loading: 'lazy' }) : null,
     m.text ? h('p', { class: 'msg-text' }, m.text) : null,
-    h('div', { class: 'msg-meta' }, h('span', { class: 'chip' }, ROLE[m.by.role] || 'Staff'), h('span', { class: 'dim' }, `${m.by.name} · ${timeAgo(m.at)}`)),
+    h('div', { class: 'msg-meta' }, h('span', { class: 'chip' }, ROLE[m.by.role] || 'Staff'), h('span', { class: 'dim' }, h('span', { translate: 'no' }, m.by.name), ` · ${timeAgo(m.at)}`)),
     m.canEdit ? h('div', { class: 'row-actions' },
       h('button', { class: 'btn btn-sm', type: 'button', onclick: async () => {
         const v = await promptDialog({ title: 'Edit message', value: m.text, okText: 'Save', validate: (x) => (x.trim() || m.photo ? (x.length > 280 ? 'Keep it to 280 characters.' : null) : 'Write something.') });
         if (v !== null) done(call(`/messages/${m.id}`, { method: 'PATCH', body: { text: v } }), 'Saved');
       } }, 'Edit'),
-      h('button', { class: 'btn btn-sm btn-danger', type: 'button', onclick: async () => { if (await confirmDialog({ title: 'Delete this message?', body: m.text || 'This photo', confirmText: 'Delete', danger: true })) done(call(`/messages/${m.id}`, { method: 'DELETE' }), 'Deleted'); } }, 'Delete')) : null);
+      h('button', { class: 'btn btn-sm btn-danger', type: 'button', onclick: async () => { if (await confirmDialog({ title: 'Delete this message?', body: m.text ? h('p', { class: 'muted', translate: 'no' }, m.text) : 'This photo', confirmText: 'Delete', danger: true })) done(call(`/messages/${m.id}`, { method: 'DELETE' }), 'Deleted'); } }, 'Delete')) : null);
 
   return h('div', {},
     enabled ? null : h('div', { class: 'notice warn' }, icon('alert'), h('div', {}, 'Home messages are turned off in Site controls, so visitors do not see these right now.')),

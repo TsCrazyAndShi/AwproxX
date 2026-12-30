@@ -13,6 +13,7 @@ import { catalog, MY_GENRE } from './catalog.js';
 import { lib } from './library.js';
 import { gameArt, gameCover } from './art.js';
 import { GameScreen } from './player.js';
+import { locale } from '../core/i18n.js';
 
 const PAGE = 60;
 const ROW = 24; // cards in a home row; See all shows the rest
@@ -135,7 +136,7 @@ export class GameHub {
   footer() {
     return h('footer', { class: 'hub-footer' },
       h('p', {}, 'These games come from now.gg and open here through the AWprox proxy. Android games run on now.gg’s servers and stream to you; web games are now.gg’s browser games. Whether a game starts depends on now.gg (sign-in, queues, busy servers, regions) and on the proxy, so it cannot be promised. Game names, icons and covers belong to their publishers. AWprox X is not affiliated with now.gg or any publisher.'),
-      h('p', { class: 'dim' }, `${catalog.base.length} games from now.gg’s public game lists, ${new Date(catalog.builtAt).toLocaleDateString()}.`));
+      h('p', { class: 'dim' }, `${catalog.base.length} games from now.gg’s public game lists, ${new Date(catalog.builtAt).toLocaleDateString(locale())}.`));
   }
 
   homeView() {

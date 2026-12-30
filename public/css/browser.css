@@ -229,5 +229,5 @@ div.pb-link { cursor: default; }
   .pb-incog-note { grid-template-columns: 1fr; }
   .pb-viewport { margin: 0 6px 6px; border-radius: 12px; }
   .pb-omni { margin: 0 2px; }
-  .pb-toolbar .pb-iconbtn[aria-label="Home"], .pb-toolbar .pb-incog { display: none; } /* both are also in the menu and the + button */
+  .pb-toolbar .pb-home, .pb-toolbar .pb-incog { display: none; } /* both are also in the menu and the + button */
 }

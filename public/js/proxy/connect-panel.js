@@ -11,7 +11,8 @@ export function statusInfo() {
   switch (s) {
     case 'ready': {
       const via = runtime.profile?.tor ? 'Tor' : runtime.profile?.i2p ? 'I2P' : '';
-      return via ? { tone: 'ok', label: `Connected through ${via}${lat}`, short: via } : { tone: 'ok', label: `Connected${lat}`, short: 'Connected' };
+      const label = via ? `Connected through ${via}` : 'Connected';
+      return { tone: 'ok', label: `${label}${lat}`, short: via || 'Connected' };
     }
     case 'starting': return { tone: 'busy', label: 'Connecting...', short: 'Connecting' };
     case 'degraded': return { tone: 'warn', label: 'Connection lost, retrying...', short: 'Reconnecting' };
@@ -114,6 +115,10 @@ export function createConnectPanel({ compact = false, onConnected } = {}) {
         sw));
   }
 
+  /** Ordinary websites are not in I2P: something has to lead out of it (I2P_OUTPROXY). */
+  const i2pHint = (out) => (!out ? 'Every tab goes through the I2P network. Only .i2p sites open right now, because no out-proxy answers.'
+    : `Every tab goes through the I2P network. .i2p sites open, and other websites through ${out === 'tor' ? 'Tor' : `the out-proxy ${out}`}. Slower than direct.`);
+
   function render() {
     const info = statusInfo();
     const head = h(
@@ -139,7 +144,7 @@ export function createConnectPanel({ compact = false, onConnected } = {}) {
       state.connecting || runtime.status === 'starting' ? h('div', { class: 'notice' }, h('span', { class: 'spinner' }), h('div', {}, 'Starting the proxy engine...')) : null,
       h('div', { class: 'cp-list' },
         networkRow(profiles.tor(), 'shield', 'Every tab goes through the Tor network, and .onion sites open. Slower than direct.'),
-        networkRow(profiles.i2p(), 'globe', 'Every tab goes through the I2P network, and .i2p sites open; other sites use an I2P outproxy. Each new connection builds I2P tunnels first, so pages are slow.'),
+        networkRow(profiles.i2p(), 'globe', i2pHint(profiles.i2p().out)),
         serverRow(profiles.builtin())),
     );
   }

@@ -9,9 +9,10 @@ import { lib } from '../games/library.js';
 import { shortcuts, shortcutIcon } from '../proxy/shortcuts.js';
 import { APPS, APP_BY_ID, appTile, siteApp } from './apps.js';
 import { evaluate, fmt } from './apps/calculator.js';
-import { vfs } from './vfs.js';
+import { vfs, shownName } from './vfs.js';
 import { PHONE } from './wm.js';
-import { profile } from './profile.js';
+import { profile, keep } from './profile.js';
+import { tr } from '../core/i18n.js';
 
 const has = (text, words) => words.every((w) => text.includes(w));
 /** The better match first: a name that begins with the words, then one that has them at the start of a word, then the rest. */
@@ -57,7 +58,7 @@ export class Start {
       h('div', { class: 'os-l-searchwrap' }, icon('search'), this.input),
       this.body,
       h('div', { class: 'os-l-power' },
-        h('button', { class: 'os-l-user', type: 'button', onclick: () => this.go(() => this.d.launch('settings', { category: 'account' })) }, avatarEl(user, { size: 'sm' }), h('span', { class: 'truncate' }, user.displayName)),
+        h('button', { class: 'os-l-user', type: 'button', onclick: () => this.go(() => this.d.launch('settings', { category: 'account' })) }, avatarEl(user, { size: 'sm' }), h('span', { class: 'truncate', translate: keep(user.displayName) }, user.displayName)),
         h('div', { class: 'row', style: { gap: '2px' } },
           h('button', { class: 'btn btn-icon btn-ghost', type: 'button', 'data-tip': 'Settings', 'aria-label': 'Settings', onclick: () => this.go(() => this.d.launch('settings')) }, icon('settings')),
           h('button', { class: 'btn btn-icon btn-ghost', type: 'button', 'data-tip': 'Lock', 'aria-label': 'Lock', onclick: () => this.go(() => this.d.os.lock()) }, icon('lock')),
@@ -115,7 +116,7 @@ export class Start {
   }
 
   file(f) {
-    return h('button', { class: 'os-l-row', type: 'button', onclick: () => this.go(() => this.d.os.openFile(f)) }, icon(f.type === 'dir' ? 'folder' : 'file-text'), h('span', { class: 'grow truncate' }, f.name, h('span', { class: 'os-l-sub truncate' }, vfs.path(f.parent).map((p) => p.name).join(' / '))));
+    return h('button', { class: 'os-l-row', type: 'button', onclick: () => this.go(() => this.d.os.openFile(f)) }, icon(f.type === 'dir' ? 'folder' : 'file-text'), h('span', { class: 'grow truncate', translate: 'no' }, shownName(f), h('span', { class: 'os-l-sub truncate' }, vfs.path(f.parent).map(shownName).join(' / '))));
   }
 
   /** The site shortcuts, which open in windows of their own like apps. */
@@ -141,8 +142,8 @@ export class Start {
 
   all() {
     const byLetter = new Map();
-    for (const a of this.apps().sort((x, y) => x.name.localeCompare(y.name))) {
-      const l = /^[a-z]/i.test(a.name) ? a.name[0].toUpperCase() : '#';
+    for (const a of this.apps().sort((x, y) => tr(x.name).localeCompare(tr(y.name)))) {
+      const l = /^\p{L}/u.test(tr(a.name)) ? tr(a.name)[0].toUpperCase() : '#';
       byLetter.set(l, [...(byLetter.get(l) || []), a]);
     }
     mount(this.body,
@@ -154,10 +155,10 @@ export class Start {
     const q = query.toLowerCase();
     const words = q.split(/\s+/);
     const by = (name) => (a, b) => rank(name(a), q) - rank(name(b), q);
-    const apps = this.apps().filter((a) => has(`${a.name} ${a.keywords}`.toLowerCase(), words)).sort(by((a) => a.name.toLowerCase())).slice(0, 8);
-    const files = vfs.ready ? vfs.find(q, 8) : [];
+    const apps = this.apps().filter((a) => has(`${tr(a.name)} ${a.name} ${a.keywords}`.toLowerCase(), words)).sort(by((a) => tr(a.name).toLowerCase())).slice(0, 8);
+    const files = vfs.ready ? vfs.find(q, 8, shownName) : [];
     const settings = (this.d.os.settingsIndex?.(q) || []).slice(0, 6);
-    const actions = this.actions().filter(([name, , keys]) => has(`${name} ${keys}`.toLowerCase(), words)).slice(0, 4);
+    const actions = this.actions().filter(([name, , keys]) => has(`${tr(name)} ${name} ${keys}`.toLowerCase(), words)).slice(0, 4);
     const section = (title, list, make) => (list.length ? [this.label(title), h('div', { class: 'os-l-list' }, list.map(make))] : null);
     mount(this.body,
       this.answer(query),
@@ -186,7 +187,7 @@ export class Start {
     const pinned = pins.includes(app.id);
     contextMenu([
       { label: 'Open', icon: 'external', onClick: () => this.start(app) },
-      app.game ? null : { label: 'New window', icon: 'plus', onClick: () => this.go(() => this.d.launch(app.id, {}, { fresh: true })) },
+      app.game || app.single ? null : { label: 'New window', icon: 'plus', onClick: () => this.go(() => this.d.launch(app.id, {}, { fresh: true })) },
       app.game ? { label: 'Uninstall', icon: 'trash', danger: true, onClick: () => { lib.toggleApp(app.game); this.paint(); } } : { label: pinned ? 'Unpin' : 'Pin', icon: 'pin', onClick: () => { prefs.set('dock.pinned', pinned ? prefs.get('dock.pinned').filter((x) => x !== app.id) : [...prefs.get('dock.pinned'), app.id]); this.paint(); } },
     ], { x: e.clientX, y: e.clientY });
   }

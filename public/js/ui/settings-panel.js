@@ -5,6 +5,7 @@ import { icon } from '../core/icons.js';
 import { prefs } from '../core/prefs.js';
 import { CATEGORIES, SETTINGS, ACCENTS, searchSettings } from '../core/settings-schema.js';
 import { toggle, rangeInput, selectInput, toast } from '../core/ui.js';
+import { tr } from '../core/i18n.js';
 
 const renderers = new Map();
 const actions = new Map();
@@ -92,11 +93,12 @@ function control(item, ctx) {
 
 function row(item, ctx) {
   const wide = item.type === 'custom' || item.type === 'text' || Boolean(item.renderer);
+  const said = (text) => (ctx.words?.length ? tr(text) : text); // where found words are marked, a text is in pieces that no dictionary knows
   const info = h(
     'div',
     { class: 'set-info' },
-    h('div', { class: 'set-label' }, marked(item.label, ctx.words)),
-    item.desc ? h('div', { class: 'set-desc' }, marked(item.desc, ctx.words)) : null,
+    h('div', { class: 'set-label' }, marked(said(item.label), ctx.words)),
+    item.desc ? h('div', { class: 'set-desc' }, marked(said(item.desc), ctx.words)) : null,
     item.requires ? h('div', { class: 'set-req' }, icon('info'), item.requires) : null,
   );
   return h('div', { class: `set-row ${wide ? 'wide' : ''}`, 'data-setting': item.id }, info, h('div', { class: 'set-control' }, control(item, ctx)));
@@ -180,7 +182,7 @@ export function createSettingsPanel({ categories, initial, home, fill = false, e
     ctx.words = query.split(/\s+/).filter(Boolean);
     if (query) {
       const ids = new Set(allowed.map((c) => c.id));
-      const hits = searchSettings(query).filter((i) => ids.has(i.cat));
+      const hits = searchSettings(query, tr).filter((i) => ids.has(i.cat));
       const n = hits.filter(fits).length;
       if (!n) { mount(body, back(), h('div', { class: 'pb-empty' }, icon('search'), h('p', {}, `No settings match "${query}".`), h('p', { class: 'hint' }, 'Try one word, such as theme, sound, Tor or lock.'))); return; }
       const cats = [...new Set(hits.filter(fits).map((i) => i.cat))]; // the category with the best hit first

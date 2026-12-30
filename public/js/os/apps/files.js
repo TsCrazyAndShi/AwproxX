@@ -4,13 +4,14 @@ import { icon } from '../../core/icons.js';
 import { local, storageStatus } from '../../core/storage.js';
 import { toast, confirmDialog, promptDialog, contextMenu } from '../../core/ui.js';
 import { locale } from '../../core/theme.js';
-import { vfs, ROOT } from '../vfs.js';
+import { vfs, ROOT, shownName } from '../vfs.js';
 import { clip } from '../clip.js';
 
 const NODES = 'text/x-awx-nodes'; // dragged files; the desktop takes them too (desktop-icons.js)
 const PLACES = [['Desktop', 'monitor'], ['Documents', 'file-text'], ['Pictures', 'image'], ['Music', 'music'], ['Videos', 'video'], ['Downloads', 'download'], ['Notes', 'note']];
 const COLUMNS = [['name', 'Name'], ['modified', 'Modified'], ['size', 'Size'], ['kind', 'Type']];
-const ORDER = { name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }), modified: (a, b) => b.modified - a.modified, size: (a, b) => (b.size || 0) - (a.size || 0), kind: (a, b) => kindOf(a).localeCompare(kindOf(b)) };
+const ours = (n) => (n.system || n.id === ROOT ? 'yes' : null); // for `translate`: the system's own folders
+const ORDER = { name: (a, b) => shownName(a).localeCompare(shownName(b), undefined, { numeric: true }), modified: (a, b) => b.modified - a.modified, size: (a, b) => (b.size || 0) - (a.size || 0), kind: (a, b) => kindOf(a).localeCompare(kindOf(b)) };
 
 const folderPic = (size) => h('img', { class: 'fm-pic', src: '/img/apps/files.webp', alt: '', width: size, height: size, draggable: 'false' });
 export const iconFor = (n) => (n.type === 'dir' ? 'folder' : /^image\//.test(n.mime) ? 'image' : /^audio\//.test(n.mime) ? 'music' : /^video\//.test(n.mime) ? 'video' : /pdf/.test(n.mime) ? 'pdf' : isText(n) ? 'file-text' : 'file');
@@ -107,7 +108,7 @@ export function mount(body, ctx) {
     let list;
     if (find) {
       list = [];
-      const walk = (id) => { for (const n of vfs.list(id)) { if (n.name.toLowerCase().includes(find)) list.push(n); if (n.type === 'dir') walk(n.id); } };
+      const walk = (id) => { for (const n of vfs.list(id)) { if ([n.name, shownName(n)].some((s) => s.toLowerCase().includes(find))) list.push(n); if (n.type === 'dir') walk(n.id); } };
       walk(cwd);
     } else list = vfs.list(cwd);
     return [...list].sort((a, b) => (a.type === b.type ? ORDER[ui.sort](a, b) * (ui.down ? -1 : 1) : a.type === 'dir' ? -1 : 1));
@@ -136,12 +137,12 @@ export function mount(body, ctx) {
   }
 
   function paintCrumbs() {
-    mountEl(crumbs, vfs.path(cwd).flatMap((n, i) => [i ? icon('chevron-right') : null, h('button', { class: 'fm-crumb', type: 'button', onclick: () => go(n.id) }, n.name)]));
+    mountEl(crumbs, vfs.path(cwd).flatMap((n, i) => [i ? icon('chevron-right') : null, h('button', { class: 'fm-crumb', type: 'button', translate: ours(n), onclick: () => go(n.id) }, n.name)]));
     crumbs.scrollLeft = crumbs.scrollWidth;
     backBtn.disabled = !back.length;
     fwdBtn.disabled = !fwd.length;
     upBtn.disabled = !vfs.get(cwd)?.parent;
-    ctx.setTitle(`Files - ${vfs.get(cwd)?.name || ''}`);
+    ctx.setTitle(`Files - ${shownName(vfs.get(cwd) || {}) || ''}`);
   }
 
   /** Everything that goes by what is selected. */
@@ -158,7 +159,9 @@ export function mount(body, ctx) {
     paste.disabled = !clip.full;
     const all = content.querySelectorAll('[data-id]').length;
     const bytes = list.reduce((a, n) => a + (n.size || 0), 0);
-    status.textContent = `${count(all, 'item')}${find ? ' found' : ''}${list.length ? ` · ${list.length} selected${bytes ? `, ${formatBytes(bytes)}` : ''}` : ''}`;
+    const here = `${count(all, 'item')}${find ? ' found' : ''}`;
+    const picked = `${list.length} selected${bytes ? `, ${formatBytes(bytes)}` : ''}`;
+    status.textContent = list.length ? `${here} · ${picked}` : here;
     paintDetails(list);
   }
 
@@ -175,7 +178,7 @@ export function mount(body, ctx) {
     const date = (ms) => new Date(ms).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
     const box = h('div', { class: 'fm-pre' }, n.type === 'dir' ? folderPic(72) : icon(iconFor(n)));
     const inside = n.type === 'dir' ? vfs.list(n.id) : [];
-    mountEl(details, box, h('strong', {}, n.name), h('dl', {}, [['Type', kindOf(n)], n.type === 'dir' ? ['Contains', count(inside.length, 'item')] : ['Size', formatBytes(n.size)], ['Changed', date(n.modified)], ['Created', date(n.created)], n.parent ? ['Where', vfs.path(n.parent).map((p) => p.name).join(' / ')] : null].filter(Boolean).map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
+    mountEl(details, box, h('strong', { translate: ours(n) }, n.name), h('dl', {}, [['Type', kindOf(n)], n.type === 'dir' ? ['Contains', count(inside.length, 'item')] : ['Size', formatBytes(n.size)], ['Changed', date(n.modified)], ['Created', date(n.created)], n.parent ? ['Where', vfs.path(n.parent).map(shownName).join(' / ')] : null].filter(Boolean).map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
       n.type === 'file' ? h('div', { class: 'row', style: { flexWrap: 'wrap' } }, h('button', { class: 'btn btn-sm btn-primary', type: 'button', onclick: () => open(n) }, 'Open'), h('button', { class: 'btn btn-sm', type: 'button', onclick: () => download([n]) }, icon('download'), 'Download')) : null);
     preview(n, box, key);
   }
@@ -210,10 +213,10 @@ export function mount(body, ctx) {
   }
 
   function item(n, list, wide) {
-    const where = find && n.parent !== cwd ? vfs.path(n.parent).slice(1).map((p) => p.name).join(' / ') : '';
+    const where = find && n.parent !== cwd ? vfs.path(n.parent).slice(1).map(shownName).join(' / ') : '';
     const el = wide
-      ? h('div', { class: 'fm-row' }, h('span', { class: 'fm-ico' }, n.type === 'dir' ? folderPic(20) : icon(iconFor(n))), h('span', { class: 'fm-two' }, h('span', { class: 'fm-name truncate' }, n.name), where ? h('span', { class: 'fm-where truncate' }, where) : null), h('span', { class: 'fm-col' }, timeAgo(n.modified)), h('span', { class: 'fm-col' }, n.type === 'dir' ? count(vfs.list(n.id).length, 'item') : formatBytes(n.size)), h('span', { class: 'fm-col' }, kindOf(n)))
-      : h('div', { class: 'fm-tile', title: n.name }, h('span', { class: 'fm-thumb' }, thumb(n)), h('span', { class: 'fm-name' }, n.name));
+      ? h('div', { class: 'fm-row' }, h('span', { class: 'fm-ico' }, n.type === 'dir' ? folderPic(20) : icon(iconFor(n))), h('span', { class: 'fm-two' }, h('span', { class: 'fm-name truncate', translate: n.system ? 'yes' : null }, n.name), where ? h('span', { class: 'fm-where truncate' }, where) : null), h('span', { class: 'fm-col' }, timeAgo(n.modified)), h('span', { class: 'fm-col' }, n.type === 'dir' ? count(vfs.list(n.id).length, 'item') : formatBytes(n.size)), h('span', { class: 'fm-col' }, kindOf(n)))
+      : h('div', { class: 'fm-tile', title: n.name }, h('span', { class: 'fm-thumb' }, thumb(n)), h('span', { class: 'fm-name', translate: n.system ? 'yes' : null }, n.name));
     el.dataset.id = n.id;
     el.draggable = true;
     el.setAttribute('role', 'option');
@@ -356,7 +359,7 @@ export function mount(body, ctx) {
     else if (mod && key === 'f') { e.preventDefault(); search.focus(); }
     else if (e.key.length === 1 && !mod && !e.altKey) { // typing a name goes to it
       typed += key; forget();
-      const list = items(); const n = list.find((x) => x.name.toLowerCase().startsWith(typed));
+      const list = items(); const n = list.find((x) => shownName(x).toLowerCase().startsWith(typed));
       if (n) { select(n, {}, list); content.querySelector('.at')?.scrollIntoView({ block: 'nearest' }); }
     }
   });

@@ -3,6 +3,7 @@
 import { Emitter } from '../core/emitter.js';
 import { createIdbStore } from '../core/storage.js';
 import { uid } from '../core/dom.js';
+import { tr } from '../core/i18n.js';
 
 export const ROOT = 'root';
 const DEFAULT_DIRS = ['Desktop', 'Documents', 'Pictures', 'Music', 'Videos', 'Downloads', 'Notes'];
@@ -200,11 +201,12 @@ class Vfs extends Emitter {
     return { files, bytes };
   }
 
-  find(query, limit = 40) {
+  /** Files and folders by a part of their name, as `name` gives it. */
+  find(query, limit = 40, name = (n) => n.name) {
     const q = query.trim().toLowerCase();
     if (!q) return [];
     const out = [];
-    for (const n of this.cache.values()) if (n.id !== ROOT && n.name.toLowerCase().includes(q)) { out.push(n); if (out.length >= limit) break; }
+    for (const n of this.cache.values()) if (n.id !== ROOT && [n.name, name(n)].some((s) => s.toLowerCase().includes(q))) { out.push(n); if (out.length >= limit) break; }
     return out;
   }
 
@@ -218,3 +220,6 @@ class Vfs extends Emitter {
 }
 
 export const vfs = new Vfs();
+
+/** A file or folder's name on the screen: the system's own folders have one in every language. */
+export const shownName = (n) => (n.system || n.id === ROOT ? tr(n.name) : n.name);

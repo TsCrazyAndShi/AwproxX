@@ -24,6 +24,8 @@ PROXY_SUBDOMAIN=web                 # websites open at web.xdsglobal.com, away f
 PQC_MODE=hybrid
 ```
 
+An owner's account and its passcode for the [IDE](IDE.md): `npm run set-role -- <name> owner`, then `npm run passcode -- <name>`.
+
 `npm run cli` edits the same file and checks every value before it is saved (see [CONSOLE.md](CONSOLE.md)). For the database see [DATABASE.md](DATABASE.md).
 
 Keep it running with systemd, `/etc/systemd/system/awprox.service`:

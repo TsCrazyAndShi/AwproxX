@@ -43,15 +43,20 @@ const STAFF_APP = {
 };
 
 const ABUSE_APP = { id: 'abuse', name: 'Admin Abuse', icon: 'zap', color: ['#fb7185', '#9f1239'], size: [1080, 720], minSize: [520, 400], load: () => import('./apps/abuse.js'), keywords: 'admin abuse effects disto chaos events confetti shake staff' };
+// The files of the server, a terminal and a restart, for the owner alone, who needs a passcode besides (server/ide.js decides, not this list).
+const IDE_APP = { id: 'ide', name: 'IDE', single: true, icon: 'code', color: ['#38bdf8', '#075985'], size: [1180, 760], minSize: [420, 360], load: () => import('./apps/ide.js'), keywords: 'ide code editor files server terminal shell codebase restart owner' };
 // Every built-in app has a picture (Fluent 3D, see public/img/apps/LICENSE.txt).
 for (const a of [...APPS, STAFF_APP, ABUSE_APP]) a.img = `/img/apps/${a.id}.webp`;
 
-/** Adds or removes the staff apps to match the signed-in role. Returns true when the app list changed. */
+/** Adds or removes the staff apps, and the owner's IDE, to match the signed-in role. Returns true when the app list changed. */
 export function syncStaffApp() {
-  const want = Boolean(staffRole());
-  const at = APPS.indexOf(STAFF_APP);
-  if (want === (at >= 0)) return false;
-  if (want) { APPS.splice(APPS.length - 1, 0, STAFF_APP, ABUSE_APP); APP_BY_ID.set('staff', STAFF_APP); APP_BY_ID.set('abuse', ABUSE_APP); } else { APPS.splice(at, 2); APP_BY_ID.delete('staff'); APP_BY_ID.delete('abuse'); }
+  if (auth.offline) return false; // a server that does not answer says nothing about who is signed in
+  const want = [...(staffRole() ? [STAFF_APP, ABUSE_APP] : []), ...(auth.user?.role === 'owner' ? [IDE_APP] : [])];
+  const have = APPS.filter((x) => x === STAFF_APP || x === ABUSE_APP || x === IDE_APP);
+  if (want.length === have.length) return false;
+  for (const x of have) { APPS.splice(APPS.indexOf(x), 1); APP_BY_ID.delete(x.id); }
+  APPS.splice(APPS.length - 1, 0, ...want);
+  for (const x of want) APP_BY_ID.set(x.id, x);
   window.dispatchEvent(new Event('awx:apps'));
   return true;
 }

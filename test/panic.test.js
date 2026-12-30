@@ -359,7 +359,7 @@ test('panic key', { skip: chrome ? false : 'no Chrome found', timeout: 150000 },
     assert.equal(await expanded(), 'true', 'the opener says its panel is open');
     await page.click('#awx-panic [data-panel=qs] .cros-tile'); // focus is inside the panel
     await page.keyboard.press('Escape');
-    assert.equal(await expanded(), 'false');
+    await page.waitForFunction(() => document.querySelector('#awx-panic .cros-sys').getAttribute('aria-expanded') === 'false', { timeout: 5000 });
     assert.match(await active(), /cros-sys/, 'focus goes back to the pill');
     const ring = async (scheme) => { await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }]); return page.$eval('#awx-panic .cros-sys', (e) => { const s = getComputedStyle(e); return [s.outlineStyle, s.outlineColor]; }); };
     assert.deepEqual(await ring('dark'), ['solid', 'rgb(168, 199, 250)']);

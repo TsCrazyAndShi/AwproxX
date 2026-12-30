@@ -52,12 +52,12 @@ export const LOCALES = [
   { value: 'en-US', label: 'English (United States)' },
   { value: 'en-GB', label: 'English (United Kingdom)' },
   { value: 'de-DE', label: 'Deutsch (Deutschland)' },
-  { value: 'fr-FR', label: 'Francais (France)' },
-  { value: 'es-ES', label: 'Espanol (Espana)' },
-  { value: 'pt-BR', label: 'Portugues (Brasil)' },
+  { value: 'fr-FR', label: 'Français (France)' },
+  { value: 'es-ES', label: 'Español (España)' },
+  { value: 'pt-BR', label: 'Português (Brasil)' },
   { value: 'it-IT', label: 'Italiano (Italia)' },
   { value: 'nl-NL', label: 'Nederlands (Nederland)' },
-  { value: 'ja-JP', label: 'Japanese (Japan)' },
+  { value: 'ja-JP', label: '日本語 (日本)' },
 ];
 
 const t = (id, cat, label, desc, def, extra = {}) => ({ id, cat, label, desc, type: 'toggle', default: def, ...extra });
@@ -78,8 +78,8 @@ export const SETTINGS = [
   t('appearance.glass', 'appearance', 'Glass transparency', 'Blurred translucent panels. Turn off for solid panels.', true, { keywords: 'blur transparency acrylic' }),
   t('appearance.animations', 'appearance', 'Animations', 'Window, menu and page transitions.', true, { part: 'Motion and text', keywords: 'motion transitions reduce' }),
   r('appearance.fontScale', 'appearance', 'Text size', 'Scales the whole interface.', 100, 85, 130, 5, '%', { keywords: 'font zoom size accessibility' }),
-  s('appearance.locale', 'appearance', 'Language and region formats', 'Sets date, time and number formats. Interface text is English.', 'auto', LOCALES, { part: 'Region', keywords: 'language region locale format' }),
-  t('appearance.clock24', 'appearance', '24-hour clock', 'Applies to the status bar and lock screen.', false, { keywords: 'time format' }),
+  s('appearance.locale', 'appearance', 'Language and region', 'The language of AWprox, and how dates, times and numbers look.', 'auto', LOCALES, { part: 'Region', keywords: 'language region locale format translate deutsch français español português italiano nederlands 日本語' }),
+  t('appearance.clock24', 'appearance', '24-hour clock', 'Applies to the status bar and lock screen.', false, { keywords: 'time format', regional: true }), // until somebody chooses, core/i18n.js sets the region's
 
   // ---- wallpaper
   c('wallpaper.id', 'wallpaper', 'Wallpaper', 'Pick a built-in wallpaper or upload your own image.', 'wallpaper', 'tideline', { keywords: 'background desktop image' }),
@@ -221,18 +221,18 @@ function nearly(a, b) {
 const CATEGORY = new Map(CATEGORIES.map((cat) => [cat.id, cat.label]));
 
 /** The settings that match every word, the best first: a name counts more than keywords, and those more than descriptions.
- * When none does, words with one wrong letter count too. */
-export function searchSettings(query) {
+ * When none does, words with one wrong letter count too. `tr` (core/i18n.js) lets people search in their language; English always works. */
+export function searchSettings(query, tr = (s) => s) {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.length) return SETTINGS;
   const rated = (rate) => SETTINGS.map((it) => ({ it, points: terms.map((term) => rate(it, term)) })).filter((r) => r.points.every(Boolean))
     .map((r) => ({ it: r.it, total: r.points.reduce((a, b) => a + b) })).sort((a, b) => b.total - a.total).map((r) => r.it);
   const hits = rated((it, term) => {
-    const label = it.label.toLowerCase();
-    if (label.split(/[^a-z0-9]+/).some((w) => w.startsWith(term))) return label.startsWith(term) ? 6 : 5;
-    if (label.includes(term)) return 4;
+    const names = [it.label, tr(it.label)].map((s) => s.toLowerCase());
+    if (names.some((n) => n.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(term)))) return names.some((n) => n.startsWith(term)) ? 6 : 5;
+    if (names.some((n) => n.includes(term))) return 4;
     if (`${it.keywords || ''}`.toLowerCase().includes(term)) return 3;
-    return `${it.desc} ${it.cat} ${it.requires || ''} ${CATEGORY.get(it.cat)}`.toLowerCase().includes(term) ? 1 : 0;
+    return `${it.desc} ${tr(it.desc)} ${it.cat} ${it.requires || ''} ${CATEGORY.get(it.cat)} ${tr(CATEGORY.get(it.cat))}`.toLowerCase().includes(term) ? 1 : 0;
   });
   if (hits.length) return hits;
   return rated((it, term) => (term.length > 3 && `${it.label} ${it.keywords || ''}`.toLowerCase().split(/[^a-z0-9]+/).some((w) => nearly(term, w) || nearly(term, w.slice(0, term.length))) ? 1 : 0));

@@ -17,6 +17,8 @@ const { timeId } = require('../server/util/ids');
 const { ROLES, LABELS, OG_NOW } = require('../server/roles');
 const v = require('../server/util/validate');
 
+const PASSCODE = (name) => `For the IDE an owner also needs a passcode: npm run passcode -- ${name}`;
+
 async function main() {
   const args = process.argv.slice(2);
   const pw = args.indexOf('--password');
@@ -35,6 +37,7 @@ async function main() {
     if (existing) {
       await db.run('UPDATE users SET role = ? WHERE id = ?', [role, existing.id]);
       console.log(`${name} is now ${LABELS[role]}. They may need to reload the page.`);
+      if (role === 'owner') console.log(PASSCODE(name));
       return;
     }
     const password = given || crypto.randomBytes(12).toString('base64url');
@@ -44,6 +47,7 @@ async function main() {
     await db.run('INSERT INTO users (id, username, username_lc, email, email_lc, password_hash, role, display_name, avatar_color, created_at, last_seen_at, og) VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?)', [timeId(), name, name.toLowerCase(), hash, role, name, Math.floor(Math.random() * 360), now, now, OG_NOW]);
     console.log(`Created ${LABELS[role]} account "${name}" with no email.`);
     if (!given) console.log(`Password (shown once): ${password}`);
+    if (role === 'owner') console.log(PASSCODE(name));
   } finally {
     await db.close();
   }

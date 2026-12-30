@@ -11,7 +11,7 @@ const servers = require('../test/db-servers');
 
 const root = path.join(__dirname, '..');
 // Every test file that stores something through the server and needs no browser.
-const FILES = ['ai', 'api-keys', 'app', 'auth', 'behind-nginx', 'chat', 'home-messages', 'live-events', 'roles', 'seasonal', 'staff-controls', 'staff-panel', 'staff-user-tools', 'sync', 'updates', 'user-tags'].map((f) => `test/${f}.test.js`);
+const FILES = ['ai', 'api-keys', 'app', 'auth', 'behind-nginx', 'chat', 'home-messages', 'ide', 'live-events', 'roles', 'seasonal', 'staff-controls', 'staff-panel', 'staff-user-tools', 'sync', 'updates', 'user-tags'].map((f) => `test/${f}.test.js`);
 
 function run(name, url) {
   return new Promise((resolve) => {

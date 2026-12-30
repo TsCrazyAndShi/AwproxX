@@ -28,11 +28,12 @@ export function staffMessageCard({ variant = 'inline' } = {}) {
   function paint(m) {
     current = m;
     el.dataset.role = m.by.role;
+    const ours = m.by.role === 'team' ? 'yes' : null; // the tips AWprox comes with (server/home-messages.js), not what staff wrote
     const photo = m.photo ? h('img', { class: 'sm-photo', src: m.photo, alt: `Photo from ${m.by.name}`, decoding: 'async' }) : null;
     main.replaceChildren(
-      h('span', { class: 'sm-head' }, h('span', { class: 'sm-role' }, ROLE[m.by.role] || 'Staff'), h('strong', { class: 'sm-name' }, m.by.name), h('span', { class: 'sm-time' }, timeAgo(m.at))),
+      h('span', { class: 'sm-head' }, h('span', { class: 'sm-role' }, ROLE[m.by.role] || 'Staff'), h('strong', { class: 'sm-name', translate: ours }, m.by.name), h('span', { class: 'sm-time' }, timeAgo(m.at))),
       ...(photo ? [photo] : []),
-      ...(m.text ? [h('span', { class: 'sm-text', dir: 'auto' }, m.text)] : []),
+      ...(m.text ? [h('span', { class: 'sm-text', dir: 'auto', translate: ours }, m.text)] : []),
       h('span', { class: 'sm-next' }, icon('refresh'), count > 1 ? 'Click for another' : 'From the staff'),
     );
     main.classList.remove('sm-in');

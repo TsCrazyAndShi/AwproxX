@@ -136,7 +136,7 @@ export class WindowTools {
       w.el.inert = true;
       const card = h('div', { class: 'wm-view', style: { left: `${x}px`, top: `${y}px`, width: `${ww * scale}px`, height: `${wh * scale}px` } },
         h('button', { type: 'button', class: 'wm-view-pick', 'aria-label': w.title, onclick: () => done(w) }),
-        h('button', { type: 'button', class: 'wm-view-x', 'aria-label': `Close ${w.title}`, onclick: () => { this.wm.close(w.id); if (this.wm.list.length) requestAnimationFrame(() => this.overview(true)); } }, icon('x')),
+        h('button', { type: 'button', class: 'wm-view-x', 'aria-label': `Close window: ${w.title}`, onclick: () => { this.wm.close(w.id); if (this.wm.list.length) requestAnimationFrame(() => this.overview(true)); } }, icon('x')),
         h('div', { class: 'wm-view-name' }, picture(w, 16), h('span', { class: 'truncate' }, w.title)));
       this.layer.append(card);
       cards.push([w, card]);

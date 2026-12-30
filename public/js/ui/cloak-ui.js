@@ -57,7 +57,7 @@ export function tabCloakPanel() {
     h('div', { class: 'row', style: { gap: '0.6rem' } }, on, h('strong', {}, 'Cloak this tab')),
     h('div', { class: 'field' }, h('label', {}, 'Tab title'), title),
     h('div', { class: 'field' }, h('label', {}, 'Tab icon'), grid),
-    h('div', { class: 'field' }, h('label', {}, 'Your own icon'), h('div', { class: 'row', style: { gap: '0.5rem' } }, href, h('button', { class: 'btn', type: 'button', onclick: setHref }, 'Use address'), h('button', { class: 'btn', type: 'button', onclick: () => file.click() }, icon('upload'), 'Upload image'), file)),
+    h('div', { class: 'field' }, h('label', {}, 'Your own icon'), h('div', { class: 'row', style: { gap: '0.5rem', flexWrap: 'wrap' } }, href, h('button', { class: 'btn', type: 'button', onclick: setHref }, 'Use address'), h('button', { class: 'btn', type: 'button', onclick: () => file.click() }, icon('upload'), 'Upload image'), file)),
     h('div', { class: 'field' }, h('label', {}, 'Address bar'),
       h('div', { class: 'row', style: { gap: '0.6rem', flexWrap: 'wrap' } }, launch('Open in an about:blank tab', {}), launch('Open in a blob: tab', { blob: true }),
         h('span', { class: 'dim', style: { fontSize: '0.82rem' } }, 'Opens this page inside a new tab whose address bar shows about:blank, or blob: with this site and a random code. Close the original tab if you do not want it open; a blob: tab can only be reloaded while the original tab is still open.'))),

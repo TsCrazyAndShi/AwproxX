@@ -102,7 +102,7 @@ export class DesktopIcons {
       const tile = it.app ? appTile(it.app, 48) : it.game ? (it.game.icon ? h('img', { class: 'dicon-game', src: it.game.icon, alt: '', width: 48, height: 48, decoding: 'async', draggable: 'false' }) : appTile(APP_BY_ID.get('store'), 48)) : it.site ? h('span', { class: 'dicon-site' }, shortcutIcon(it.site, 48)) : appTile({ img: `/img/apps/${it.node.type === 'dir' ? 'files' : /^image\//.test(it.node.mime || '') ? 'picture' : 'file'}.webp` }, 48);
       const [col, row] = at.get(it.key);
       const b = h('button', { class: `dicon ${this.picked.has(it.key) ? 'sel' : ''}`, type: 'button', role: 'option', 'aria-selected': String(this.picked.has(it.key)), 'data-key': it.key, title: it.label, tabindex: -1, style: { '--i': i, '--col': col, '--row': row, opacity: it.node && clip.isCut(it.node.id) ? 0.5 : null } },
-        tile, h('span', { class: 'dicon-label' }, it.label));
+        tile, h('span', { class: 'dicon-label', translate: it.app ? null : 'no' }, it.label));
       b.addEventListener('animationend', (e) => { if (e.animationName === 'icon-launch') b.classList.remove('launch'); });
       let openedAt = 0;
       const openOnce = () => { if (Date.now() - openedAt < 700) return; openedAt = Date.now(); this.open(it); };

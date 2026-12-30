@@ -6,12 +6,13 @@ import { auth } from '../core/auth.js';
 import { logoEl } from '../core/brand.js';
 import { renderMarkdown } from '../ai/markdown.js';
 import { viewUrl } from '../core/views.js';
+import { locale } from '../core/i18n.js';
 
 if (viewUrl().searchParams.has('embed')) document.documentElement.classList.add('embed');
 initTheme();
 const root = document.getElementById('app');
 const KIND = { feature: 'New', improvement: 'Better', fix: 'Fix', security: 'Security', notice: 'Notice' };
-const when = (ms) => new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+const when = (ms) => new Date(ms).toLocaleDateString(locale(), { year: 'numeric', month: 'long', day: 'numeric' });
 let all = [];
 let filter = 'all';
 

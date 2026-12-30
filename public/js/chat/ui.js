@@ -13,11 +13,12 @@ import { createCallUI } from './ui-call.js';
 import { newChatDialog } from './ui-dialogs.js';
 import { clock } from './ui-message.js';
 
+const theirs = (text) => h('span', { translate: 'no' }, text);
 const preview = (c, me) => {
   const m = c.lastMessage;
   if (!m) return 'No messages yet';
-  const who = m.senderId === me ? 'You: ' : c.type === 'group' ? '' : '';
-  return `${who}${m.deleted ? 'Message deleted' : m.body || (m.attachment?.kind === 'voice' ? 'Voice message' : m.attachment ? `File: ${m.attachment.name}` : '')}`;
+  const said = m.deleted ? 'Message deleted' : m.body ? (m.type === 'system' ? m.body : theirs(m.body)) : m.attachment?.kind === 'voice' ? 'Voice message' : m.attachment ? ['File: ', theirs(m.attachment.name)] : '';
+  return m.senderId === me ? ['You: ', said] : said;
 };
 
 function blip() {
@@ -91,7 +92,7 @@ export async function createMessenger(root, { me, onUnread, notify }) {
     const c = chat.convs.get(m.conversationId);
     if (mine || viewing || c?.muted) return;
     if (prefs.get('chat.sounds')) blip();
-    if (prefs.get('chat.notifications')) notify?.({ title: chat.nameOf(m.senderId), body: (m.body || 'Sent an attachment').slice(0, 120), appId: 'messenger', onClick: () => openConv(m.conversationId) });
+    if (prefs.get('chat.notifications')) notify?.({ title: chat.nameOf(m.senderId), body: (m.body || 'Sent an attachment').slice(0, 120), theirs: m.type === 'system' ? [] : m.body ? ['title', 'body'] : ['title'], appId: 'messenger', onClick: () => openConv(m.conversationId) });
   });
   calls.on('incoming', (d) => { if (prefs.get('chat.sounds')) blip(); notify?.({ title: `${d.from.displayName} is calling`, body: d.video ? 'Video call' : 'Voice call', appId: 'messenger', silent: Boolean(d.silent) }); });
   paintList();

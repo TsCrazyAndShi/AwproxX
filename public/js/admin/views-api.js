@@ -35,7 +35,7 @@ export async function keysView(call) {
       } catch (e) { off.disabled = false; failed(e); }
     } }, 'Switch off');
     return h('div', { class: 'api-key' }, icon('key'),
-      h('div', { class: 'grow' }, h('strong', {}, k.name), ' ', h('span', { class: 'chip' }, PANELS[k.role].tag),
+      h('div', { class: 'grow' }, h('strong', { translate: 'no' }, k.name), ' ', h('span', { class: 'chip' }, PANELS[k.role].tag),
         h('div', { class: 'dim' }, `Made by ${k.by || 'the server key'}, ${timeAgo(k.createdAt)}. ${k.lastUsedAt ? `Last used ${timeAgo(k.lastUsedAt)}` : 'It was never used'}.`),
         k.works ? null : h('div', {}, `It does not work now: ${k.by || 'who made it'} is not an owner any more.`)), off);
   };

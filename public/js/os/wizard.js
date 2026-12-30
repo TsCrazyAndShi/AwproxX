@@ -13,7 +13,7 @@ import { createConnectPanel } from '../proxy/connect-panel.js';
 import { runtime } from '../proxy/runtime.js';
 import { profiles } from '../proxy/profiles.js';
 import { APPS, appTile } from './apps.js';
-import { profile } from './profile.js';
+import { profile, keep } from './profile.js';
 import { wallpaperCss, WALLPAPERS } from './wallpapers.js';
 import { wallpaperPicker } from './apps/settings.js';
 import { miniDesktop } from './mini.js';
@@ -23,7 +23,11 @@ const TOTAL = 8;
 function row(label, desc, control) {
   return h('div', { class: 'wiz-row' }, h('div', { class: 'grow' }, h('div', { class: 'wiz-label' }, label), desc ? h('div', { class: 'wiz-desc' }, desc) : null), control);
 }
-const flip = (id, label, desc) => row(label, desc, toggle({ checked: prefs.get(id), label, onChange: (v) => prefs.set(id, v) }));
+const flip = (id, label, desc) => {
+  const t = toggle({ checked: prefs.get(id), label, onChange: (v) => prefs.set(id, v) });
+  const off = prefs.on(`change:${id}`, (v) => { if (t.isConnected) t.input.checked = v; else off(); }); // another region has another clock
+  return row(label, desc, t);
+};
 const pick = (id, label, desc) => row(label, desc, selectInput({ options: SETTINGS_BY_ID.get(id).options, value: prefs.get(id), label, onChange: (v) => prefs.set(id, v) }));
 const rows = (...list) => h('div', { class: 'wiz-rows' }, list);
 
@@ -70,7 +74,7 @@ export function runWizard(root) {
       paintPerson = () => {
         const u = auth.user && !auth.user.isGuest ? auth.user : null;
         const name = u?.displayName || draft.displayName || profile.data.displayName || 'Guest';
-        mount(card, avatarEl(u || { displayName: name, avatarColor: profile.data.avatarColor }, { size: 'lg' }), h('strong', {}, name), h('span', {}, profile.data.deviceName));
+        mount(card, avatarEl(u || { displayName: name, avatarColor: profile.data.avatarColor }, { size: 'lg' }), h('strong', { translate: keep(name) }, name), h('span', { translate: 'no' }, profile.data.deviceName));
       };
       paintPerson();
       return h('div', { class: 'wiz-hello' }, h('div', { class: 'wiz-time small' }, formatTime(new Date())), card);
@@ -92,7 +96,7 @@ export function runWizard(root) {
       {
         id: 'welcome', title: 'Welcome', sub: 'A desktop in your browser: web, files, notes, games and chat, with a proxy you control. First, your language and region.', show: clock,
         render: () => rows(
-          pick('appearance.locale', 'Language and region', 'How dates, times and numbers look. The interface text itself is English.'),
+          pick('appearance.locale', 'Language and region', 'The language of AWprox, and how dates, times and numbers look.'),
           flip('appearance.clock24', '24-hour clock'),
           flip('events.epilepsy', 'Epilepsy mode', 'Blocks admin screen effects such as Disto and Disco on this device, and turns off animations. You can change it any time in Settings, Live events.')),
       },

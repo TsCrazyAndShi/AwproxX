@@ -159,9 +159,8 @@ export class Desktop extends Emitter {
   proxy() {
     for (const w of this.proxies.keys()) if (w.closed) this.proxies.delete(w);
     const best = [{ status: runtime.status, latencyMs: runtime.latencyMs, via: runtime.profile?.id }, ...this.proxies.values()].sort((a, b) => (RANK[b.status] || 0) - (RANK[a.status] || 0))[0];
-    const via = { tor: ' through Tor', i2p: ' through I2P' }[best.via] || '';
-    const ms = best.latencyMs != null ? `, ${best.latencyMs} ms` : '';
-    const text = { ready: `Proxy connected${via}${ms}`, degraded: 'Proxy: connection lost, trying again', starting: 'Proxy: connecting', error: 'Proxy: not connected', idle: 'Proxy: starts with the Browser' }[best.status] || 'Proxy';
+    const label = { tor: 'Proxy connected through Tor', i2p: 'Proxy connected through I2P' }[best.via] || 'Proxy connected';
+    const text = { ready: best.latencyMs != null ? `${label} · ${best.latencyMs} ms` : label, degraded: 'Proxy: connection lost, trying again', starting: 'Proxy: connecting', error: 'Proxy: not connected', idle: 'Proxy: starts with the Browser' }[best.status] || 'Proxy';
     return { ready: best.status === 'ready', status: best.status, latencyMs: best.latencyMs, text };
   }
 
@@ -275,10 +274,10 @@ export class Desktop extends Emitter {
   closeAll() { this.closePopover(); this.start.close(); }
   showKeys() { this.closeAll(); showKeys(); }
 
-  /** Show an OS notification. Respects Do not disturb (still kept in the notification list). */
-  notify({ title, body = '', appId = '', onClick, silent = false }) {
+  /** Show an OS notification. Respects Do not disturb (still kept in the notification list). `theirs`: 'title' and 'body', when they are somebody's name and words. */
+  notify({ title, body = '', appId = '', onClick, silent = false, theirs = [] }) {
     const app = APP_BY_ID.get(appId) || null;
-    const n = { id: uid('n_'), title, body, at: Date.now(), app, onClick, read: false };
+    const n = { id: uid('n_'), title, body, theirs, at: Date.now(), app, onClick, read: false };
     this.notifications.unshift(n);
     this.notifications.length = Math.min(this.notifications.length, 50);
     this.renderStatusRight();
@@ -286,7 +285,7 @@ export class Desktop extends Emitter {
     if (this.dnd || silent) return n;
     playSound('notify');
     if (this.popover?.kind === 'notifications') return n; // it shows in the list
-    const el = h('button', { class: 'os-toast', type: 'button', onclick: () => { el.remove(); n.read = true; this.renderStatusRight(); onClick?.(); } }, app ? appTile(app, 34) : icon('bell'), h('div', { class: 'grow' }, h('div', { class: 'os-n-title' }, title), body ? h('div', { class: 'muted os-n-body' }, body) : null));
+    const el = h('button', { class: 'os-toast', type: 'button', onclick: () => { el.remove(); n.read = true; this.renderStatusRight(); onClick?.(); } }, app ? appTile(app, 34) : icon('bell'), h('div', { class: 'grow' }, h('div', { class: 'os-n-title', translate: theirs.includes('title') ? 'no' : null }, title), body ? h('div', { class: 'muted os-n-body', translate: theirs.includes('body') ? 'no' : null }, body) : null));
     this.toasts.prepend(el);
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), motionOn() ? 340 : 250); }, 5200);
     return n;
@@ -342,7 +341,7 @@ export class Desktop extends Emitter {
       const badge = this.badges.get(id);
       el.classList.toggle('running', wins.length > 0);
       el.classList.toggle('active', wins.some((w) => w.id === this.wm.activeId));
-      el.setAttribute('aria-label', [el.app.name, wins.length ? `${wins.length} window${wins.length === 1 ? '' : 's'}` : '', badge ? `${badge} new` : ''].filter(Boolean).join(', '));
+      el.setAttribute('aria-label', [el.app.name, wins.length ? `${wins.length} window${wins.length === 1 ? '' : 's'}` : '', badge ? `${badge} new` : ''].filter(Boolean).join(' · '));
       el.querySelector('.os-badge')?.remove();
       if (badge) el.append(h('span', { class: 'os-badge' }, badge > 99 ? '99+' : String(badge)));
     });
@@ -375,7 +374,7 @@ export class Desktop extends Emitter {
     const box = h('div', { class: 'os-peek', onpointerenter: () => clearTimeout(this.peekLeave), onpointerleave: () => { point(null); this.hidePeekSoon(); } }, wins.map((w) => h('div', { class: `os-peek-card ${w.id === this.wm.activeId ? 'on' : ''}`, onpointerenter: () => point(w.state.minimized ? null : w) },
       appTile(el.app, 26), h('span', { class: 'grow truncate' }, w.title || el.app.name),
       h('button', { class: 'os-peek-open', type: 'button', 'aria-label': `Open ${w.title || el.app.name}`, onclick: () => { this.hidePeek(); this.wm.focus(w.id); } }),
-      h('button', { class: 'os-peek-x', type: 'button', 'aria-label': `Close ${w.title || el.app.name}`, onclick: () => { this.wm.close(w.id); if (this.wm.byApp(id).length) this.peek(el, id); else this.hidePeek(); } }, icon('x')))));
+      h('button', { class: 'os-peek-x', type: 'button', 'aria-label': `Close window: ${w.title || el.app.name}`, onclick: () => { this.wm.close(w.id); if (this.wm.byApp(id).length) this.peek(el, id); else this.hidePeek(); } }, icon('x')))));
     this.root.append(box);
     const r = el.getBoundingClientRect();
     box.style.left = `${Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, r.left + r.width / 2 - box.offsetWidth / 2))}px`;
@@ -443,7 +442,7 @@ export class Desktop extends Emitter {
     const r = el.getBoundingClientRect();
     const byItself = id !== 'viewer'; // that one only opens with a file
     const items = [
-      byItself ? { label: wins.length ? 'New window' : `Open ${app.name}`, icon: 'plus', onClick: () => this.launch(id, {}, { fresh: true }) } : null,
+      byItself && !(app.single && wins.length) ? { label: wins.length ? 'New window' : `Open ${app.name}`, icon: 'plus', onClick: () => this.launch(id, {}, { fresh: true }) } : null,
       ...wins.map((w, i) => ({ label: `${w.title || app.name}${wins.length > 1 ? ` (${i + 1})` : ''}`, icon: 'monitor', onClick: () => this.wm.focus(w.id) })),
       { separator: true },
       byItself ? { label: this.pinned().includes(id) ? 'Unpin from taskbar' : 'Pin to taskbar', icon: 'pin', onClick: () => this.togglePin(id) } : null,
@@ -475,13 +474,13 @@ export class Desktop extends Emitter {
   }
 
   // ================================================================= launching apps
-  /** Opens an app, or focuses its window. `fresh` forces a new window. */
+  /** Opens an app, or focuses its window. `fresh` forces a new window, except for an app that has only one (`single`). */
   async launch(id, args = {}, { fresh = false } = {}) {
     const app = APP_BY_ID.get(id);
     if (!app) return null;
     this.closePopover();
     const existing = this.wm.byApp(id);
-    if (existing.length && !fresh) {
+    if (existing.length && (!fresh || app.single)) {
       const win = existing[existing.length - 1];
       this.wm.focus(win.id);
       win.app?.onLaunchArgs?.(args);
@@ -619,6 +618,7 @@ export class Desktop extends Emitter {
 
   /** The staff panel joined or left the app list: pin it once for new staff, then repaint. */
   appsChanged() {
+    for (const w of [...this.wm.list]) if (!APP_BY_ID.has(w.appId)) this.wm.close(w.id); // the staff panel and the IDE go with the sign-in
     if (APP_BY_ID.has('staff') && !local.get('os.staffPinned')) {
       local.set('os.staffPinned', true);
       const now = prefs.get('dock.pinned');

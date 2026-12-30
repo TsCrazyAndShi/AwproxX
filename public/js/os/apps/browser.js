@@ -19,7 +19,7 @@ export function mount(body, ctx) {
   }, 1200);
   const offDl = downloads.on('change', () => {
     const latest = downloads.all()[0];
-    if (latest && Date.now() - latest.startedAt < 2500) ctx.os.desktop.notify({ title: 'Download started', body: latest.name, appId: 'browser', silent: !ctx.isActive?.() ? false : true });
+    if (latest && Date.now() - latest.startedAt < 2500) ctx.os.desktop.notify({ title: 'Download started', body: latest.name, theirs: ['body'], appId: 'browser', silent: !ctx.isActive?.() ? false : true });
   });
   return {
     destroy() { clearTimeout(loadTimer); clearInterval(poll); offDl(); frame.src = 'about:blank'; },

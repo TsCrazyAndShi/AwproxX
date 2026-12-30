@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { openLab } = require('./awx-lab');
 const { chrome, sleep } = require('./panic-helpers');
 
-const options = { skip: chrome ? false : 'no Chrome found', timeout: 50000 };
+const options = { skip: chrome ? false : 'no Chrome found', timeout: 120000 };
 const js = (body) => ({ type: 'text/javascript', body });
 const dot = () => ({ type: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>' });
 

@@ -20,6 +20,13 @@ test('AWprox OS setup', { skip: chrome ? false : 'no Chrome found', timeout: 120
     await page.evaluate(() => document.querySelector('.wiz-row [aria-label="24-hour clock"]').click());
     await page.waitForFunction(() => /^\d{1,2}:\d{2}$/.test(document.querySelector('.wiz-time').textContent));
     assert.match(await clock(), /^\d{1,2}:\d{2}$/, 'the picture follows');
+    const pick = (v) => page.$eval('.wiz-row select', (e, x) => { e.value = x; e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+    const other = await open({ profile: null, wait: '.wiz' }); // the switch goes with the region until somebody turns it
+    await other.$eval('.wiz-row select', (e) => { e.value = 'de-DE'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+    await other.waitForFunction(() => document.querySelector('.wiz-title').textContent === 'Willkommen');
+    assert.equal(await other.$eval('.wiz-row input[type=checkbox]', (e) => e.checked), true, '24 hours in Germany');
+    await other.close();
+    await pick('en-US');
     await next(page); await at(page, 2);
     await page.$eval('#wiz-device', (e) => { e.value = 'no spaces allowed'; e.dispatchEvent(new Event('input')); });
     await next(page);

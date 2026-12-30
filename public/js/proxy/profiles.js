@@ -54,11 +54,11 @@ class Profiles extends Emitter {
     return { id: TOR_ID, name: 'Through Tor', builtIn: true, tor: true, route: 'axt', available: !why, unavailableReason: why };
   }
 
-  /** "Through I2P": like Tor, never falls back to the direct connection. */
+  /** "Through I2P": like Tor, never falls back to the direct connection. `out`: what leads from there to ordinary websites now ('' for nothing). */
   i2p() {
     const info = this.info;
-    const why = !auth.isAccount ? 'Sign in to use I2P.' : !info?.i2p ? 'I2P is not set up on this server.' : info.i2p.ok !== true ? 'I2P is not reachable on the server right now.' : '';
-    return { id: I2P_ID, name: 'Through I2P', builtIn: true, i2p: true, route: 'axi', available: !why, unavailableReason: why };
+    const why = !auth.isAccount ? 'Sign in to use I2P.' : !info?.i2p ? 'I2P is not set up on this server.' : info.i2p.ok === null ? 'I2P is still starting on the server. That can take a few minutes.' : !info.i2p.ok ? 'I2P is not reachable on the server right now.' : '';
+    return { id: I2P_ID, name: 'Through I2P', builtIn: true, i2p: true, route: 'axi', available: !why, unavailableReason: why, out: info?.i2p?.out || '' };
   }
 
   all() {

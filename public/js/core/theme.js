@@ -5,14 +5,10 @@ import { initCloak, cloakActive } from './cloak.js';
 import { initPanic } from './panic.js';
 import { registerCloakSync, registerSettingsSync } from './sync-data.js';
 import { isTop } from './views.js';
+import { locale, startLanguage } from './i18n.js';
 
+export { locale };
 let started = false;
-
-export function locale() {
-  const v = prefs.get('appearance.locale');
-  if (v !== 'auto') return v;
-  try { return Intl.getCanonicalLocales(navigator.language)[0]; } catch { return undefined; /* "en-US@posix", on some Linux: as the browser likes it */ }
-}
 
 export function formatTime(date = new Date(), { seconds = false } = {}) {
   return date.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit', second: seconds ? '2-digit' : undefined, hour12: !prefs.get('appearance.clock24') });
@@ -56,9 +52,7 @@ export function initTheme() {
     const go = () => import('./live.js').then((m) => m.startLive()).catch(() => {});
     if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 2500 }); else setTimeout(go, 1200);
   }
-  prefs.watch('appearance.locale', () => {
-    root.lang = locale().split('-')[0];
-  });
+  startLanguage();
   prefs.watch('performance.fps', (on) => setFpsCounter(on));
 }
 

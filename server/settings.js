@@ -46,7 +46,7 @@ const HELP = {
   PROXY_DNS_TTL: 'seconds a website\'s address is remembered',
   TOR_SOCKS: 'npm runs the Tor that npm installed, host:port uses yours, empty turns Tor off',
   I2P_SAM: 'npm runs i2pd (64-bit Windows), host:port uses your router, empty turns I2P off',
-  I2P_OUTPROXY: 'the I2P name that leads to ordinary websites',
+  I2P_OUTPROXY: 'what leads from I2P to ordinary websites, in the order it is tried: I2P names, tor, or none',
   DATABASE_URL: 'postgres://... or mysql://..., empty for SQLite',
   DATABASE_WAIT_SECONDS: 'how long a start waits for the database server',
   DATA_DIR: 'the folder for the database, uploads and caches',
@@ -123,4 +123,4 @@ function list(env, group = '') {
   });
 }
 
-module.exports = { KNOWN, GROUPS, HIDDEN, clean, problems, list };
+module.exports = { KNOWN, GROUPS, HIDDEN, OTHERS, clean, problems, list };

@@ -37,8 +37,8 @@ export const VIEWS = {
   apps: appsView,
   async reports(call, done) {
     const { reports } = await call('/reports');
-    const who = (u) => (u ? `${u.displayName || u.username || 'user'}` : '-');
-    return section('Open reports', table([['When', (r) => timeAgo(r.createdAt)], ['Reason', (r) => h('div', {}, h('strong', {}, r.reason), r.details ? h('div', { class: 'dim' }, r.details) : null)], ['Reporter', (r) => who(r.reporter)], ['About', (r) => (r.messageId ? 'A message' : who(r.target))],
+    const who = (u) => h('span', { translate: 'no' }, u ? u.displayName || u.username || 'user' : '-');
+    return section('Open reports', table([['When', (r) => timeAgo(r.createdAt)], ['Reason', (r) => h('div', {}, h('strong', {}, r.reason), r.details ? h('div', { class: 'dim', translate: 'no' }, r.details) : null)], ['Reporter', (r) => who(r.reporter)], ['About', (r) => (r.messageId ? 'A message' : who(r.target))],
       ['', (r) => h('div', { class: 'row-actions' }, btn('Dismiss', () => done(call(`/reports/${r.id}/resolve`, { method: 'POST', body: { action: 'none', resolution: 'Dismissed' } }), 'Report closed')), r.messageId ? btn('Delete message', () => done(call(`/reports/${r.id}/resolve`, { method: 'POST', body: { action: 'delete_message', resolution: 'Message removed' } }), 'Message deleted'), 'btn-danger') : null, btn('Suspend user 24h', () => done(call(`/reports/${r.id}/resolve`, { method: 'POST', body: { action: 'ban_24h', resolution: 'User suspended' } }), 'User suspended'), 'btn-danger'))]], reports, 'No open reports.'));
   },
 };

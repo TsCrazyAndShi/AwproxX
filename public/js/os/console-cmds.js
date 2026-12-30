@@ -212,7 +212,7 @@ const network = (id, name) => Object.assign(async ([what = 'status']) => {
   if (what !== 'status') throw new Error(`usage: ${id} [status | on | off | test]`);
   return [
     here(`${name} is ${profiles.activeId() === id ? 'on' : 'off'} in this browser.${p.available ? '' : ` ${p.unavailableReason}`}`),
-    server(!info ? `Not reachable: ${profiles.infoError}` : !info[id] ? `${name} is not set up. The server's owner can: ${CLI} -- ${id}` : `${name} is set up and ${info[id].ok === true ? 'reachable' : 'not reachable right now'}.`),
+    server(!info ? `Not reachable: ${profiles.infoError}` : !info[id] ? `${name} is not set up. The server's owner can: ${CLI} -- ${id}` : `${name} is set up and ${info[id].ok === true ? 'reachable' : 'not reachable right now'}.${id === 'i2p' && info.i2p.ok ? ` Ordinary websites leave I2P through ${info.i2p.out === 'tor' ? 'Tor' : info.i2p.out || 'nothing right now: no out-proxy answers'}.` : ''}`),
   ];
 }, { hints: ([what]) => (what ? [] : ['status', 'on', 'off', 'test']) });
 

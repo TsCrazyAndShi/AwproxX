@@ -6,6 +6,7 @@ import { toast, modal, confirmDialog, selectInput } from '../core/ui.js';
 import { registerSettingRenderer, registerSettingAction } from './settings-panel.js';
 import { viewUrl, setViewUrl } from '../core/views.js';
 import { PANELS } from '../admin/menu.js';
+import { locale } from '../core/i18n.js';
 
 /** Round avatar: uploaded image when there is one, otherwise a coloured tile with initials. */
 const OG_TAG = { tag: 'OG', colors: ['#38bdf8', '#0369a1'], title: 'Here since versions 1.0.0 - 1.1.0' };
@@ -157,7 +158,7 @@ export function accountChip({ onSignedIn } = {}) {
   const btn = h('button', { class: 'btn btn-ghost', type: 'button' });
   const paint = () => {
     if (!auth.ready) { btn.replaceChildren(h('span', { class: 'spinner' })); return; }
-    if (auth.user) btn.replaceChildren(avatarEl(auth.user, { size: 'sm' }), h('span', { class: 'truncate hide-sm' }, auth.user.displayName));
+    if (auth.user) btn.replaceChildren(avatarEl(auth.user, { size: 'sm' }), h('span', { class: 'truncate hide-sm', translate: 'no' }, auth.user.displayName));
     else btn.replaceChildren(icon('user'), h('span', { class: 'hide-sm' }, auth.offline ? 'Server offline' : 'Sign in'));
     btn.title = auth.user ? `${auth.user.displayName} (${auth.user.isGuest ? 'guest' : '@' + auth.user.username})` : auth.offline ? auth.error : 'Sign in or create an account';
   };
@@ -188,7 +189,7 @@ registerSettingRenderer('account', () => {
         h('button', { class: 'btn btn-primary', type: 'button', onclick: () => openAuthDialog() }, 'Sign in or create account')));
     }
     return mount(root,
-      h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '1rem' } }, avatarEl(u, { size: 'lg' }), h('div', { class: 'grow' }, h('div', { style: { fontWeight: 650, fontSize: '1.05rem' } }, u.displayName, userTags(u)), h('div', { class: 'muted' }, u.isGuest ? 'Guest session (expires after a few days)' : `@${u.username}${u.email ? ` · ${u.email}` : ''}`), h('div', { class: 'row', style: { marginTop: '0.4rem' } }, u.isGuest ? h('span', { class: 'chip warn' }, 'Guest') : h('span', { class: 'chip ok' }, 'Account'), u.role === 'admin' ? h('span', { class: 'chip accent' }, 'Administrator') : null))),
+      h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '1rem' } }, avatarEl(u, { size: 'lg' }), h('div', { class: 'grow' }, h('div', { style: { fontWeight: 650, fontSize: '1.05rem' }, translate: 'no' }, u.displayName, userTags(u)), h('div', { class: 'muted' }, u.isGuest ? 'Guest session (expires after a few days)' : `@${u.username}${u.email ? ` · ${u.email}` : ''}`), h('div', { class: 'row', style: { marginTop: '0.4rem' } }, u.isGuest ? h('span', { class: 'chip warn' }, 'Guest') : h('span', { class: 'chip ok' }, 'Account'), u.role === 'admin' ? h('span', { class: 'chip accent' }, 'Administrator') : null))),
       h('div', { class: 'row', style: { flexWrap: 'wrap' } },
         h('button', { class: 'btn', type: 'button', onclick: openProfileEditor }, icon('edit'), 'Edit profile'),
         u.isGuest ? h('button', { class: 'btn btn-primary', type: 'button', onclick: () => openAuthDialog({ tab: 'signup' }) }, icon('user-plus'), 'Create account') : h('button', { class: 'btn', type: 'button', onclick: openPasswordDialog }, icon('key'), 'Change password'),
@@ -202,7 +203,7 @@ registerSettingRenderer('account', () => {
 registerSettingAction('sessions', async () => {
   if (!auth.user) throw new Error('Sign in first.');
   const { sessions } = await auth.sessions();
-  const rows = sessions.map((s) => h('tr', {}, h('td', {}, s.current ? h('span', { class: 'chip ok' }, 'This device') : ''), h('td', { class: 'muted', style: { fontSize: '0.8rem' } }, (s.userAgent || 'Unknown device').slice(0, 60)), h('td', { class: 'mono dim', style: { fontSize: '0.78rem' } }, s.ip), h('td', { class: 'dim', style: { fontSize: '0.78rem' } }, new Date(s.lastSeenAt).toLocaleString())));
+  const rows = sessions.map((s) => h('tr', {}, h('td', {}, s.current ? h('span', { class: 'chip ok' }, 'This device') : ''), h('td', { class: 'muted', style: { fontSize: '0.8rem' } }, (s.userAgent || 'Unknown device').slice(0, 60)), h('td', { class: 'mono dim', style: { fontSize: '0.78rem' } }, s.ip), h('td', { class: 'dim', style: { fontSize: '0.78rem' } }, new Date(s.lastSeenAt).toLocaleString(locale()))));
   modal(h('div', { class: 'stack-sm' }, h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ['', 'Device', 'IP', 'Last active'].map((x) => h('th', {}, x)))), h('tbody', {}, rows))), {
     title: 'Signed-in devices', width: 'min(42rem, 100%)',
     actions: [{ label: 'Sign out other devices', danger: true, async onClick() { if (await confirmDialog({ title: 'Sign out other devices?', confirmText: 'Sign out others', danger: true })) { await auth.revokeOthers(); toast('Other devices were signed out', { type: 'ok' }); return true; } return false; } }, { label: 'Close', primary: true }],

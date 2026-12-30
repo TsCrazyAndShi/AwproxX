@@ -25,7 +25,7 @@ function roleCell(u, you, call, done) {
 }
 
 const peopleRows = (users, you, call, done) => table([
-  ['User', (u) => h('div', {}, h('strong', {}, u.displayName || u.username), ...userTags({ tags: u.tags }), h('div', { class: 'dim' }, `@${u.username}${u.isGuest ? ' (guest)' : ''}`))],
+  ['User', (u) => h('div', {}, h('strong', { translate: 'no' }, u.displayName || u.username), ...userTags({ tags: u.tags }), h('div', { class: 'dim' }, `@${u.username}${u.isGuest ? ' (guest)' : ''}`))],
   ['Email', (u) => (u.email ? u.email : h('span', { class: 'dim' }, 'none'))],
   ['Role', (u) => roleCell(u, you, call, done)],
   ['Status', (u) => (u.bannedUntil > Date.now() ? h('span', { class: 'chip err' }, 'Suspended') : Number(u.mutedUntil) > Date.now() ? h('span', { class: 'chip warn' }, 'Muted') : h('span', { class: 'chip ok' }, 'Active'))],
@@ -83,7 +83,7 @@ export const staffViews = {
     const { updates, kinds } = await call('/updates');
     return section('Update log', h('div', { class: 'row', style: { marginBottom: '0.6rem', gap: '0.6rem' } }, btn('New update', () => composer({ call, done, kinds }), 'btn-primary'), h('a', { class: 'btn btn-sm', href: '/', 'data-app': 'updates', onclick: (e) => { e.preventDefault(); openUpdateLog(); } }, 'View public page')),
       table([['When', (u) => timeAgo(u.createdAt)], ['Type', (u) => h('span', { class: 'chip' }, KIND[u.kind] || u.kind)],
-        ['Update', (u) => h('div', {}, h('strong', {}, `${u.pinned ? 'Pinned: ' : ''}${u.title}`), u.version ? h('span', { class: 'dim' }, ` v${u.version}`) : null)], ['By', (u) => u.authorName || '-'],
-        ['', (u) => (u.canEdit ? h('div', { class: 'row-actions' }, btn('Edit', () => composer({ call, done, kinds, existing: u })), btn('Delete', async () => { if (await confirmDialog({ title: 'Delete this update?', body: u.title, confirmText: 'Delete', danger: true })) done(call(`/updates/${u.id}`, { method: 'DELETE' }), 'Update deleted'); }, 'btn-danger')) : '')]], updates, 'Nothing posted yet.'));
+        ['Update', (u) => h('div', {}, h('strong', {}, u.pinned ? 'Pinned: ' : '', h('span', { translate: 'no' }, u.title)), u.version ? h('span', { class: 'dim' }, ` v${u.version}`) : null)], ['By', (u) => h('span', { translate: 'no' }, u.authorName || '-')],
+        ['', (u) => (u.canEdit ? h('div', { class: 'row-actions' }, btn('Edit', () => composer({ call, done, kinds, existing: u })), btn('Delete', async () => { if (await confirmDialog({ title: 'Delete this update?', body: h('p', { class: 'muted', translate: 'no' }, u.title), confirmText: 'Delete', danger: true })) done(call(`/updates/${u.id}`, { method: 'DELETE' }), 'Update deleted'); }, 'btn-danger')) : '')]], updates, 'Nothing posted yet.'));
   },
 };

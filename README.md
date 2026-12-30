@@ -37,6 +37,8 @@ Service workers, camera and microphone need **HTTPS or localhost**. For a real d
 | `npm run db:check` | Tries the database and says in plain words what is wrong |
 | `npm run test:databases` | The server tests on SQLite, PostgreSQL and MySQL/MariaDB, with the ones it finds here |
 | `npm run nginx -- --check` | Tries the nginx configuration with the nginx on this computer |
+| `npm run passcode -- <username>` | Sets an owner's passcode for the IDE ([docs/IDE.md](docs/IDE.md)) |
+| `npm run languages` | What the interface's seven languages lack |
 
 **On a server behind a Cloudflare Tunnel or nginx**, put these in `.env` and restart:
 
@@ -149,17 +151,19 @@ AWprox can send browsing through the Tor network, so websites see a Tor exit ins
 
 ## I2P
 
-AWprox can also send browsing through the I2P network: `.i2p` sites open, and other sites go through an I2P outproxy.
+AWprox can also send browsing through the I2P network: `.i2p` sites open, and other websites through a way out of it.
 
 - **Setup on Windows:** `I2P_SAM=npm` (as in `.env.example`). No npm package ships an I2P router (unlike Tor), so AWprox downloads the official i2pd build itself the first time it starts (`server/i2p-process.js`, about 5 MB from i2pd's GitHub release), checks it against the SHA-512 the i2pd team publishes, and unpacks it into `data/i2pd/bin`. It runs with its own data in `data/i2pd/data` and only its SAM bridge open, on free local ports: no web console, HTTP or SOCKS proxy, UPnP or transit traffic for others. AWprox restarts it if it stops and stops it on shutdown; one left running by a killed server is stopped at the next start. Joining the I2P network takes a few minutes after the first start.
 - **Setup on Linux:** i2pd has no ready-made Linux build to download, so install it (`sudo apt install i2pd`, SAM is on at `127.0.0.1:7656` by default) and set `I2P_SAM=127.0.0.1:7656`. Any router you run yourself works the same way; with Java I2P, turn on the SAM application bridge first. Empty turns I2P off.
 - **When an antivirus removes i2pd** (Microsoft Defender has called it `Trojan:Win32/Kepavll!rfn`): AWprox says so in its log and leaves I2P off. Another way on Windows is [Java I2P](https://geti2p.net/en/download): install it, start **SAM application bridge** at `http://127.0.0.1:7657/configclients` (tick "Run at Startup" too), then set `I2P_SAM=127.0.0.1:7656` and restart AWprox.
-- **How it works:** the AWprox engine's third address space, `/axi/` (`server/awx-engine.js` with `server/i2p.js`), through the `@diva.exchange/i2p-sam` package (pinned in `package.json`). `.i2p` names go to the router as names. Every other site goes through the outproxy (`I2P_OUTPROXY`, default `exit.stormycloud.i2p`) as an HTTP CONNECT tunnel. Nothing is looked up on this server, and cookies of I2P pages are kept under `/axi/`.
-- **Slow by design of the library:** `@diva.exchange/i2p-sam` builds a new I2P session, with new tunnels, for every connection. That takes about 5 to 60 seconds each time, so pages through I2P load slowly (one page opens many connections). Expect minutes, not seconds, for a full page.
+- **How it works:** the AWprox engine's third address space, `/axi/` (`server/awx-engine.js` with `server/i2p.js`), through the `@diva.exchange/i2p-sam` package (pinned in `package.json`). `.i2p` names go to the router as names. Nothing is looked up on this server, and cookies of I2P pages are kept under `/axi/`.
+- **Ordinary websites** are not in I2P, so they are reached by the first way out that answers (`I2P_OUTPROXY`, in this order): the out-proxies `exit.stormycloud.i2p` (I2P's own default) and `purokishi.i2p`, as HTTP CONNECT tunnels, then **Tor**, when this server has it. The two are asked for by address, because a router that has just been installed knows no names yet. The connection panel says which way is in use. Never straight: with no way out they do not open. `I2P_OUTPROXY=none` leaves only `.i2p` sites.
+- **Names of the other network:** `.onion` sites open in I2P mode too, through Tor, and `.i2p` sites in Tor mode, through I2P, when the server has both. Without either, nobody else is asked about such a name.
+- **Speed:** all connections share one I2P session, whose tunnels are built when AWprox starts (seconds to minutes). After that a connection takes a few seconds, so pages are slower than straight ones. The session asks for the keys and encryption of today (Ed25519; ML-KEM with X25519, or X25519 for older routers); without that a router takes those of 2003, which out-proxies do not speak.
 - **In the browser:** open the connection panel and turn on **Through I2P**. Every tab then goes through I2P, and the chip starts with "I2P". When I2P cannot be used, the switch says why.
 - **The same terms as Tor:** signed-in accounts only (checked on every request and connection), never falls back to direct, the same destination rules, and the same per-address limits.
-- **"Is I2P working?"** The server opens a session to the outproxy at start and every 5 minutes (every minute while it fails, since a router that just started needs a few minutes to join the network), and the browser shows the answer.
-- Outproxies are run by volunteers: few, slow, and sometimes down. `.i2p` sites do not need one.
+- **"Is I2P working?"** The server asks at start and every 5 minutes (every minute while it fails, since a router that just started needs a few minutes to join the network): does the router build tunnels, and which out-proxy answers? The browser shows the answer.
+- Out-proxies are run by volunteers: few, slow, and sometimes down. `.i2p` sites do not need one.
 
 ## AI: free OpenRouter models
 
@@ -322,6 +326,19 @@ Sign in with a real account and your data is stored under that **account on the 
 | Alt+F, Alt+M, Alt+W | Maximize, minimize, close |
 | Alt+1 to 9, Alt+L, Alt+/ | Taskbar apps, lock, the whole list |
 | Alt+T, Alt+Shift+T, Alt+Shift+A | Browser: new tab, reopen a tab, search tabs |
+
+## Languages
+
+AWprox OS speaks English, German, French, Spanish, Portuguese (Brazil), Italian, Dutch and Japanese: Settings > Appearance > Language and region, or the first step of the setup. *Match my browser* takes the browser's language when AWprox has it. Dates, numbers and the clock follow the region (the clock until you choose one), and Start, Settings and Files search in the chosen language as well as in English.
+
+- Every text in the code is English. `public/js/core/i18n.js` exchanges it on its way to the screen with the dictionary in `public/js/lang/`, so no call has to know about languages. What people wrote themselves (messages, names, files, pages) stays as it is: `THEIRS` in that file lists where it is, `translate="no"` marks single places. In a sentence the slot says it: `{}` stays (a person, a file), `{~}` is exchanged too (an app, a role, an error), `{#}` is a number; `scripts/languages.js` tells them apart by the code that fills them (`OURS`).
+- `npm run languages` reads the code and says which texts a language lacks; `-- --list de` lists them, `-- --add de file.json` puts translations in. A test fails when a language lacks more than 2 of 100.
+- The translations were made by a language model and looked at on the main screens, not checked by native speakers.
+- Still English on purpose: the terminals and consoles, names of games, sounds and screen effects, messages from the staff, websites, XDS Global and the Chromebook-style screen.
+
+## The owner's IDE
+
+Owners have an IDE in AWprox OS: the server's files, a search, an editor, terminals and a restart. It always asks for the owner's passcode, which is set in the server's own terminal, and needs websites on an address of their own. [docs/IDE.md](docs/IDE.md) has the rules and the reasons.
 
 ## App features
 

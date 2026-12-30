@@ -21,10 +21,16 @@
     "build:movies": "node scripts/build-movies.js",
     "entry-phrase": "node scripts/set-entry-phrase.js",
     "init-env": "node scripts/init-env.js",
-    "set-role": "node scripts/set-role.js"
+    "set-role": "node scripts/set-role.js",
+    "passcode": "node scripts/passcode.js",
+    "languages": "node scripts/languages.js"
   },
   "dependencies": {
     "@diva.exchange/i2p-sam": "5.5.2",
+    "@lydell/node-pty": "^1.1.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "ace-builds": "^1.45.2",
     "better-sqlite3": "^13.2.0",
     "compression": "^1.8.2",
     "cors": "^2.8.6",

@@ -12,6 +12,7 @@ import { shortcuts, shortcutIcon } from './shortcuts.js';
 import { statusInfo } from './connect-panel.js';
 import { aboutPage } from './about-page.js';
 import { staffMessageCard } from '../ui/staff-messages.js';
+import { locale } from '../core/i18n.js';
 
 function pageShell(title, subtitle, ...body) {
   return h('div', { class: 'pb-page-inner' }, h('header', { class: 'pb-page-head' }, h('h1', {}, title), subtitle ? h('p', { class: 'muted' }, subtitle) : null), ...body);
@@ -121,11 +122,11 @@ function historyPage(ctx) {
     }
     const list = h('div', { class: 'pb-list' });
     for (const [day, items] of groups) {
-      list.appendChild(h('div', { class: 'pb-list-group' }, new Date(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })));
+      list.appendChild(h('div', { class: 'pb-list-group' }, new Date(day).toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' })));
       for (const e of items) {
         list.appendChild(
           h('div', { class: 'pb-item' },
-            h('span', { class: 'dim mono pb-time' }, new Date(e.visitedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })),
+            h('span', { class: 'dim mono pb-time' }, new Date(e.visitedAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })),
             siteIcon(e.url, { size: 18, title: e.title }),
             h('button', { class: 'pb-link grow', type: 'button', onclick: () => ctx.navigate(e.url) }, h('span', { class: 'truncate' }, e.title || e.url), h('span', { class: 'dim truncate' }, hostOf(e.url))),
             h('button', { class: 'btn btn-ghost btn-icon btn-sm', type: 'button', 'data-tip': 'Remove', onclick: () => history.remove(e.id) }, icon('x')),
@@ -241,7 +242,7 @@ function diagnosticsPage(ctx) {
         data
           ? h('div', { class: 'card' }, h('table', { class: 'table' }, h('tbody', {}, data.items.map((i) => h('tr', {}, h('td', { style: { width: '2rem' } }, h('span', { class: `dot ${i.ok === true ? 'ok' : i.ok === false ? 'err' : ''}` })), h('td', {}, i.label), h('td', { class: 'muted mono', style: { wordBreak: 'break-all' } }, i.detail))))))
           : h('div', { class: 'skeleton', style: { height: '12rem' } }),
-        data?.logs.length ? h('div', { class: 'card', style: { marginTop: '1rem' } }, h('h3', { style: { marginBottom: '0.5rem' } }, 'Recent log'), h('pre', { class: 'pb-log' }, data.logs.map((l) => `${new Date(l.t).toLocaleTimeString()}  ${l.message}`).join('\n'))) : null,
+        data?.logs.length ? h('div', { class: 'card', style: { marginTop: '1rem' } }, h('h3', { style: { marginBottom: '0.5rem' } }, 'Recent log'), h('pre', { class: 'pb-log' }, data.logs.map((l) => `${new Date(l.t).toLocaleTimeString(locale())}  ${l.message}`).join('\n'))) : null,
       ),
     );
   }

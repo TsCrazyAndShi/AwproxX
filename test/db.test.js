@@ -174,6 +174,18 @@ async function checks(t, server, dialect, done) {
     });
   }
 
+  if (dialect === 'mysql') {
+    await t.test('a MySQL that has only just started lets AWprox in', async () => { // MySQL 8 wants more from the first sign-in than from those after it
+      await servers.statement(server.url, 'FLUSH PRIVILEGES'); // it forgets who has been there, as when it starts
+      await (await openDatabase(config, quiet)).close();
+      if (/^MariaDB/.test(db.label)) return;
+      const far = here.url.replace('127.0.0.1', '[::ffff:127.0.0.1]'); // the same server, under an address that does not look like this computer's
+      await servers.statement(server.url, 'FLUSH PRIVILEGES');
+      await assert.rejects(openDatabase(at(far), quiet), /only over an encrypted connection/, 'the password does not travel in the open');
+      await (await openDatabase(at(`${far}?sslmode=no-verify`), quiet)).close();
+    });
+  }
+
   await t.test('the whole server runs on it: accounts, saves from several devices at once, chat', async () => {
     const fresh = await empty();
     const problems = [];
@@ -248,6 +260,12 @@ test('an encrypted MySQL connection checks the certificate and the name in it, u
   assert.deepEqual(['', 'disable', 'require', 'verify-full', 'no-verify'].map(tlsFor), [undefined, undefined, { rejectUnauthorized: true, verifyIdentity: true }, { rejectUnauthorized: true, verifyIdentity: true }, { rejectUnauthorized: false }]);
 });
 
+test('without encryption MySQL 8 gets a password from this computer only', () => {
+  const { onThisComputer } = require('../server/db/mysql');
+  for (const host of ['localhost', '127.0.0.1', '127.0.1.1', '::1']) assert.ok(onThisComputer(host), host);
+  for (const host of ['mysql', 'db.example', '10.0.0.5', '192.168.1.2', '127.0.0.1.example.com', 'localhost.example.com', '::ffff:10.0.0.5', '']) assert.ok(!onThisComputer(host), host);
+});
+
 test('the usual mistakes are explained in words', () => {
   const pg = at('postgres://sam:secret-pw@db.example:5432/awprox');
   const my = at('mysql://sam:secret-pw@db.example:3306/awprox');
@@ -257,7 +275,8 @@ test('the usual mistakes are explained in words', () => {
     [pg, { code: '3D000', message: 'database "awprox" does not exist' }, /CREATE DATABASE awprox/],
     [pg, { code: '28000', message: 'no pg_hba.conf entry for host "1.2.3.4", user "sam", database "awprox", no encryption' }, /sslmode=require/],
     [pg, { code: 'SELF_SIGNED_CERT_IN_CHAIN', message: 'self-signed certificate in certificate chain' }, /sslmode=no-verify/],
-    [my, { errno: 1045, code: 'ER_ACCESS_DENIED_ERROR', message: 'Access denied' }, /password/i],
+    [my, { errno: 1045, code: 'ER_ACCESS_DENIED_ERROR', message: 'Access denied' }, /password.*REQUIRE SSL.*sslmode=/i],
+    [my, { code: 'PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED', message: 'Server requested authentication using caching_sha2_password, which needs the RSA public key.' }, /only over an encrypted connection.*sslmode=require.*sslmode=no-verify/],
     [my, { errno: 1698, code: 'ER_ACCESS_DENIED_NO_PASSWORD_ERROR', message: 'Access denied' }, /CREATE USER/],
     [my, { errno: 1049, code: 'ER_BAD_DB_ERROR', message: "Unknown database 'awprox'" }, /CREATE DATABASE awprox CHARACTER SET utf8mb4/],
     [my, { code: 'HANDSHAKE_NO_SSL_SUPPORT', message: 'Server does not support secure connection' }, /no encryption\. Take sslmode out/],

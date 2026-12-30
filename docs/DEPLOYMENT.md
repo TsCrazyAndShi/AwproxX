@@ -165,7 +165,7 @@ Then in the browser: sign in, open a website, send a message. The startup consol
 | --- | --- |
 | Everybody shares one limit, or `address` is 127.0.0.1 | `TRUST_PROXY` is wrong; the server log names the right value |
 | Chat reconnects all the time | A proxy in between drops `Upgrade`; compare with the generated file |
-| 502 | The app is not running: `journalctl -u awprox -n 50` |
+| "Back in a moment" that stays, or 502 | The app is not running: `journalctl -u awprox -n 50` |
 | 413 on an upload in chat | `CHAT_MAX_UPLOAD_MB` was raised without `client_max_body_size` |
 | Websites do not open, the rest works | `web.xdsglobal.com` has no DNS record or certificate |
 | `cannot load certificate` and `Permission denied` in nginx's error log | D without the last commands there |
@@ -178,10 +178,15 @@ Then in the browser: sign in, open a website, send a message. The startup consol
 cd /opt/awprox-x && git pull && npm ci --omit=dev && sudo -u awprox npm run db:check && sudo systemctl restart awprox
 ```
 
-`db:check` says which changes the new version will make to the tables. They are made at the start, one server at a time. Take a copy first: `data/` for SQLite, `pg_dump` or `mysqldump` for the others.
+`db:check` says which changes the new version will make to the tables. They are made at the start, one server at a time. Take a copy first: the folder `data/` for SQLite, else
+
+```bash
+pg_dump -h 127.0.0.1 -U awprox awprox > copy.sql                                                        # PostgreSQL
+mysqldump --single-transaction --no-tablespaces -h 127.0.0.1 -u awprox -p awprox > copy.sql          # MySQL, MariaDB
+```
 
 ## What was checked
 
 - All generated files with nginx's own parser library (crossplane), and by a test that compares them with the generator. The checker gixy names two things: `$ssl_protocol` and `$ssl_curve` in a header (OpenSSL writes them, no visitor can), and a hint of low importance about HTTP/2.
-- The app behind a stand-in proxy that sends exactly these headers: pages, sign-up, a website at its own address, WebSockets, `/api/connection`.
-- **Not checked:** `nginx -t` with a real nginx, certbot, Cloudflare, Docker, systemd, and the server behind xdsglobal.com. `npm run nginx -- --check` and `sudo nginx -t` are the first things to run there.
+- With the real nginx 1.30.9 (OpenSSL 3.5) in front of the app, on Windows, with certificates of its own: `test/nginx.test.js` starts it and goes through HTTPS, HTTP/2, the redirects, other names, the key exchange, forged addresses, the tunnel's entrance, a website piece by piece in both directions, WebSockets, sign-up, chat and a restart. Pages in Chrome the same way.
+- **Not checked:** nginx on Linux, certbot, Cloudflare, Docker, systemd, and the server behind xdsglobal.com. `npm run nginx -- --check` and `sudo nginx -t` are the first things to run there.

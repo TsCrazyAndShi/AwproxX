@@ -96,7 +96,7 @@ test('both Docker files start the same app, need a password and name no setting 
   const app = (text) => /\n {2}app:\n[\s\S]*?\n\n/.exec(text)[0].split('\n').filter((l) => !/DATABASE_URL|depends_on/.test(l)).join('\n');
   assert.equal(app(pg), app(my));
   assert.match(pg, /DATABASE_URL: postgres:\/\/awprox:\$\{POSTGRES_PASSWORD:\?[^}]+\}@postgres:5432\/awprox/);
-  assert.match(my, /DATABASE_URL: mysql:\/\/awprox:\$\{MYSQL_PASSWORD:\?[^}]+\}@mysql:3306\/awprox/);
+  assert.match(my, /DATABASE_URL: mysql:\/\/awprox:\$\{MYSQL_PASSWORD:\?[^}]+\}@mysql:3306\/awprox\?sslmode=no-verify /, 'MySQL 8 wants encryption from another computer, and a container is one');
   assert.doesNotMatch(my, /POSTGRES|postgres/);
   assert.deepEqual(require('../server/settings').problems({ POSTGRES_PASSWORD: 'x', MYSQL_PASSWORD: 'x' }), []);
 });

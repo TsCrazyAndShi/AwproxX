@@ -74,8 +74,11 @@ async function mysql() {
   else if (EXE) { fs.mkdirSync(data); await run(path.join(bin, 'mysql_install_db.exe'), [`--datadir=${data}`, '--silent']); }
   else await run(find('mariadb-install-db', [bin, '/usr/bin', path.join(base, 'scripts')]) + '/mariadb-install-db', ['--no-defaults', `--datadir=${data}`, '--auth-root-authentication-method=normal', '--skip-test-db']);
   const port = await freePort();
-  const stop = await boot(server, ['--no-defaults', `--datadir=${data}`, `--port=${port}`, '--bind-address=127.0.0.1', ...(EXE ? ['--console'] : [`--socket=${dir}/s`]), ...(maria ? [] : ['--mysqlx=OFF'])], port, dir);
-  return { url: `mysql://root@127.0.0.1:${port}/`, stop };
+  const stop = await boot(server, ['--no-defaults', `--datadir=${data}`, `--port=${port}`, '--bind-address=127.0.0.1', ...(EXE ? ['--console'] : [`--socket=${dir}/s`]), ...(maria ? [] : ['--mysqlx=OFF', ...(EXE ? ['--no-monitor'] : [])])], port, dir); // for Windows MySQL starts a second process, which kill() would leave running
+  // A normal account with a password, as people have: MySQL 8 signs those in differently from a root without one.
+  const root = `mysql://root@127.0.0.1:${port}/`;
+  for (const sql of ["CREATE USER 'tester'@'%' IDENTIFIED BY 'p@ss#w/rd'", "GRANT ALL ON *.* TO 'tester'@'%'"]) await statement(root, sql);
+  return { url: root.replace('root', 'tester:p%40ss%23w%2Frd'), stop };
 }
 
 /** Runs one statement on the server itself, outside AWprox. */
@@ -86,7 +89,7 @@ async function statement(url, sql) {
     await c.connect();
     try { return (await c.query(sql)).rows; } finally { await c.end(); }
   }
-  const c = await require('mysql2/promise').createConnection(url);
+  const c = await require('mysql2/promise').createConnection({ uri: url, allowPublicKeyRetrieval: true });
   try { return (await c.query(sql))[0]; } finally { await c.end(); }
 }
 
@@ -100,4 +103,4 @@ async function freshDatabase(server) {
   return { name, url: url.href, drop: () => statement(server, `DROP DATABASE IF EXISTS ${name}${/^postgres/.test(server) ? ' WITH (FORCE)' : ''}`) };
 }
 
-module.exports = { postgres, mysql, statement, freshDatabase };
+module.exports = { postgres, mysql, statement, freshDatabase, boot, freePort };

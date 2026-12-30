@@ -28,12 +28,19 @@ const ddl = (sql) => sql
 /** `sslmode`, the same words as in a PostgreSQL address. The driver checks the name in the certificate only when asked to. */
 const tlsFor = (sslmode) => (!sslmode || sslmode === 'disable' ? undefined : sslmode === 'no-verify' ? { rejectUnauthorized: false } : { rejectUnauthorized: true, verifyIdentity: true });
 
+/**
+ * MySQL 8 wants a password under a key it sends when somebody signs in. On this computer nobody can put another key in its place;
+ * from any other computer the password goes over an encrypted connection (sslmode), or the driver refuses.
+ */
+const onThisComputer = (host) => /^(?:localhost|127(?:\.\d{1,3}){3}|::1)$/i.test(host);
+
 function open({ databaseUrl }, log) {
   const mysql = require('mysql2/promise');
   const u = parse(databaseUrl);
   const database = decodeURIComponent(u.pathname.slice(1));
+  const host = u.hostname.replace(/^\[|\]$/g, '') || 'localhost';
   const pool = mysql.createPool({
-    host: u.hostname.replace(/^\[|\]$/g, '') || 'localhost',
+    host,
     port: Number(u.port) || 3306,
     user: decodeURIComponent(u.username),
     password: decodeURIComponent(u.password),
@@ -45,6 +52,7 @@ function open({ databaseUrl }, log) {
     idleTimeout: 30_000,
     connectTimeout: 15_000,
     ssl: tlsFor(u.searchParams.get('sslmode')),
+    allowPublicKeyRetrieval: onThisComputer(host),
   });
   pool.on('connection', (c) => { for (const sql of SESSION) c.query(sql, (err) => { if (err) { log?.error?.('[db] MySQL refused a session setting:', err.message); c.destroy(); } }); });
 
@@ -107,4 +115,4 @@ function open({ databaseUrl }, log) {
   };
 }
 
-module.exports = { open, ddl, tlsFor };
+module.exports = { open, ddl, tlsFor, onThisComputer };

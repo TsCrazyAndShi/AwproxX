@@ -173,21 +173,35 @@ function installed(bin = 'nginx') {
   return version ? { version, openssl: /running with OpenSSL (\d+\.\d+\.\d+)/.exec(text)?.[1] || /built with OpenSSL (\d+\.\d+\.\d+)/.exec(text)?.[1] || '' } : null;
 }
 
-/** Lets nginx itself read the configuration (`nginx -t`) in a temporary folder, with a throwaway certificate and high ports, so no root is needed and nothing running is touched. */
+/**
+ * Puts the configuration into `dir` so that it can run there without root: for this computer only, on other ports, with
+ * throwaway certificates instead of Let's Encrypt's. Returns nginx's main file.
+ */
+function trial(text, dir, { http = 18080, https = 18443, names = [], main = '' } = {}) {
+  const here = (name) => path.join(dir, name).replaceAll('\\', '/'); // in nginx's files \n is a new line, also in C:\new
+  for (const name of new Set([...names, ...Array.from(text.matchAll(/\/etc\/letsencrypt\/live\/([\w.-]+)\//g), (m) => m[1])])) {
+    const { key, cert } = selfSigned([name, `www.${name}`, `web.${name}`]);
+    fs.mkdirSync(here(`live/${name}`), { recursive: true });
+    fs.writeFileSync(here(`live/${name}/privkey.pem`), key);
+    fs.writeFileSync(here(`live/${name}/fullchain.pem`), cert);
+  }
+  fs.mkdirSync(here('logs')); // nginx for Windows opens a log there before it reads anything
+  const six = Object.values(os.networkInterfaces()).flat().some((a) => a.address === '::1') ? '[::1]' : '[::]'; // a server with IPv6 switched off has no ::1, yet nginx starts there
+  fs.writeFileSync(here('site.conf'), text
+    .replaceAll('/etc/letsencrypt/live', here('live'))
+    .replace('/var/www/letsencrypt', here('webroot'))
+    .replace(/listen (\[::\]:)?(80|443)\b/g, (_all, v6, port) => `listen ${v6 ? six : '127.0.0.1'}:${port === '80' ? http : https}`)
+    .replaceAll('/dev/null', process.platform === 'win32' ? 'nul' : '/dev/null'));
+  fs.writeFileSync(here('nginx.conf'), `${main}pid ${here('nginx.pid')};\nerror_log stderr;\nevents {}\nhttp {\n  access_log off;\n${['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi'].map((n) => `  ${n}_temp_path ${here(n)};`).join('\n')}\n  include ${here('site.conf')};\n}\n`);
+  return here('nginx.conf');
+}
+
+/** Lets nginx itself read the configuration (`nginx -t`) in a temporary folder. Nothing that is running is touched. */
 function tryOut(text, bin = 'nginx') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'awx-nginx-'));
   try {
-    const { key, cert } = selfSigned();
-    fs.writeFileSync(path.join(dir, 'key.pem'), key);
-    fs.writeFileSync(path.join(dir, 'cert.pem'), cert);
-    const site = text
-      .replace(/(ssl_certificate(?:_key)?)\s+\/[^;]+;/g, (_all, word) => `${word} ${dir}/${word.endsWith('key') ? 'key' : 'cert'}.pem;`)
-      .replace(/listen (\[::\]:)?(80|443)\b/g, (_all, v6 = '', port) => `listen ${v6}${18000 + Number(port)}`)
-      .replace('root /var/www/letsencrypt', `root ${dir}`);
-    fs.writeFileSync(path.join(dir, 'site.conf'), site);
-    fs.writeFileSync(path.join(dir, 'nginx.conf'), `pid ${dir}/nginx.pid;\nerror_log stderr;\nevents {}\nhttp {\n  access_log off;\n${['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi'].map((n) => `  ${n}_temp_path ${dir}/${n};`).join('\n')}\n  include ${dir}/site.conf;\n}\n`);
-    const r = spawnSync(bin, ['-t', '-p', dir, '-c', path.join(dir, 'nginx.conf')], { encoding: 'utf8' });
-    return { ok: r.status === 0, said: `${r.stdout || ''}${r.stderr || ''}${r.error?.message || ''}`.replaceAll(dir, '').trim() };
+    const r = spawnSync(bin, ['-t', '-p', dir, '-c', trial(text, dir)], { encoding: 'utf8' });
+    return { ok: r.status === 0, said: `${r.stdout || ''}${r.stderr || ''}${r.error?.message || ''}`.replaceAll(dir.replaceAll('\\', '/'), '').trim() };
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -221,4 +235,4 @@ function main() {
 
 if (require.main === module) { try { main(); } catch (err) { console.error(err.message); process.exitCode = 1; } }
 
-module.exports = { render, installed, tryOut, NEWEST };
+module.exports = { render, installed, trial, tryOut, NEWEST };

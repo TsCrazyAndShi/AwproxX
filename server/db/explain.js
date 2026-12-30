@@ -35,12 +35,13 @@ function advice(err, { data }) {
   if (/ALTNAME|altnames/.test(code + msg)) return `The connection is encrypted, but the server's certificate is for another name than ${u.hostname}. Put the name it is for into DATABASE_URL or, if you trust this server, ?sslmode=no-verify at the end.`;
   if (/SELF_SIGNED|self.signed|UNABLE_TO_(GET|VERIFY)|unable to (get|verify)|CERT_|certificate has expired|HANDSHAKE_SSL|ERR_TLS/.test(code + msg)) return 'The connection is encrypted, but the server\'s certificate is not from a known authority. If you trust this server, put ?sslmode=no-verify at the end of DATABASE_URL.';
   if (/no encryption|SSL (off|required)|SECURE_TRANSPORT|insecure transport/i.test(code + msg)) return 'The server only takes encrypted connections. Put ?sslmode=require at the end of DATABASE_URL.';
-  if (code === '28P01' || code === '28000' || err.errno === 1045) return `Wrong user name or password for "${user}". Characters such as @ : / # in the password must be written as %40 %3A %2F %23.`;
+  if (code === 'PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED') return 'From another computer MySQL 8 takes a password only over an encrypted connection. Put ?sslmode=require at the end of DATABASE_URL or, if its certificate is its own and you trust this server, ?sslmode=no-verify.';
+  if (code === '28P01' || code === '28000' || err.errno === 1045) return `Wrong user name or password for "${user}". Characters such as @ : / # in the password must be written as %40 %3A %2F %23.${mysql ? ' An account made with REQUIRE SSL needs ?sslmode=require (or no-verify) at the end.' : ''}`;
   if (err.errno === 1698) return `"${user}" may only sign in from the server's own command line. Make an account for AWprox: CREATE USER 'awprox'@'localhost' IDENTIFIED BY '...'; GRANT ALL ON ${db}.* TO 'awprox'@'localhost';`;
   if (code === '3D000') return `That database does not exist yet. Make it once: CREATE DATABASE ${db} OWNER "${user}";`;
   if (err.errno === 1049) return `That database does not exist yet. Make it once: CREATE DATABASE ${db} CHARACTER SET utf8mb4;`;
   if (code === '42501') return `"${user}" may not create tables (since PostgreSQL 15 only the owner may). Run this once in that database as an administrator: GRANT ALL ON SCHEMA public TO "${user}";`;
-  if (err.errno === 1044 || err.errno === 1142) return `"${user}" may not use that database. Run once as root: GRANT ALL ON ${db}.* TO '${user}';`;
+  if (err.errno === 1044 || err.errno === 1142) return `"${user}" may not use that database, or it does not exist yet. Run once as root: CREATE DATABASE IF NOT EXISTS ${db} CHARACTER SET utf8mb4; GRANT ALL ON ${db}.* TO '${user}';`;
   if (err.errno === 1153) return 'The server refuses statements this long. Set max_allowed_packet=16M under [mysqld] in my.cnf (my.ini on Windows) and restart it.';
   if (/53300|ER_CON_COUNT_ERROR/.test(code)) return 'The server has no connection left. Close other programs that use it, or raise max_connections.';
   if (/PROTOCOL_CONNECTION_LOST|ECONNRESET|unexpected|HANDSHAKE/i.test(code + msg)) return `The other side is not ${name}, or it closed the connection. ${name}'s usual port is ${port}${mysql ? ', PostgreSQL\'s 5432' : ', MySQL\'s 3306'}.`;
@@ -50,7 +51,7 @@ function advice(err, { data }) {
 /** One message for the log: which database, what it said, and what to do. */
 function explain(err, config) {
   const kind = config.data.kind === 'sqlite' ? 'SQLite' : USUAL[config.data.kind][0];
-  const said = err.message || (err.errors || []).map((e) => e.message).join('; ') || String(err); // Node reports two refused addresses as one error without a message
+  const said = (err.code === 'PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED' ? err.message.split('. ')[0] : err.message) || (err.errors || []).map((e) => e.message).join('; ') || String(err); // Node reports two refused addresses as one error without a message
   const fix = advice(err, config);
   return `The database could not be opened (${kind}, ${where(config)}): ${said}${fix ? `\n  -> ${fix}` : ''}`;
 }

@@ -64,8 +64,7 @@ function build() {
   async function renameChat(c) {
     if (abort) return;
     const name = await promptDialog({ title: 'Rename chat', value: c.title, okText: 'Rename', validate: (v) => (v.trim() ? null : 'Enter a name.') });
-    c = store.state.chats.find((x) => x.id === c.id) || c; // as it is now: another tab may have saved meanwhile
-    if (name && name.trim()) { c.title = name.trim().slice(0, 80); c.updated = Date.now(); store.save(); paintList(); }
+    if (name && name.trim()) { store.rename(c.id, name.trim().slice(0, 80)); paintList(); }
   }
 
   function exportChat(c) {

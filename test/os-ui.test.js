@@ -93,45 +93,48 @@ test('os: desktop, terminal and task manager', { skip: chrome ? false : 'no Chro
     const page = await open('/os');
     await page.evaluate(() => window.__os.desktop.launch('terminal'));
     await page.waitForSelector('.term-input');
-    const run = async (cmd) => { await page.type('.term-input', cmd); await page.keyboard.press('Enter'); await sleep(350); };
+    const run = async (cmd) => { await page.type('.term-input', cmd); await page.keyboard.press('Enter'); };
     const text = () => page.evaluate(() => document.querySelector('.term-out').innerText);
+    /** Types a line and waits for its whole answer: a string is all of it, a pattern is somewhere in it. */
+    const gives = async (cmd, want, why) => {
+      const n = await page.evaluate(() => document.querySelectorAll('.term-row').length);
+      await run(cmd);
+      let got;
+      for (let i = 0; i < 80; i++) {
+        got = await page.evaluate((k) => [...document.querySelectorAll('.term-row')].slice(k + 1).map((e) => e.innerText).join('\n'), n);
+        if (typeof want === 'string' ? got === want : want.test(got)) return;
+        await sleep(100);
+      }
+      assert.equal(got, want, why || cmd);
+    };
     await run('mkdir Desktop/Games');
     await run('echo hello world > Desktop/hi.txt');
-    await run('cat Desktop/hi.txt');
-    assert.match(await text(), /hello world/);
+    await gives('cat Desktop/hi.txt', 'hello world');
     await page.waitForFunction(() => [...document.querySelectorAll('.dicon-label')].some((e) => e.textContent === 'hi.txt') && [...document.querySelectorAll('.dicon-label')].some((e) => e.textContent === 'Games'));
     assert.equal(await page.evaluate(() => [...document.querySelectorAll('.dicon')].find((d) => d.textContent === 'hi.txt').querySelector('img')?.getAttribute('src')), '/img/apps/file.webp', 'files on the desktop show a page picture');
-    await run('rm Desktop');
-    assert.match(await text(), /protected/);
-    await run('nonsense');
-    assert.match(await text(), /command not found/);
+    await gives('rm Desktop', /protected/);
+    await gives('nonsense', /command not found/);
     await run('open calculator');
     await page.waitForFunction(() => window.__os.desktop.wm.byApp('calculator').length === 1);
-    await run('ps');
-    assert.match(await text(), /calculator/);
+    await gives('ps', /calculator/);
     await run('kill calculator');
     await page.waitForFunction(() => window.__os.desktop.wm.byApp('calculator').length === 0);
     await run('theme crimson');
-    assert.equal(await page.evaluate(() => document.documentElement.dataset.accent), 'crimson');
+    await page.waitForFunction(() => document.documentElement.dataset.accent === 'crimson');
     // The shell: pipes, > and >> from any command, && (stops after a failure) and ; (goes on), and text tools.
-    const out = async (cmd) => {
-      const n = await page.evaluate(() => document.querySelectorAll('.term-row').length);
-      await run(cmd);
-      return page.evaluate((k) => [...document.querySelectorAll('.term-row')].slice(k + 1).map((e) => e.innerText).join('\n'), n);
-    };
-    assert.equal(await out('echo b > Desktop/abc.txt && echo a >> Desktop/abc.txt; echo c >> Desktop/abc.txt'), '');
-    assert.equal(await out('cat Desktop/abc.txt | sort'), 'a\nb\nc');
-    assert.equal(await out('cat Desktop/abc.txt|sort -r|head -n 2'), 'c\nb');
-    assert.equal(await out('grep -v b Desktop/abc.txt | wc -l'), '2');
-    assert.equal(await out('grep -i A Desktop/abc.txt'), 'a');
-    assert.equal(await out('ls Desktop > Desktop/list.txt && cat Desktop/list.txt | grep abc'), 'abc.txt');
-    assert.equal(await out('cat nothing.txt && echo no; echo yes'), 'nothing.txt: no such file or directory\nyes');
-    assert.equal(await out('echo "a | b; c > d"'), 'a | b; c > d', 'quoted operators are text');
-    assert.equal(await out('find / -name "*.txt" | grep abc'), '/Desktop/abc.txt');
-    assert.match(await out('tree Desktop'), /^\/Desktop\n(.*\n)*[├└]── abc\.txt/);
-    assert.equal(await out('calc (1 + 2) * 3^2'), '27');
-    assert.equal(await out('!!'), 'calc (1 + 2) * 3^2\n27', 'repeats the last command');
-    assert.match(await out('calc 2 +'), /Missing value|Incomplete/);
+    await gives('echo b > Desktop/abc.txt && echo a >> Desktop/abc.txt; echo c >> Desktop/abc.txt; echo done', 'done');
+    await gives('cat Desktop/abc.txt | sort', 'a\nb\nc');
+    await gives('cat Desktop/abc.txt|sort -r|head -n 2', 'c\nb');
+    await gives('grep -v b Desktop/abc.txt | wc -l', '2');
+    await gives('grep -i A Desktop/abc.txt', 'a');
+    await gives('ls Desktop > Desktop/list.txt && cat Desktop/list.txt | grep abc', 'abc.txt');
+    await gives('cat nothing.txt && echo no; echo yes', 'nothing.txt: no such file or directory\nyes');
+    await gives('echo "a | b; c > d"', 'a | b; c > d', 'quoted operators are text');
+    await gives('find / -name "*.txt" | grep abc', '/Desktop/abc.txt');
+    await gives('tree Desktop', /^\/Desktop\n(.*\n)*[├└]── abc\.txt/);
+    await gives('calc (1 + 2) * 3^2', '27');
+    await gives('!!', 'calc (1 + 2) * 3^2\n27', 'repeats the last command');
+    await gives('calc 2 +', /Missing value|Incomplete/);
     // Tab completes a command name, also after a pipe; Ctrl+C drops the line; history is kept for next time.
     await page.type('.term-input', 'neof');
     await page.keyboard.press('Tab');

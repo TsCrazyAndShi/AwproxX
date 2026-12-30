@@ -8,7 +8,7 @@ services:
     env_file: .env
     environment: # these count more than .env
       NODE_ENV: production
-      DATABASE_URL: mysql://awprox:${MYSQL_PASSWORD:?put MYSQL_PASSWORD into .env}@mysql:3306/awprox
+      DATABASE_URL: mysql://awprox:${MYSQL_PASSWORD:?put MYSQL_PASSWORD into .env}@mysql:3306/awprox?sslmode=no-verify # encrypted, or MySQL 8 takes no password from another computer; the certificate is its own
       HOST: 0.0.0.0 # inside the container; "ports" below keeps it to this computer
       PORT: "8080"
       DATA_DIR: /app/data

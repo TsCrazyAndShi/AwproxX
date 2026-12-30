@@ -23,7 +23,7 @@ const os = require('node:os');
 const tls = require('node:tls');
 const zlib = require('node:zlib');
 const { Transform, pipeline } = require('node:stream');
-const { createGuard } = require('./net-guard.js');
+const { createGuard, onlyIn } = require('./net-guard.js');
 const { clientIp } = require('./client-ip.js');
 const { AwxCookies } = require('../public/ax/cookies.js'); // these two are also part of every page's own script
 const { AwxHtml } = require('../public/ax/html.js');
@@ -223,7 +223,7 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
   const turn = createLanes();
   const shared = createShared();
   const busy = new Map();
-  const sockets = new Map();
+  const sockets = new Map(); // visitor -> their open WebSockets
   const waiting = new Map(); // visitor -> bytes of files not all here yet
   const portOf = (u) => Number(u.port) || (/^(https|wss):$/.test(u.protocol) ? 443 : 80);
   const ipOf = (req) => clientIp(req.socket.remoteAddress, req.headers['x-forwarded-for'], config.trustProxy);
@@ -274,18 +274,24 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
     return (await signedIn(req).catch(() => false)) ? null : [403, `Sign in to use ${NETWORK[root]}.`];
   }
 
+  /** Why an address stays closed: the server's rules for addresses and, straight, names of Tor and I2P and, with PQC_MODE=pq, no encryption at all. */
+  function refusal(target, root) {
+    const why = guard.refusal(target.hostname, portOf(target));
+    if (why || root !== 'ax') return why;
+    const network = onlyIn(target.hostname);
+    if (network) return `only ${network} knows ${target.hostname}. Choose "Through ${network}" in the connection panel first`;
+    return target.protocol === 'http:' && pqc.active === 'pq' ? `${target.host} has no encryption (http://), and this server allows nothing without post-quantum encryption (PQC_MODE=pq)` : '';
+  }
   /** How to ask for something on a connection of its own, never a kept one. */
-  /** Why an address stays closed: the server's rules for addresses and, with PQC_MODE=pq, no encryption at all. */
-  const refusal = (target, root) => guard.refusal(target.hostname, portOf(target)) || (root === 'ax' && target.protocol === 'http:' && pqc.active === 'pq' ? `${target.host} has no encryption (http://), and this server allows nothing without post-quantum encryption (PQC_MODE=pq)` : '');
   const alone = (root, protocol) => (root === 'ax' ? { agent: false, lookup: guard.lookup, ...(protocol === 'https:' && pqc.options) } : { createConnection: agents[root][protocol].createConnection });
 
   /** At most PROXY_CONNECTIONS_PER_IP open WebSockets per internet address. */
   function limitConnections(req, socket) {
     const ip = ipOf(req);
-    const n = sockets.get(ip) || 0;
-    if (n >= pc.connectionsPerIp) return false;
-    sockets.set(ip, n + 1);
-    socket.once('close', () => { const left = (sockets.get(ip) || 1) - 1; if (left > 0) sockets.set(ip, left); else sockets.delete(ip); });
+    const mine = sockets.get(ip) || new Set();
+    if (mine.size >= pc.connectionsPerIp) return false;
+    sockets.set(ip, mine.add(socket));
+    socket.once('close', () => { mine.delete(socket); if (!mine.size) sockets.delete(ip); });
     return true;
   }
 
@@ -645,7 +651,7 @@ function createAwxEngine({ config, log = console, tor = null, i2p = null, signed
     return true;
   }
 
-  return { shouldRoute, handleRequest, handleUpgrade, place, guard, info: (req) => ({ enabled, web: place(req).web }), close: () => scripts.close() };
+  return { shouldRoute, handleRequest, handleUpgrade, place, guard, info: (req) => ({ enabled, web: place(req).web }), close: () => { scripts.close(); for (const mine of sockets.values()) for (const s of mine) s.destroy(); } };
 }
 
 module.exports = { createAwxEngine, createLanes, tunnelAgents };

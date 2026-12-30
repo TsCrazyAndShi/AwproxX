@@ -100,4 +100,7 @@ function createGuard({ allowPrivate = false, allowLoopback = false, allowDirectI
   return { allowedIp, refusal, lookup };
 }
 
-module.exports = { classify, createGuard };
+/** The network that alone knows a name ('Tor', 'I2P'), or ''. Asking any other name server would only tell it who looks for what (RFC 7686). */
+const onlyIn = (host) => ({ onion: 'Tor', i2p: 'I2P' })[/\.(onion|i2p)\.?$/i.exec(host)?.[1].toLowerCase()] || '';
+
+module.exports = { classify, createGuard, onlyIn };

@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { startTestServer, gotoApp } = require('./helpers');
 const { fakeOpenRouter } = require('./fake-openrouter');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && fs.existsSync(p));
 const KEY = 'sk-or-test-key-should-never-reach-a-browser';
@@ -184,6 +185,7 @@ test('ai ui: open in two tabs', { skip: chrome ? false : 'no Chrome found', time
     await ask(two, 'slow');
     await answered(one);
     await answered(two);
+    await Promise.all([listed(one, 'slow'), listed(two, 'quick')]);
     const now = await saved();
     assert.deepEqual([now.quick, now.slow], [['quick', 'Hello'], ['slow', 'Hello']]);
   });
@@ -195,9 +197,23 @@ test('ai ui: open in two tabs', { skip: chrome ? false : 'no Chrome found', time
     await ask(two, 'what else?');
     await answered(one);
     await answered(two);
+    await Promise.all([one, two].map((p) => p.waitForFunction(() => document.querySelectorAll('.ai-msg.user').length === 3, { polling }))); // each shows what the other said
     const said = (await saved()).quick; // in the order in which the answers came
     assert.deepEqual([said.length, said.filter((m) => m !== 'Hello').sort()], [6, ['and then?', 'quick', 'what else?']]);
-    await two.waitForFunction(() => document.querySelectorAll('.ai-msg.user').length === 3, { polling }); // and all of it is shown
+  });
+
+  await t.test('two tabs that save in the same millisecond both keep what they changed', async () => {
+    const together = (change) => { const at = Date.now() + 200; return Promise.all([one, two].map((p, i) => p.evaluate(change, at, i))); };
+    const titles = async () => { await sleep(300); const [a, b] = await Promise.all([one, two].map((p) => p.evaluate(() => JSON.parse(localStorage.getItem('awx.ai.v1')).chats.map((c) => c.title).sort()))); assert.deepEqual(a, b); return a.filter((x) => /^same/.test(x)); };
+    const add = async (when, i) => { const { store } = await import('/js/ai/store.js'); while (Date.now() < when); store.keep({ id: `same${i}`, title: `same ${i}`, messages: [{ role: 'user', content: 'x' }], updated: Date.now() }, 0); };
+    for (let n = 0; n < 3; n++) {
+      await together(add);
+      assert.deepEqual(await titles(), ['same 0', 'same 1'], 'both chats are there');
+      await together(async (when, i) => { const { store } = await import('/js/ai/store.js'); while (Date.now() < when); if (i) store.remove('same0'); else store.rename('same1', 'same new'); });
+      assert.deepEqual(await titles(), ['same new'], 'one is deleted, the other has its new name');
+      await one.evaluate(async () => (await import('/js/ai/store.js')).store.remove('same1'));
+      assert.deepEqual(await titles(), []);
+    }
   });
 
   await t.test('a chat gets its new name, although the other tab saves while the dialog is open', async () => {
@@ -220,6 +236,7 @@ test('ai ui: open in two tabs', { skip: chrome ? false : 'no Chrome found', time
     await press(two, 'New chat');
     await ask(two, 'the last one');
     await answered(two);
+    await listed(one, 'the last one');
     assert.deepEqual(Object.keys(await saved()).sort(), ['Trip', 'chat of tab one', 'quick', 'the last one']);
   });
 

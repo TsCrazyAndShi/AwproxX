@@ -9,7 +9,7 @@ DATABASE_URL=mysql://awprox:PASSWORD@127.0.0.1:3306/awprox       # MySQL 8.0.13+
 DATABASE_WAIT_SECONDS=30                                         # how long a start waits for a server that is still coming up
 ```
 
-Characters such as `@ : / # ?` in a password are written in URL code (`#` is `%23`). TLS to the database: `?sslmode=require` (its certificate and the name in it are checked), or `?sslmode=no-verify` for a server with a certificate of its own. An address AWprox cannot use stops the start with a reason; it never opens another database instead.
+Characters such as `@ : / # ?` in a password are written in URL code (`#` is `%23`). TLS to the database: `?sslmode=require` (its certificate and the name in it are checked), or `?sslmode=no-verify` for a server with a certificate of its own. MySQL 8 on another computer needs one of the two, because it takes a password only over an encrypted connection; on the same computer it does not. An address AWprox cannot use stops the start with a reason; it never opens another database instead.
 
 Making the database:
 
@@ -51,6 +51,7 @@ It uses database programs it finds on the computer, on ports and folders of its 
 | `ON CONFLICT`, `TEXT` keys, `key` as a column name | MySQL errors 1064 and 1170: no tables | One `upsert()` and one schema, translated per database (`server/db/`) |
 | Two first saves at the same moment on PostgreSQL | "duplicate key", answered as HTTP 500 | Saved once, the other tries again |
 | Search for people used `ESCAPE '\'` | Syntax error on MySQL | `ESCAPE '!'`, the same everywhere |
+| MySQL 8 sends a key for the password, and its driver refuses that without encryption | A normal account could not sign in, though the address was right | Accepted on the same computer; from another one the error says what to add |
 | Two servers starting on an empty database | Half-made tables | One waits for the other |
 
 ## Differences that are handled for you
@@ -60,4 +61,4 @@ Ids keep upper and lower case apart and sort byte by byte in all three. MySQL en
 ## Limits
 
 - There is no tool that moves data from one kind of database to another. Decide before people sign up, or move it with a tool such as pgloader.
-- Tested on SQLite, PostgreSQL 18.7 and MariaDB 10.4.24. **MySQL 8 itself was not available here**: its differences to MariaDB (`DEFAULT ('')` for text, reserved words, foreign keys written out) are handled from its manual and covered by the same code, but run `npm run db:check` first.
+- Tested on SQLite, PostgreSQL 18.7, MySQL 8.4.10 and MariaDB 10.4.24: every server test, and on MySQL also the steps above with a normal account, a server that goes away and comes back, and a copy put back.

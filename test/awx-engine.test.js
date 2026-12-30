@@ -145,6 +145,12 @@ test('awprox engine refuses this machine, private networks and addresses that ar
     assert.equal((await fetch(srv.base + ax(url))).status, 403, url);
   }
   assert.equal((await fetch(`${srv.base}/ax/${Buffer.from('ftp://example.com').toString('base64url')}/`)).status, 400);
+  // Names only Tor and I2P know: no other name server hears that somebody asked for them.
+  for (const [url, says] of [['http://hidden.onion/', /only Tor knows/], ['https://a.hidden.onion./x', /only Tor knows/], ['http://hidden.i2p/', /only I2P knows/]]) {
+    const r = await fetch(srv.base + ax(url));
+    assert.equal(r.status, 403, url);
+    assert.match(await r.text(), says);
+  }
 });
 
 test('awprox engine in Chrome', { skip: chrome ? false : 'no Chrome found', timeout: 180000 }, async (t) => {

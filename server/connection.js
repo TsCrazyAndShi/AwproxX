@@ -7,6 +7,7 @@
 const net = require('node:net');
 const { HttpError } = require('./util/validate');
 const { createLimiter } = require('./util/rate');
+const { onlyIn } = require('./net-guard');
 
 // Names nginx writes as a number when its OpenSSL is too old to know them (RFC 10024, draft-ietf-tls-mlkem).
 const GROUPS = { '0x11eb': 'SecP256r1MLKEM768', '0x11ec': 'X25519MLKEM768', '0x11ed': 'SecP384r1MLKEM1024', '0x0201': 'MLKEM768', '0x0202': 'MLKEM1024' };
@@ -39,7 +40,7 @@ function register(ctx) {
     if (!limiter.hit(req.ip).ok) throw new HttpError(429, 'rate_limited', 'Too many checks. Wait a moment.');
     const host = url.hostname.replace(/^\[|\]$/g, '');
     const port = Number(url.port) || 443;
-    const why = guard.refusal(host, port) || (/\.(?:onion|i2p)$/i.test(host) ? 'only Tor and I2P know that name, and nobody else is asked about it' : '');
+    const why = guard.refusal(host, port) || (onlyIn(host) && `only ${onlyIn(host)} knows that name, and nobody else is asked about it`);
     if (why) throw new HttpError(400, 'refused', `Refused: ${why}.`);
     const answer = await pqc.probe({ host, port, lookup: guard.lookup }).catch((err) => { throw new HttpError(400, err.code === 'EAWXBLOCKED' ? 'refused' : 'unreachable', err.code === 'EAWXBLOCKED' ? `Refused: ${err.message}.` : `${url.host} could not be reached (${err.code || err.message}).`); });
     res.set('Cache-Control', 'no-store').json({ host: url.host, ...answer });

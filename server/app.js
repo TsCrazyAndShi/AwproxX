@@ -278,8 +278,11 @@ async function createApp(overrides = {}) {
   }
 
   async function stop() {
-    // 1. Disconnect realtime clients first, while the database is still open for their disconnect handlers.
+    // 1. Disconnect realtime clients first, while the database is still open for their disconnect handlers. What else is under way has
+    //    a second to finish: a film or a website's WebSocket can go on for hours, and nobody could come in until then.
+    const cut = setTimeout(() => { awx.close(); server.closeAllConnections(); }, 1000);
     await new Promise((resolve) => io.close(() => resolve()));
+    clearTimeout(cut);
     await new Promise((resolve) => setTimeout(resolve, 60));
     // 2. Then stop modules and storage (reverse of start-up order).
     for (const fn of ctx.onClose.reverse()) {

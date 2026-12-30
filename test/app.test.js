@@ -2,7 +2,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const path = require('node:path');
+const { once } = require('node:events');
+const { WebSocket, WebSocketServer } = require('ws');
 const { startTestServer, client, FRAMED } = require('./helpers');
 
 test('app: public routes, pages and the admin guard stay in their lanes', async (t) => {
@@ -21,7 +24,6 @@ test('app: public routes, pages and the admin guard stay in their lanes', async 
   });
 
   await t.test('any domain pointed at the server works as itself: no redirect to one name, and its own origin is trusted', async () => {
-    const http = require('node:http');
     const as = (host, path, { method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {
       const r = http.request({ host: '127.0.0.1', port: srv.port, path, method, headers: { host, ...headers } }, (res) => { let t = ''; res.on('data', (d) => { t += d; }); res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text: t })); });
       r.on('error', reject);
@@ -138,4 +140,20 @@ test('app: no cloud gaming server', async (t) => {
   const c = client(srv.base);
   assert.equal((await c.get('/api/cloud/status')).status, 404);
   assert.equal((await c.get('/api/admin/cloud')).status, 403, 'unknown admin paths stay behind the admin guard');
+});
+
+test('app: a restart does not wait until films and WebSockets of websites are over', { timeout: 20_000 }, async (t) => {
+  const site = http.createServer((_req, res) => { res.writeHead(200, { 'content-type': 'video/mp4' }); res.write('x'); }); // and never the end
+  new WebSocketServer({ server: site });
+  await once(site.listen(0, '127.0.0.1'), 'listening');
+  t.after(() => { site.closeAllConnections(); site.close(); });
+  const srv = await startTestServer({ PROXY_ALLOW_LOOPBACK: 'true' });
+  const at = `${srv.base}/ax/${Buffer.from(`http://127.0.0.1:${site.address().port}`).toString('base64url')}/`;
+  assert.equal((await fetch(at)).status, 200);
+  const ws = new WebSocket(at.replace('http', 'ws'));
+  await once(ws, 'open');
+  const [from, closed] = [Date.now(), once(ws, 'close')];
+  await srv.stop();
+  assert.ok(Date.now() - from < 5000, `it took ${Date.now() - from} ms; cloud-server.js gives up after 10 seconds and skips the rest`);
+  await closed;
 });

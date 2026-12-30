@@ -93,7 +93,7 @@ test('the IDE', { skip: chrome ? false : 'no Chrome found', timeout: 180_000 }, 
   });
 
   await t.test('what is typed while a save is on its way counts as not saved', async () => {
-    await inIde(page, () => { const real = window.fetch; window.__late = 700; window.fetch = async (u, o) => { const r = await real(u, o); if (window.__late && o?.method === 'PUT') await new Promise((x) => { setTimeout(x, window.__late); }); return r; }; });
+    await inIde(page, () => { const real = window.fetch; window.__late = (_u, o) => o?.method === 'PUT'; window.fetch = async (u, o) => { const r = await real(u, o); if (window.__late(String(u), o)) await new Promise((x) => { setTimeout(x, 700); }); return r; }; }); // a slow connection, for what `late` names
     await atEnd();
     await page.keyboard.type(' first');
     await page.chord('Control', 'KeyS');
@@ -108,7 +108,7 @@ test('the IDE', { skip: chrome ? false : 'no Chrome found', timeout: 180_000 }, 
     await until(() => / fourth$/.test(read('server/hello.js')), 'both are saved, one after the other');
     await until(async () => !await dot(), 'and nothing is left');
     assert.equal(await page.$('.modal'), null, 'it is not somebody else who saved');
-    await inIde(page, () => { window.__late = 0; });
+    await inIde(page, () => { window.__late = () => false; });
   });
 
   await t.test('writing without saving counts as use, told to the server once a minute', async () => {
@@ -228,18 +228,21 @@ test('the IDE', { skip: chrome ? false : 'no Chrome found', timeout: 180_000 }, 
     assert.equal(await page.$('.ide-gate input'), null, 'the passcode does not stay in the page');
     await page.click('.ace_content');
     await page.keyboard.type('private ');
-    const [name, value] = boss[0];
+    const [name, old] = boss[0];
     await inIde(page, async () => { const { auth } = await import('/js/core/auth.js'); await (auth.logout || auth.signOut).call(auth); });
     await page.waitForFunction(() => !document.querySelector('.ide') && !window.__os.desktop.wm.byApp('ide').length);
     const again = client(srv.base); // signing out ended the session: a new one for the same owner
     await again.post('/api/auth/login', { identifier: 'boss', password: PASSWORD });
-    await page.setCookie({ name, value: again.jar.get(name) || value, url: base });
+    await page.setCookie({ name, value: again.jar.get(name) || old, url: base });
     await inIde(page, async () => { const { auth } = await import('/js/core/auth.js'); await auth.refresh(); });
     await page.waitForFunction(async () => (await import('/js/os/apps.js')).APP_BY_ID.has('ide'));
     await page.launch('ide');
+    await inIde(page, () => { window.__late = (u) => /ide\/files/.test(u); });
     await unlock(page);
     await page.waitForFunction(() => document.querySelector('.ide.open'));
-    assert.match(await inIde(page, () => window.ace.edit(document.querySelector('.ide-editor')).getValue()), /private/, 'the same owner finds it again');
+    assert.match(await value(), /private/, 'the same owner finds it again, before the list of files is there: what is typed at once goes into it');
+    await inIde(page, () => { window.__late = () => false; });
+    await shows(page, '.ide-row', 'notes.md');
   });
 
   await t.test('locking hides everything and loses nothing; closing its window ends what runs', async () => {
@@ -256,6 +259,7 @@ test('the IDE', { skip: chrome ? false : 'no Chrome found', timeout: 180_000 }, 
     assert.match(await inIde(page, () => window.ace.edit(document.querySelector('.ide-editor')).getValue()), /unsaved/);
     await inIde(page, () => { for (const w of window.__os.desktop.wm.byApp('ide')) window.__os.desktop.wm.close(w.id); });
     await until(async () => !srv.app.ctx.io.of('/ide').sockets.size, 'its terminal has ended');
+    await page.waitForFunction(() => !document.querySelector('.ide')); // it fades out
     await page.launch('ide');
     await unlock(page);
     await page.waitForSelector('.ide-tab .ide-dot');

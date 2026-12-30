@@ -333,13 +333,13 @@ export function mount(body, ctx) {
     }
     root.classList.add('open');
     used();
-    if (top) paintTree(); else await go(at.root);
-    show(current && files.has(current.path) ? current : [...files.values()].at(-1));
+    show(current && files.has(current.path) ? current : [...files.values()].at(-1)); // before the server is asked for anything: what somebody types at once has to go into the file
+    paintShells();
+    shown?.fit();
+    if (!top) await go(at.root);
     for (const p of (back.files || []).splice(0)) await openFile(p);
     if (files.has(back.file)) show(files.get(back.file));
     back.file = '';
-    paintShells();
-    shown?.fit();
   }
   const theme = () => editor?.setTheme(`ace/theme/${document.documentElement.dataset.theme === 'light' ? 'github_light_default' : 'one_dark'}`);
   const looks = new MutationObserver(theme);
